@@ -2,6 +2,22 @@
 
 Last updated 2026-12-25.
 
+## Demo data on home-server
+
+- Deployed PR #75 at migration 0014. Backed up PostgreSQL, MongoDB and
+  files before adding six demo users and seven workspaces. The demo
+  users have no global admin rights. Credentials stay outside Git.
+- The demo includes 21 tasks, 12 works, 18 files, six publications and
+  eight community packages. Nine accepted examples use hand-written
+  documents and 24 exact quotes. Their step summaries are examples.
+- Three real search_plan tasks reached review on local Qwen 3B. One
+  went through a revision. The code task failed at the usage step with
+  Ollama HTTP 400. All seven drafts use search_plan and Qwen 3B.
+- Checked the owner and guest views in Chrome. Verified all six logins,
+  access restrictions, 14 downloads and 21 call logs through the API.
+- Next, use a search_plan draft for the live demo. Check the Ollama
+  error before demonstrating code generation.
+
 ## Workspace release · PR #75
 
 - Collected the local backend, frontend, pipelines, migrations and course
