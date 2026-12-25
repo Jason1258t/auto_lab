@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoLab · Схемы и интерфейс</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#152f46;background:#fff;font:17px/1.45 system-ui,sans-serif}
+header,footer,nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{background:#152f46;color:#fff;padding:14px 3vw}strong{font-size:25px;color:#99e5cf;margin-right:2vw}header a{color:inherit;text-decoration:none;padding:6px;border-bottom:2px solid transparent}header a[aria-current]{color:#99e5cf;border-color:currentColor}main{width:min(94vw,1500px);margin:auto}nav{justify-content:space-between;margin:16px 0}
+a,button{color:#006e61;cursor:pointer}button,select{font:inherit;border:1px solid #b5c8cd;background:white;padding:7px 13px;border-radius:6px}button:hover{background:#eff7f7}select{font-weight:600;max-width:100%;font-size:clamp(17px,2vw,24px);color:inherit}#viewer{margin:0;display:grid;place-items:center;min-height:320px;height:calc(100dvh - 315px)}
+img{display:block;max-height:100%;width:100%;height:100%;object-fit:contain;min-height:0;cursor:zoom-in}
+p{margin:16px 0 12px;font-size:clamp(17px,1.5vw,23px);max-width:1100px}footer{padding:10px 0 16px;font-size:15px}#pos{color:#456175;font-variant-numeric:tabular-nums}#zoom{margin-left:auto}#viewer:fullscreen{background:white;height:100dvh;padding:1vh 1vw}#viewer:fullscreen img{cursor:zoom-out}
+@media(max-width:720px){header{gap:4px}header strong{width:100%}nav{gap:8px}#viewer{height:48dvh}footer{font-size:14px}#zoom{margin-left:0}}
+</style>
+<header><strong>AutoLab</strong><a href="#01-roles">Архитектура</a><a href="#roles">ER-диаграммы</a><a href="#tasks">Интерфейс</a></header>
+<main>
+<nav><select aria-label="Материал"></select><div><button id="prev" aria-label="Назад">←</button> <span id="pos"></span> <button id="next" aria-label="Вперёд">→</button></div></nav>
+<figure id="viewer"><img alt=""></figure>
+<p aria-live="polite"></p>
+<footer><a id="open" target="_blank" rel="noopener">Открыть оригинал</a><a id="source" download>Скачать .excalidraw</a><span>← → листать</span><button id="zoom">Во весь экран</button></footer>
+</main>
+<script>
+const data=[
+['01-roles','Роли в приложении','Владелец управляет проектом и публикует принятые работы. Администратор настраивает каталог для всей установки. Оба набора маршрутов обслуживает один FastAPI.'],
+['02-system','Общая архитектура','API и воркер передают задания через очередь PostgreSQL. Файлы хранятся на общем диске. Полные запросы и ответы модели находятся в MongoDB или в файлах.'],
+['03-worker','Модули воркера','Runner хранит состояние в базе. Движок выполняет шаг с переданными ему сервисами. LlmManager управляет вызовами и записывает попытки.'],
+['04-lifecycle','Состояния задачи','Возврат с комментарием снова ставит задачу в очередь. Принятая работа доступна владельцу для отдельной публикации.'],
+['05-library','Обмен и импорт','В проект можно скопировать инструкцию или контекст. Сценарий из личной библиотеки становится доступным для запуска после проверки и импорта администратором.'],
+['06-bindings','Ресурсы шагов research','Фрагмент после plan. Пунктир показывает прямую передачу ресурса. Итоги шага могут передать информацию дальше по сценарию.'],
+['roles','Участники и роли','Стрелки ведут от родителя к зависимым строкам. 0..N означает любое число строк. Первичный ключ memberships объединяет участника, проект и роль.'],
+['auth','Учётные записи','Строка в admins даёт глобальные права. У пользователя может быть несколько сессий. Для внешнего входа предусмотрены таблицы, сам вход пока по паролю.'],
+['catalog','Версии и модели','Модель принадлежит провайдеру. Задача фиксирует модель и версию YAML. При изменении файла воркер обнаружит несовпадение хеша.'],
+['resources','Изоляция ресурсов','Общий workspace_id в двух составных внешних ключах запрещает связывать задачи и ресурсы разных проектов.'],
+['calls','Шаги и попытки','Пара task_id и step_index определяет шаг. У одной попытки может не быть ответа. Один ответ на вызов обеспечивает первичный ключ call_id.'],
+['proof','Работы и доказательства','У задачи не больше одной работы. Источник принадлежит работе, а цитата связывает утверждение с источником. Публикация возможна после принятия.'],
+['community','Пакеты и выпуски','Личные версии и общедоступные выпуски хранятся отдельно. Звезда относится ко всему пакету и сохраняется при выходе новой версии.'],
+['audit','Аудит и очистка','Эти таблицы независимы. История действий переживает удаление объекта. Очередь очистки сохраняет номер удалённого вызова для последующей обработки.'],
+['tasks','Список задач','План поиска ещё в черновике. Расписание уже ожидает рецензии.'],
+['team','Команда','Анна владеет проектом. Елена может запускать задачи, Максим проверяет работу.'],
+['library','Библиотека','Инструкция по проверке цитат и словарь пока видны только автору. Для команды можно создать копии.'],
+['new','Черновик исследования','Автор выбирает сценарий, модель и рецензента. В примере подключены два ресурса.'],
+['steps','Ход исследования','Два поисковых запроса дали восемь кандидатов. В итоговый текст вошли два тезиса с цитатами.'],
+['work','Текст и цитаты','Читальный зал закрывается в 18:00. Заказ книг заканчивается в 17:30. Ссылки позволяют сверить оба времени.'],
+['review','Рецензия','Для возврата на доработку нужно замечание. Сценарий research повторяет два последних шага.'],
+['models','Модели в панели администратора','Снятие отметки Available исключает модель из выбора для новых задач.'],
+['pipelines','Версии в панели администратора','Администратор загружает новые версии. У некоторых названий в каталоге пока нет файла для запуска.']
+];
+const $=q=>document.querySelector(q),sel=$('select'),fig=$('figure'),pic=$('img'),groups=['architecture','er','screens'],group=n=>n<6?0:n<14?1:2;
+let i=0;
+data.forEach(([key,name],j)=>sel.add(new Option(String(j+1).padStart(2,'0')+'   '+name,key)));
+function show(){i=Math.max(0,data.findIndex(a=>a[0]===location.hash.slice(1)));let [key,name,detail]=data[i],g=group(i),base=groups[g]+'/'+key;
+sel.value=key;pic.alt=name;pic.src=base+(g===2?'.png':'.svg');$('#open').href=pic.src;$('#source').hidden=g!==0;$('#source').href=base+'.excalidraw';$('#pos').textContent=(i+1)+' / '+data.length;
+$('p').textContent=(g===2?'Учебные данные. ':'')+detail;document.querySelectorAll('header a').forEach((a,j)=>a.toggleAttribute('aria-current',g===j))}
+const step=d=>location.hash=data[(i+d+data.length)%data.length][0];
+$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);sel.onchange=()=>location.hash=sel.value;
+pic.onclick=$('#zoom').onclick=()=>document.fullscreenElement?document.exitFullscreen():fig.requestFullscreen?fig.requestFullscreen():window.open(pic.src,'_blank');
+window.onhashchange=show;window.onkeydown=e=>{if(e.target===sel)return;if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)};show();
+</script>
+</html>
