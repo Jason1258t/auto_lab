@@ -24,7 +24,7 @@ export function WorkspaceTasks({ workspace }: { workspace: Workspace }) {
           </div>
         )}
         {tasks.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
-        {tasks.isError && <FormError error={errorText(tasks.error)} />}
+        {tasks.isError && <FormError error={errorText(tasks.error)} onRetry={() => void tasks.refetch()} />}
         {tasks.data?.length === 0 && <p className="text-muted-foreground">{t('tasks.empty')}</p>}
         <ul className="divide-y divide-border">
           {tasks.data?.map((task) => (

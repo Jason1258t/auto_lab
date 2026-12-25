@@ -7,11 +7,13 @@ now versus what is only designed.
 
 ## System overview
 
-Three layers:
+AutoLab orchestrates model workflows in workspaces. Users define the
+steps. A worker executes one task at a time. Multiple workers can pull
+from the same PostgreSQL queue. Agents are a possible future kind of
+step. See [extensions and permissions](docs/EXTENSIONS.md).
 
-1. **Model layer** — LLMs reachable through an OpenAI-compatible API.
-   Local via Ollama today; other providers can be added behind the same
-   interface later.
+1. **Model layer** — adapters for Ollama, OpenAI-compatible Chat
+   Completions and Anthropic Messages.
 2. **Orchestrator** — a Python service that runs tasks through a pipeline
    of small, structured steps, logs everything, and writes results.
 3. **Web app** — FastAPI backend + Vite/React frontend. Lets a user
@@ -29,16 +31,14 @@ React (Vite) ──> api (FastAPI) ──> PostgreSQL <── worker ──> LLM
 database (`drafts/backend_spec.md`). The pipeline engine (file format,
 step kinds, model gateway, web search and download) is its own package,
 `packages/engine` (`autolab_engine`), without a database; the worker is
-a thin layer over it (`drafts/engine.md`, in progress). All of it runs in Docker
-(`compose.yaml` locally, `compose.server.yaml` on the server).
+a layer over it. Local Compose runs dependencies. On the server, Compose
+also runs the API, worker and migrations. See [runtime diagrams](docs/RUNTIME.md).
 
 ## Data model
 
-The schema is being redesigned from scratch (September 2026). The current
-design, table by table, is in `drafts/schema_design.md`. When the design
-is final, it becomes `workbench_schema.sql` (DDL, source of truth) and
-`workbench_schema.dbml` (for dbdiagram.io). After that, keep both files
-in sync: edit the `.sql` first, then mirror the change into the `.dbml`.
+Alembic migrations in `migrations/` define the schema. After each change,
+rebuild `workbench_schema.sql` with `pg_dump --schema-only` and update
+`workbench_schema.dbml` and `er_diagram.md`.
 
 Naming: tables are `snake_case` and plural. A table's own key is `id`.
 A link to another table is `<entity>_id` (`user_id`, `workspace_id`).
@@ -53,8 +53,23 @@ A link to another table is `<entity>_id` (`user_id`, `workspace_id`).
 | 4 | Results and evidence | `works`, `work_sources`, `quotes`, `task_reviews`, `publishers`, `publications` | done |
 | 5 | Audit and logging | `activity_events` (system logs live in files) | done |
 | 6 | Auth | `password_credentials`, `user_identities`, `auth_providers`, `admins`, `sessions` | done |
+| 7 | Workspace resources | `workspace_resources`, `task_resources` | 0010 |
+| 8 | Sharing | `library_items`, `community_packages`, `community_releases`, `package_stars` | 0011–0012 |
 
 ### Key design decisions
+
+- **Package identity.** One package per author, kind and original name.
+  Public title and description are editable. Each release belongs to one
+  package. A star is a unique (package_id, user_id) pair, independent of
+  revision. See [community controls](docs/EXTENSIONS.md#community-packages-and-stars).
+- **Separate scopes.** Private revisions, community snapshots and workspace
+  installations have independent lifetimes. Public release requires an
+  explicit owner action. A finished work uses the older publications flow.
+- **Workspace isolation.** Two composite foreign keys on task_resources
+  share workspace_id. Both parents must belong to that workspace. A
+  resource cannot be removed while a task references it. This repeats
+  the workspace ID to enforce a cross-table invariant at the database.
+
 
 - **Assignment idea.** A link to a person (workspace owner, task creator,
   reviewer) is optional and nullable (`ON DELETE SET NULL`). Deleting a
@@ -75,7 +90,7 @@ A link to another table is `<entity>_id` (`user_id`, `workspace_id`).
   unique. Providers are rows in `model_providers` (an admin can add one
   if its adapter exists in code).
 - **No secrets in the database.** `model_providers.secret_id` points to an
-  entry in a separate secret store (design not decided). The API key
+  endpoint-bound credential in the worker environment. The API key
   itself is never stored in the database.
 - **Local models cost nothing per token.** `models.cost_per_1m_input` /
   `cost_per_1m_output` are nullable for exactly this reason. Don't make
@@ -112,17 +127,24 @@ A **pipeline is the task type**. There is no separate `task_types` table.
   a short summary from the model, and start/finish times. What each step
   does is in the pipeline file.
 
+[Format 2](docs/PIPELINE_REVIEW.md) adds step-level bindings. The task
+pins a pipeline version and workspace resource IDs. The worker validates
+module permissions and resolves context on first use. Older YAML files
+retain the original behavior.
+
 Pipelines (rows in `pipelines`; a pipeline without a file cannot be used yet):
 
 | Pipeline | Steps used | Notes |
 |---|---|---|
-| `research` | plan, search, fetch, summarize, verify, synthesize, write | Full pipeline (`pipelines/research/`, newest 1.1.0: up to 20 candidates, 8 readable pages; `drafts/pipeline_spec.md`). |
+| `research` | plan, search, fetch, summarize, verify, synthesize, write | Full pipeline (`pipelines/research/`, latest local version 2.0.0; `drafts/pipeline_spec.md`). |
 | `opinion_survey` | plan, search, fetch, summarize, synthesize, verify | Output must be framed as "what sources say", not as a fact about public opinion. |
 | `study_notes` | plan, search, fetch, summarize, write, verify | Search is optional; can run from user-provided material only. |
 | `creative_writing` | plan, write | No search, no verification: nothing to verify against. |
 | `deep_research` | plan, plan_each, search, fetch, summarize, gaps (×2), verify, group, write, abstract | Long research in 3 rounds: sub-questions; each round searches only for what is still missing and skips pages already found; one section per sub-question (`pipelines/deep_research/`, 25-40 min on a 3B model). Added 2026-10-07. Since 1.3.0 (2026-10-09) also subplan, write_parts, compose (intro, section openings, conclusion) and assemble: sections with headings, 1-3 parts each, several paragraphs per part. |
 | `code` | plan, code_write, code_check, code_fix | One small program; static checks only (syntax, ruff), the code is never run. Added 2026-10-07. |
-| `python_cli` | plan, code_write, code_check, code_fix, plan (review, usage) | A Python CLI in several files: requirements, design, files, two check-and-fix rounds, a self-review and usage notes. Static checks only. Added 2026-10-07. |
+| `python_cli` | plan, code_write, code_check, code_fix, plan (review, usage) | A Python CLI in several files: requirements, test plan, design, files, two check-and-fix rounds, a self-review and usage notes. Static checks only. Added 2026-10-07. |
+| `search_plan` | plan, compose, assemble | Draft queries and inclusion criteria for manual review. No external search or fetch. |
+| `refactor` | plan, code_write, code_check, code_fix, code_review | Analyze one Python file from task.input, plan and apply changes, check statically, repair, recheck and compare with the original. No execution. |
 | `rofl_article` | plan, search (optional), fetch, summarize (optional), plan, compose (intro), compose (per section), compose (ending), assemble, abstract | A short funny article from any prompt; tone from the prompt. Searches only when the event needs it; the joke keeps a grain of truth, there is no fact check and no real quotes (`evidence: none`). `pipelines/rofl_article/`. Added 2026-10-12. |
 
 Adding a new task type means adding a new pipeline (a row in `pipelines`
@@ -130,19 +152,19 @@ and its first version file). The orchestrator should not need code
 changes for a pipeline made of existing step kinds.
 
 Task status: `draft`, `queued`, `running`, `in_review`, `done`,
-`cancelled`. A rejected review sends the task back to `queued` with extra
+`failed`, `cancelled`. A rejected review sends the task back to `queued` with extra
 `revise` steps (`task_steps.review_id`). Step
-status: `pending`, `running`, `done`. A `failed` state is deliberately
-left out for now.
+status: `pending`, `running`, `done`. On failure the task becomes `failed`.
+The step summary records the reason.
 
 ## Orchestrator design constraints
 
-The hardware is a single machine with a 4 GB VRAM GPU (GTX 1650 Ti) and
-16 GB RAM. This drives real design rules, not just performance tuning:
+The current test server has a small GPU. Operator capacity determines
+worker count. Local hardware does not limit the choice of provider.
 
-- **One model loaded at a time, in practice.** Design the worker as a
-  sequential queue, not a parallel step-runner, unless/until hardware or
-  a cloud model changes this.
+- **Parallel tasks, ordered steps.** Workers pull from PostgreSQL using
+  SKIP LOCKED. A transaction-scoped advisory lock protects the running
+  task during recovery. See [pool limits](docs/EXTENSIONS.md#worker-pool).
 - **Every step is a small, structured request.** E.g. "summarize this one
   source into bullet points, return JSON matching this schema" — not
   "read all 12 sources and write the final report" in one call. Small
@@ -164,12 +186,12 @@ All model calls go through a gateway interface, roughly:
 generate(model_name, messages, schema=None) -> result
 ```
 
-Behind it: an Ollama adapter today. Ollama and vLLM both expose an
-OpenAI-compatible API, so one adapter can cover most future self-hosted
-cases; a hosted-API adapter (OpenAI-compatible / Anthropic) can be added
-later without changing any pipeline step. The adapter is chosen by
-`model_providers.adapter`; only `ollama` exists in code now
-(`packages/engine/src/autolab_engine/gateway/`).
+The adapter is selected by `model_providers.adapter`. The catalog can
+hold many endpoints using the same protocol. The worker resolves secrets
+by reference. New protocols need an adapter and a schema constraint update.
+The default search service is SearxNG. Selected workspace MCP modules
+replace search or supply reference context. The engine receives a search
+callable and text. It has no dependency on the MCP SDK.
 
 ## File storage
 
@@ -185,8 +207,9 @@ data/
 pipelines/<pipeline_name>/<version_name>.yaml   # pipeline versions, in the repo (git)
 ```
 
-Pipeline files live in the repository, not in `data/`, so they are
-versioned in git. Their path is stored in `pipeline_versions.file_path`.
+Built-in pipelines live in Git. Admin uploads live in
+`data/pipelines/<name>/<version>.yaml` by default. Both use
+`pipeline_versions.file_path`. Back up uploads with the other files.
 
 `llm_calls` stores call metadata (model, step, timing) and
 `llm_responses` stores tokens. The full prompt/response lives in a log

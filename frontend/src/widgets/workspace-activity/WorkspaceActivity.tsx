@@ -16,7 +16,7 @@ export function WorkspaceActivity({ workspace }: { workspace: Workspace }) {
       </CardHeader>
       <CardContent className="grid gap-4">
         {events.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
-        {events.isError && <FormError error={errorText(events.error)} />}
+        {events.isError && <FormError error={errorText(events.error)} onRetry={() => void events.refetch()} />}
         {events.data?.length === 0 && <p className="text-muted-foreground">{t('activity.empty')}</p>}
         <ul className="divide-y divide-border text-sm">
           {events.data?.map((event) => (

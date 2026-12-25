@@ -301,6 +301,9 @@ a new file every day, a separate errors file. Each line has `task_id`,
 
 ## 13. Build order (proposal)
 
+For the next engine change, follow the [pipeline review](../docs/PIPELINE_REVIEW.md).
+Validate input bindings first, then test the worker and task form with fake tools.
+
 1. ~~`pyproject.toml`, config, ORM models, Alembic `0001_init`~~ Done
    (PR #1).
 2. ~~Auth + `create-admin`~~ Done (PR #2).

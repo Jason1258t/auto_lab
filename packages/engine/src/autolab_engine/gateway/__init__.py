@@ -7,6 +7,7 @@ from autolab_engine.gateway.base import (
     GenerateResult,
     Message,
 )
+from autolab_engine.gateway.chat import ChatAdapter
 from autolab_engine.gateway.ollama import OllamaAdapter
 
 __all__ = [
@@ -20,7 +21,11 @@ __all__ = [
 ]
 
 
-def make_adapters(timeout_seconds: float) -> dict[str, Adapter]:
-    """One adapter per name. 'openai_compatible' and 'anthropic' come later;
-    a model with such a provider fails with a clear error until then."""
-    return {"ollama": OllamaAdapter(timeout_seconds)}
+def make_adapters(
+    timeout_seconds: float, credentials: dict[str, tuple[str, str]] | None = None
+) -> dict[str, Adapter]:
+    return {
+        "ollama": OllamaAdapter(timeout_seconds),
+        "openai_compatible": ChatAdapter(timeout_seconds, credentials),
+        "anthropic": ChatAdapter(timeout_seconds, credentials, anthropic=True),
+    }

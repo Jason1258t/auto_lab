@@ -49,7 +49,12 @@ async def _search_one(ctx: StepContext, query: str, limit: int) -> list[dict[str
         if pause:
             await asyncio.sleep(pause)
         try:
-            found = await searxng_search(ctx.http, ctx.searxng_url, query, limit)
+            if ctx.search:
+                found = await ctx.search(query, limit)
+            else:
+                found = await searxng_search(ctx.http, ctx.searxng_url, query, limit)
+        except StepFailed:
+            raise
         except Exception as exc:  # one failed query is not the end
             log.warning("task %s: search %r failed: %s", ctx.task.id, query, exc)
             continue
@@ -109,7 +114,7 @@ async def search(ctx: StepContext) -> dict[str, Any]:
             add(await _search_one(ctx, query, per_query))
         ctx.notes.append(f"{len(empty)} empty queries tried again")
     if not results and not optional:
-        raise StepFailed("the search found nothing (is SearxNG running?)")
+        raise StepFailed("the search found nothing (check the search module)")
     return {"results": results}
 
 

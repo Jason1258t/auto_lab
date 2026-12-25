@@ -22,7 +22,7 @@ export function WorkspaceMembers({ workspace }: { workspace: Workspace }) {
       <CardContent className="grid gap-4">
         {rights.addMembers && <AddMemberForm workspaceId={workspace.id} />}
         {members.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
-        {members.isError && <FormError error={errorText(members.error)} />}
+        {members.isError && <FormError error={errorText(members.error)} onRetry={() => void members.refetch()} />}
         <ul className="divide-y divide-border">
           {workspace.owner_id !== null && workspace.owner_username && (
             <li>

@@ -1,7 +1,7 @@
 -- AutoLab database schema (PostgreSQL 14+).
 -- Snapshot for the course and the ER diagram. The source of truth for the
 -- DDL is the Alembic migrations (migrations/versions/). This file matches
--- migrations 0001-0008 (checked with a pg_dump diff on 2026-10-08). After
+-- migrations 0001-0014 (see scripts/db-demo.sh). After
 -- each new migration, update it and check it the same way.
 -- Design notes and reasons: drafts/schema_design.md and drafts/.
 --
@@ -204,6 +204,69 @@ CREATE TABLE tasks (
 
 -- Created before task_steps, because a revise step points to the review
 -- that caused it.
+CREATE TABLE library_items (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    owner_id bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    kind text NOT NULL CHECK (kind IN ('skill', 'context', 'pipeline', 'mcp_search', 'mcp_context')),
+    name text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 100),
+    version integer NOT NULL CHECK (version > 0),
+    content text NOT NULL CHECK (length(content) BETWEEN 1 AND 100000),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (owner_id, kind, name, version)
+);
+
+CREATE TABLE community_packages (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    author_id bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    kind text NOT NULL CHECK (kind IN ('skill', 'context', 'pipeline', 'mcp_search', 'mcp_context')),
+    name text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 100),
+    title text NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 100),
+    description text NOT NULL DEFAULT '' CHECK (length(description) <= 1000),
+    UNIQUE (author_id, kind, name)
+);
+
+CREATE TABLE package_stars (
+    package_id bigint NOT NULL REFERENCES community_packages (id) ON DELETE CASCADE,
+    user_id bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (package_id, user_id)
+);
+CREATE INDEX package_stars_user_id_idx ON package_stars (user_id);
+
+CREATE TABLE community_releases (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    version integer NOT NULL CHECK (version > 0),
+    content text NOT NULL CHECK (length(content) BETWEEN 1 AND 100000),
+    published_at timestamptz NOT NULL DEFAULT now(),
+    package_id bigint NOT NULL REFERENCES community_packages (id) ON DELETE CASCADE,
+    UNIQUE (package_id, version)
+);
+
+ALTER TABLE tasks ADD UNIQUE (workspace_id, id);
+
+CREATE TABLE workspace_resources (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    workspace_id bigint NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,
+    kind text NOT NULL CHECK (kind IN ('skill', 'context', 'mcp_search', 'mcp_context')),
+    name text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 100),
+    content text NOT NULL CHECK (length(btrim(content)) BETWEEN 1 AND 8000),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (workspace_id, id),
+    UNIQUE (workspace_id, name)
+);
+
+CREATE TABLE task_resources (
+    workspace_id bigint NOT NULL,
+    task_id bigint NOT NULL,
+    resource_id bigint NOT NULL,
+    PRIMARY KEY (task_id, resource_id),
+    FOREIGN KEY (workspace_id, task_id) REFERENCES tasks (workspace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (workspace_id, resource_id)
+        REFERENCES workspace_resources (workspace_id, id) ON DELETE RESTRICT
+);
+
+CREATE INDEX task_resources_resource_id_idx ON task_resources (resource_id);
+
 CREATE TABLE task_reviews (
     id          bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     task_id     bigint      NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
@@ -504,7 +567,10 @@ INSERT INTO pipelines (name, description) VALUES
     -- migration 0005
     ('deep_research',    'Long research in rounds, many sources, every claim with a quote'),
     ('code',             'One small program, written and checked by static analysis'),
-    ('python_cli',       'Python command-line tool, planned and checked step by step');
+    ('python_cli',       'Python command-line tool, planned and checked step by step'),
+    ('rofl_article', 'A short funny article from a prompt: a believable exaggeration of real details'),
+    ('refactor', 'Refactor one Python file with static checks and independent review'),
+    ('search_plan', 'Draft public queries and selection criteria without running a search');
 
 INSERT INTO auth_providers (name) VALUES
     ('github'),

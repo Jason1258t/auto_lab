@@ -38,6 +38,9 @@ function TaskView({ task }: { task: TaskDetail }) {
     people.find((p) => p.id === id)?.name ?? (id === null ? t('task.nobody') : t('task.userNumber', { id }))
   const canReview = task.status === 'in_review' && (me?.id === task.reviewer_id || (rights?.reviewAny ?? false))
   const reviewerChangeable = canEdit && task.status !== 'done' && task.status !== 'cancelled'
+  const rows = stepRows(task)
+  const done = rows.filter((s) => s.status === 'done').length
+  const progress = t('task.progress', { done, total: rows.length })
   const live = ACTIVE.includes(task.status)
   // Calls exist only after the worker has started the task.
   const calls = useCalls(task.id, live ? POLL_MS : false)
@@ -92,6 +95,12 @@ function TaskView({ task }: { task: TaskDetail }) {
         </CardHeader>
         <CardContent>
           <p className="whitespace-pre-wrap">{task.input}</p>
+          {task.resources?.map((r) => (
+            <details key={r.id} className="mt-2 text-sm wrap-anywhere">
+              <summary className="cursor-pointer">{r.name} · {t('library.' + r.kind)}</summary>
+              <p className="whitespace-pre-wrap">{r.content}</p>
+            </details>
+          ))}
         </CardContent>
       </Card>
       {work.data && (
@@ -122,11 +131,17 @@ function TaskView({ task }: { task: TaskDetail }) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {task.plan.length === 0 && task.steps.length === 0 ? (
+          {live && rows.length > 0 && (
+            <div className="mb-5 grid gap-2 text-sm text-muted-foreground">
+              {progress}
+              <progress aria-label={progress} value={done} max={rows.length} className="h-2 w-full accent-primary" />
+            </div>
+          )}
+          {rows.length === 0 ? (
             <p className="text-muted-foreground">{t('task.noPlan')}</p>
           ) : (
             <TaskSteps
-              steps={stepRows(task)}
+              steps={rows}
               extra={(step) => <CallList calls={(calls.data ?? []).filter((c) => c.step_index === step.step_index)} />}
             />
           )}
@@ -147,7 +162,7 @@ export function TaskPage() {
         (task.error instanceof ApiError && task.error.status === 404 ? (
           <p className="text-muted-foreground">{t('task.notFound')}</p>
         ) : (
-          <FormError error={errorText(task.error)} />
+          <FormError error={errorText(task.error)} onRetry={() => void task.refetch()} />
         ))}
       {task.data && <TaskView task={task.data} />}
     </section>

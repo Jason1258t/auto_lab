@@ -27,6 +27,8 @@ class GenerateRequest:
     # (which is also the upper bound).
     timeout_seconds: float | None = None
 
+    secret_id: str | None = field(default=None, repr=False)
+
     def as_log(self) -> dict[str, Any]:
         """What goes into the log store."""
         return {

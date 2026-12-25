@@ -7,12 +7,14 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from autolab.config import Settings
 from autolab.db.models import Model, Pipeline, PipelineVersion, Task, TaskStep, Work, Workspace
 from autolab.db.models.enums import TaskStatus
+from autolab.db.models.tasks import TaskResource, WorkspaceResource
 from autolab.logstore import FileLogStore
 from autolab.worker.main import Worker
 from autolab_engine.gateway import GenerateRequest
@@ -76,6 +78,8 @@ TEST = (
 def fake_model(request: GenerateRequest) -> str:
     system = request.messages[0].content
     prompt = request.messages[-1].content
+    if system.startswith("You plan tests"):
+        return json.dumps({"cases": ["Empty text gives 0."]})
     if system.startswith("You write requirements"):
         return json.dumps(
             {
@@ -112,17 +116,18 @@ def fake_model(request: GenerateRequest) -> str:
 
 
 async def run_pipeline(
-    name: str, db: AsyncSession, session_factory, settings: Settings, tmp_path: Path
+    name: str, version: str, db: AsyncSession, session_factory, settings: Settings, tmp_path: Path
 ):
     folder = tmp_path / "pipelines" / name
     folder.mkdir(parents=True)
-    shutil.copy(f"pipelines/{name}/1.0.0.yaml", folder)
+    shutil.copy(f"pipelines/{name}/{version}.yaml", folder)
     settings.pipelines_dir = str(folder.parent)
+    adapter = FakeAdapter(fake_model)
     worker = Worker(
         session_factory,
         settings,
         FileLogStore(tmp_path / "logs"),
-        {"ollama": FakeAdapter(fake_model)},
+        {"ollama": adapter},
     )
     await worker.start()
     async with session_factory() as s:
@@ -143,9 +148,37 @@ async def run_pipeline(
             status=TaskStatus.QUEUED,
         )
         s.add(task)
+        if version == "2.0.0":
+            items = json.loads(Path("starter/refactor/items.json").read_text())
+            skill = next(item for item in items if item["name"] == "coding.refactor")
+            row = WorkspaceResource(
+                workspace_id=workspace.id,
+                kind="skill",
+                name=f"coding.refactor v{skill['version']}",
+                content=skill["content"],
+            )
+            s.add(row)
+            await s.flush()
+            s.add(TaskResource(workspace_id=workspace.id, task_id=task.id, resource_id=row.id))
         await s.commit()
         task_id = task.id
     await worker.run_once()
+    if version == "2.0.0":
+        # Inspect actual adapter messages, including each generated file and fix.
+        assert len(adapter.requests) >= 4
+        for request in adapter.requests:
+            system = request.messages[0].content
+            expected = system.startswith(
+                (
+                    "You plan a small program",
+                    "You write requirements",
+                    "You design the files",
+                    "You write complete",
+                    "You fix problems",
+                )
+            )
+            assert (skill["content"] in request.messages[-1].content) == expected, system
+            assert skill["content"] not in system
     task = await db.get(Task, task_id)
     await db.refresh(task)
     steps = (
@@ -158,13 +191,17 @@ async def run_pipeline(
     return task, [step.summary for step in steps]
 
 
+@pytest.mark.parametrize("version", ["1.0.0", "2.0.0"])
 async def test_python_cli_pipeline(
-    db: AsyncSession, session_factory, settings: Settings, tmp_path: Path
+    version: str, db: AsyncSession, session_factory, settings: Settings, tmp_path: Path
 ) -> None:
-    task, summaries = await run_pipeline("python_cli", db, session_factory, settings, tmp_path)
+    task, summaries = await run_pipeline(
+        "python_cli", version, db, session_factory, settings, tmp_path
+    )
     assert task.status == TaskStatus.IN_REVIEW, summaries
     assert summaries == [
         "1 commands, 1 rules",
+        *(["1 tests planned"] if version == "2.0.0" else []),
         "3 files planned",
         "3 files written",
         "2 problems found; 2 problems in 1 files",  # count_words not imported, argparse unused
@@ -200,11 +237,12 @@ def stubborn_model(request: GenerateRequest) -> str:
     raise AssertionError(f"unexpected prompt: {system}")
 
 
+@pytest.mark.parametrize("version", ["1.0.0", "2.0.0"])
 async def test_code_pipeline_shows_problems_left(
-    db: AsyncSession, session_factory, settings: Settings, tmp_path: Path, monkeypatch
+    version: str, db: AsyncSession, session_factory, settings: Settings, tmp_path: Path, monkeypatch
 ) -> None:
     monkeypatch.setattr(sys.modules[__name__], "fake_model", stubborn_model)
-    task, summaries = await run_pipeline("code", db, session_factory, settings, tmp_path)
+    task, summaries = await run_pipeline("code", version, db, session_factory, settings, tmp_path)
     assert task.status == TaskStatus.IN_REVIEW, summaries
     assert summaries[2:5] == [
         "1 problems found; 1 problems in 1 files",

@@ -239,7 +239,7 @@ def fake_model_13(request: GenerateRequest) -> str:
     return fake_model(request)
 
 
-@pytest.mark.parametrize("version", ["1.3.0", "1.4.0"])
+@pytest.mark.parametrize("version", ["1.3.0", "1.4.0", "2.0.0"])
 async def test_deep_research_parts(
     db: AsyncSession, session_factory, settings: Settings, tmp_path: Path, version: str
 ) -> None:

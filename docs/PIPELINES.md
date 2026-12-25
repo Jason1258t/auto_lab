@@ -40,6 +40,10 @@ For people who want to add a *new step kind* (that needs code), see
 
 ## 2. The file
 
+For new files use [Format 2](PIPELINE_REVIEW.md). It adds typed inputs,
+instructions, skills, context and tools to the keys below. The example
+without a format number shows the legacy syntax.
+
 ```yaml
 pipeline: my_research        # the name; same as the folder
 version: 1.0.0               # MAJOR.MINOR.PATCH; same as the file name

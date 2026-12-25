@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="806" viewBox="0 0 700 806" font-family="Arial,sans-serif">
+<defs><marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path fill="#40576c" d="M0 0L6 3L0 6Z"/></marker></defs>
+<rect width="100%" height="100%" rx="18" fill="#f3f7fa"/>
+<rect x="28" y="16" width="284" height="144" rx="13" fill="white" stroke="#225291" stroke-width="2"/>
+<path fill="#225291" d="M28 59v-30q0-13 13-13h258q13 0 13 13v30Z"/>
+<text x="170" y="44" font-size="20" text-anchor="middle" fill="white" font-weight="700">tasks</text>
+<text x="42" y="89" font-size="15" text-anchor="start" fill="#225291" font-weight="700">PK</text>
+<text x="113" y="89" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">id</text>
+<text x="42" y="118" font-size="15" text-anchor="start" fill="#225291" font-weight="700">FK</text>
+<text x="113" y="118" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">model_id</text>
+<text x="42" y="147" font-size="15" text-anchor="start" fill="#225291" font-weight="700">•</text>
+<text x="113" y="147" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">status</text>
+<rect x="388" y="16" width="284" height="144" rx="13" fill="white" stroke="#854017" stroke-width="2"/>
+<path fill="#854017" d="M388 59v-30q0-13 13-13h258q13 0 13 13v30Z"/>
+<text x="530" y="44" font-size="20" text-anchor="middle" fill="white" font-weight="700">task_reviews</text>
+<text x="402" y="89" font-size="15" text-anchor="start" fill="#854017" font-weight="700">PK</text>
+<text x="473" y="89" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">id</text>
+<text x="402" y="118" font-size="15" text-anchor="start" fill="#854017" font-weight="700">FK</text>
+<text x="473" y="118" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">task_id</text>
+<text x="402" y="147" font-size="15" text-anchor="start" fill="#854017" font-weight="700">•</text>
+<text x="473" y="147" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">result</text>
+<rect x="28" y="226" width="284" height="144" rx="13" fill="white" stroke="#006957" stroke-width="2"/>
+<path fill="#006957" d="M28 269v-30q0-13 13-13h258q13 0 13 13v30Z"/>
+<text x="170" y="254" font-size="20" text-anchor="middle" fill="white" font-weight="700">works</text>
+<text x="42" y="299" font-size="15" text-anchor="start" fill="#006957" font-weight="700">PK/FK</text>
+<text x="113" y="299" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">task_id</text>
+<text x="42" y="328" font-size="15" text-anchor="start" fill="#006957" font-weight="700">•</text>
+<text x="113" y="328" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">created_at</text>
+<rect x="388" y="226" width="284" height="144" rx="13" fill="white" stroke="#854017" stroke-width="2"/>
+<path fill="#854017" d="M388 269v-30q0-13 13-13h258q13 0 13 13v30Z"/>
+<text x="530" y="254" font-size="20" text-anchor="middle" fill="white" font-weight="700">publications</text>
+<text x="402" y="299" font-size="15" text-anchor="start" fill="#854017" font-weight="700">PK</text>
+<text x="473" y="299" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">id</text>
+<text x="402" y="328" font-size="15" text-anchor="start" fill="#854017" font-weight="700">FK/UK</text>
+<text x="473" y="328" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">work_id</text>
+<text x="402" y="357" font-size="15" text-anchor="start" fill="#854017" font-weight="700">FK</text>
+<text x="473" y="357" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">publisher_id</text>
+<rect x="28" y="436" width="284" height="144" rx="13" fill="white" stroke="#006957" stroke-width="2"/>
+<path fill="#006957" d="M28 479v-30q0-13 13-13h258q13 0 13 13v30Z"/>
+<text x="170" y="464" font-size="20" text-anchor="middle" fill="white" font-weight="700">work_sources</text>
+<text x="42" y="509" font-size="15" text-anchor="start" fill="#006957" font-weight="700">PK</text>
+<text x="113" y="509" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">id</text>
+<text x="42" y="538" font-size="15" text-anchor="start" fill="#006957" font-weight="700">FK</text>
+<text x="113" y="538" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">work_id</text>
+<text x="42" y="567" font-size="15" text-anchor="start" fill="#006957" font-weight="700">•</text>
+<text x="113" y="567" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">location</text>
+<rect x="388" y="436" width="284" height="144" rx="13" fill="white" stroke="#854017" stroke-width="2"/>
+<path fill="#854017" d="M388 479v-30q0-13 13-13h258q13 0 13 13v30Z"/>
+<text x="530" y="464" font-size="20" text-anchor="middle" fill="white" font-weight="700">publishers</text>
+<text x="402" y="509" font-size="15" text-anchor="start" fill="#854017" font-weight="700">PK</text>
+<text x="473" y="509" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">id</text>
+<text x="402" y="538" font-size="15" text-anchor="start" fill="#854017" font-weight="700">UK</text>
+<text x="473" y="538" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">name</text>
+<text x="402" y="567" font-size="15" text-anchor="start" fill="#854017" font-weight="700">FK</text>
+<text x="473" y="567" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">owner_id?</text>
+<rect x="28" y="646" width="284" height="144" rx="13" fill="white" stroke="#006957" stroke-width="2"/>
+<path fill="#006957" d="M28 689v-30q0-13 13-13h258q13 0 13 13v30Z"/>
+<text x="170" y="674" font-size="20" text-anchor="middle" fill="white" font-weight="700">quotes</text>
+<text x="42" y="719" font-size="15" text-anchor="start" fill="#006957" font-weight="700">PK</text>
+<text x="113" y="719" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">id</text>
+<text x="42" y="748" font-size="15" text-anchor="start" fill="#006957" font-weight="700">FK</text>
+<text x="113" y="748" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">work_source_id</text>
+<text x="42" y="777" font-size="15" text-anchor="start" fill="#006957" font-weight="700">•</text>
+<text x="113" y="777" font-size="18" text-anchor="start" fill="#152c40" font-weight="400">claim, quote</text>
+<path d="M312 88L388 88" stroke="#40576c" stroke-width="2.6" fill="none" marker-end="url(#arr)"/>
+<rect x="327" y="75" width="46" height="26" rx="9" fill="#e1eaf2"/>
+<text x="350" y="94" font-size="16" text-anchor="middle" fill="#203f59" font-weight="700">0..N</text>
+<path d="M170 160L170 226" stroke="#40576c" stroke-width="2.6" fill="none" marker-end="url(#arr)"/>
+<rect x="147" y="180" width="46" height="26" rx="9" fill="#e1eaf2"/>
+<text x="170" y="199" font-size="16" text-anchor="middle" fill="#203f59" font-weight="700">0..1</text>
+<path d="M312 298L388 298" stroke="#40576c" stroke-width="2.6" fill="none" marker-end="url(#arr)"/>
+<rect x="327" y="285" width="46" height="26" rx="9" fill="#e1eaf2"/>
+<text x="350" y="304" font-size="16" text-anchor="middle" fill="#203f59" font-weight="700">0..1</text>
+<path d="M170 370L170 436" stroke="#40576c" stroke-width="2.6" fill="none" marker-end="url(#arr)"/>
+<rect x="147" y="390" width="46" height="26" rx="9" fill="#e1eaf2"/>
+<text x="170" y="409" font-size="16" text-anchor="middle" fill="#203f59" font-weight="700">0..N</text>
+<path d="M530 436L530 370" stroke="#40576c" stroke-width="2.6" fill="none" marker-end="url(#arr)"/>
+<rect x="507" y="390" width="46" height="26" rx="9" fill="#e1eaf2"/>
+<text x="530" y="409" font-size="16" text-anchor="middle" fill="#203f59" font-weight="700">0..N</text>
+<path d="M170 580L170 646" stroke="#40576c" stroke-width="2.6" fill="none" marker-end="url(#arr)"/>
+<rect x="147" y="600" width="46" height="26" rx="9" fill="#e1eaf2"/>
+<text x="170" y="619" font-size="16" text-anchor="middle" fill="#203f59" font-weight="700">0..N</text>
+</svg>

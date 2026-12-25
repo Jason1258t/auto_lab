@@ -1,6 +1,181 @@
 # Current state
 
-Last updated: 2026-10-12 (1.4.0 eval read; `rofl_article` 1.0.0 added; see "Start here next session").
+Last updated 2026-12-25.
+
+## Workspace release · PR #75
+
+- Collected the local backend, frontend, pipelines, migrations and course
+  materials on a branch based on the merged PR #74. The earlier "local"
+  sections below describe the state when those features were built.
+- Local checks passed on disposable databases (201 application tests,
+  8 quality tests and 62 frontend tests). API types match. The first
+  CI run found an import order issue. Fixed it and ran Ruff without cache.
+- The home-server baseline was PR #73 and migration 0009. Backed up
+  PostgreSQL, MongoDB, the data directory and settings before rollout.
+  Keep the old image for rollback. Use the checks in [DEPLOY.md](DEPLOY.md)
+  to verify the running release. A checkout alone cannot confirm it.
+- The [second presentation](docs/defense/round-2/AutoLab.pdf) and
+  [speaker notes](docs/defense/round-2/Notes.md) work offline.
+
+## Second course presentation
+
+- Added an [offline gallery](docs/defense/round-2/index.html) with six
+  editable Excalidraw diagrams, eight ER views from the earlier study
+  materials and nine screenshots. The separate 35-slide presentation
+  has speaker notes. The first defense files are unchanged.
+- Slides 25–28 explain index choices. Slides 34–35 list all 16 explicit
+  indexes. On disposable PostgreSQL 17.11, migration 0014 had 71 B-tree
+  indexes excluding Alembic (34 primary keys, 21 unique constraints
+  and 16 explicit indexes). Checked sample plans for email, membership,
+  workspace tasks, reviewer lookup and queue selection. These are local
+  examples with synthetic rows, not server performance measurements.
+- Screens show the local React build and FastAPI with synthetic records
+  on a disposable PostgreSQL database at 0014. No live model or web
+  calls, deployment or changes to application data.
+- The database demo passed schema and seed comparison and six tests.
+  The access map passed. Checked all six scenes with the Excalidraw
+  library and all 23 gallery images in Chrome. Next, rehearse the
+  short talk and use the full-size diagrams for questions.
+
+## C4 container documentation
+
+- Added the [C4 level 2 diagram](docs/C4_CONTAINERS.md) for the current
+  local source: browser app, API, worker, PostgreSQL, shared files,
+  model logs, search and external model/MCP services.
+- Checked process and storage boundaries against source and Compose.
+  This is documentation only; no deployment or live integration check.
+  The diagram flags the older cloud-provider label in the architecture
+  overview. Next: use this view in the architecture walkthrough.
+
+## Pipeline Format 2 · local, no deployment
+
+[Format 2](docs/PIPELINE_REVIEW.md) is supported by the engine, task API
+and worker. Five built-ins have 2.0.0 releases, including test_plan in python_cli.
+Data migrations 0013 and 0014 seed refactor and search_plan. The seven
+current releases have 69 steps. Run migrations before worker sync. The two private [starter flows](starter/flows/README.md)
+are 2.1.0 drafts. The API checks selected resources by name and kind.
+MCP context is lazy and survives restarts on shared task storage.
+Legacy YAML still uses global text. No schema change for step bindings.
+Check the [access map](quality/pipeline_access.yaml) with
+`uv run --offline python quality/check_access.py`. The [matrix](docs/COMPATIBILITY.md) covers
+117 combinations with local fixtures. All 32 allowed pairs ran, 85
+incompatible pairs were rejected and all nine combined sets passed.
+The database demo matches PostgreSQL DDL, seed data, DBML and ER diagrams.
+Use search_plan for manual query review. The refactor skill also works
+during planning and writing in code and python_cli. The task form has no per-step preview yet.
+
+Verification on disposable databases passed 209 tests including quality
+checks. The [database run](docs/database/run.txt) includes six targeted
+tests. Both starter flows and local MCP contract checks passed. Model
+and web calls used fixtures. No production changes or publications.
+
+## Community packages · local changes, no deployment
+
+- Migration 0012 groups existing releases by author, kind and original
+  name. A package keeps its ID, public title, description and stars when
+  the author publishes a new revision. One star per user and package.
+  Authors may star their own work. An empty package is hidden. Republishing
+  with the same identity restores its stars. Downgrading to 0011 keeps
+  release content but loses stars and custom display metadata.
+- Library → Community supports author search, clickable usernames, Starred,
+  Most stars and editing package details. A revision remains private until
+  its author explicitly publishes it. The catalog shows the highest version.
+- Verified on PostgreSQL 17.11, with 34 tables, 203 columns and 43 foreign
+  keys. The database demo checks an upgrade from populated 0011, rollback
+  and a two-version star example. 176 Python tests and 62 UI tests passed.
+  Chrome used a temporary API and database at 320 and 1100 CSS pixels.
+- Before a future rollout, back up PostgreSQL and update API and frontend
+  together. Production is unchanged. See [the package guide](docs/EXTENSIONS.md).
+
+## Workspace platform · earlier local changes, no deployment
+
+- [PROJECT.md](PROJECT.md) describes the product direction. Read the
+  [extensions guide](docs/EXTENSIONS.md) for the UI, worker pool, provider
+  credentials, MCP contracts and limits. The home-server deployment
+  predates this code. Do not mix the old and new workers.
+- Migrations 0010 and 0011 add workspace resources, task attachments,
+  private revisions and separate community releases. The PostgreSQL 17
+  demo now checks 32 tables, 196 columns and 40 foreign keys. It tests a
+  cross-workspace rejection, rollback, migration parity and parallel claims.
+- The Library separates Personal, Workspace and Community. Publishing
+  is an explicit action. Withdrawal leaves installed copies and the
+  original intact. Chrome exercised this flow on a disposable DB with
+  the built UI and FastAPI. It fit 320 and 1100 CSS pixels.
+- Workers use SKIP LOCKED and advisory locks. Two processes can pull
+  different tasks. Tests exercised two concurrent worker instances with
+  blocked fake calls and the startup of a third. Lost-session fencing
+  and global provider limits remain open.
+- Ollama, compatible chat and Anthropic adapters. The latter two have
+  mock HTTP tests only. An in-process FastMCP server exercised the search
+  contract. No external model, remote MCP or production acceptance run.
+- 174 Python tests and 61 frontend tests passed locally. Typecheck and
+  build passed. Existing Fast Refresh and bundle size warnings remain.
+- Next: rehearse the updated database demo. Review private pipeline
+  execution before allowing untrusted YAML outside the admin import flow.
+  Hosting, arbitrary tool actions and autonomous agent steps are future work.
+
+## Earlier database course preparation · before 0010
+
+- First priority is the [course demo](docs/database/README.md). Run
+  `./scripts/db-demo.sh` with Docker and cached dependencies. No server
+  or model is required. See the [sample output](docs/database/run.txt).
+- Fixed the missing 0009 seed in the standalone snapshot. On PostgreSQL
+  17.11, normalized schema dumps and five seed catalogs match Alembic.
+  Checked 173 column names in ER and DBML and 35 DBML foreign keys with
+  delete actions. No production migration or delete rule change.
+- The demo checks constraints, triggers, savepoints, the report view and
+  queue plans. Strengthened the two-session test to check rollback and
+  queue exhaustion. All four migration and concurrency tests passed.
+- Rehearse the five-minute walkthrough before the defense. Check the
+  course rubric when available. Image and UI work can follow the demo.
+
+## Architecture, image review and UI changes
+
+- See [runtime diagrams](docs/RUNTIME.md), [image audit](docs/IMAGES.md)
+  and [proposals by area](docs/IMPROVEMENTS.md). Corrected older notes
+  about Alembic, Mongo logs, failed tasks, pipeline uploads and Ollama.
+- Use master@home-server via Tailscale (formerly test1a on the LAN).
+  Read-only checks found a working HTTP root, PostgreSQL 16.15 and a
+  shared API/worker image. All four server images had critical Trivy
+  matches. No deployment, server changes or live inference test.
+- Local UI changes include guest feed access, password visibility,
+  responsive navigation, workspace search, retry actions, task progress
+  and evidence links. No database or API changes.
+- Passed 145 backend tests with disposable PostgreSQL 17 and MongoDB 8.2,
+  20 engine tests, 59 UI tests, typecheck, build and both Compose config
+  checks. Lint has Fast Refresh warnings. Vite warns about bundle size.
+  Chrome checks used mock responses at 320 and 1100 pixels.
+- Next, rebuild and rescan candidates, rehearse a restore and test the
+  full review flow in staging. See the newer worker pool notes above.
+
+## Local demo readiness checked 2026-11-27
+
+- Added `docs/LOCAL_DEMO.md`: preparation and offline startup, mock test
+  fallback, presentation steps, stack and code map.
+- Started Docker Desktop and local Postgres, MongoDB and SearxNG.
+  Postgres and MongoDB became healthy. Updated the local development DB
+  from 0008 to 0009; no migration files or schema design changed.
+  Synced all 12 built-in YAML versions into the local catalog without
+  starting the worker or consuming queued tasks.
+- Verified 165 Python tests using the disposable local `autolab_test`
+  database, 56 frontend tests, production frontend build and all 12
+  pipeline YAML files. Python commands used `uv run --offline`.
+- API smoke check on 127.0.0.1:8010 passed: frontend HTML/JS/CSS and
+  catalogs returned 200; anonymous `/me` returned 401. Mongo ping passed.
+  The temporary API process was stopped after verification.
+- No local Ollama installation/service was found. Real inference,
+  external search, browser interactions, a full app image build and a
+  rehearsal with Wi-Fi disabled remain unchecked.
+- Mock LLM/web/DNS implementations already exist in tests. They verify
+  research evidence and reject/revise/accept, but are not a persistent
+  browser demo mode. That mode remains unimplemented. Next: prepare a
+  saved demo workspace and either install a local model for `code`, or
+  add a development-only fixture worker; rehearse with Wi-Fi off.
+- Documentation contradictions found: `PROJECT.md` still says no Mongo
+  and SQL snapshot as schema authority; `ARCHITECTURE.md` repeats old DDL
+  authority and no-failed-status text. Current migrations and code use
+  Mongo logs, Alembic as authority and a failed task status. Flagged here
+  and in the demo guide; the historical sections were not silently changed.
 
 What exists now and what comes next. Update it at the end of every work
 session, so the next session (human or agent) does not have to work it

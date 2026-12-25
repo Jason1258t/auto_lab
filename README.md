@@ -1,16 +1,17 @@
 # AutoLab
 
-Self-hosted platform for running text tasks with small local LLMs. Every
-claim in a result is linked to a source and an exact quote, a person
-reviews it, and accepted results can be published.
+**Database course** — [five-minute demo](docs/database/README.md) · [ER diagrams](docs/database/relations.md) · [verified SQL output](docs/database/run.txt)
 
-Also a university "Databases" course project (PostgreSQL schema in 3NF,
-migrations, triggers, an audit log).
+[Runtime diagrams and test boundaries](docs/RUNTIME.md) · [Image audit](docs/IMAGES.md) · [Improvement plan](docs/IMPROVEMENTS.md)
 
-**Status (2026-10-07):** the MVP works end to end: accounts, workspaces
-with roles, files, the `research` pipeline on a local model, live task
-pages with full model logs, review, publishing and a public feed, and an
-admin page. Details: `CURRENT_STATE.md`.
+AutoLab is a workspace platform for orchestrating model workflows.
+Choose a versioned pipeline, model provider, skills, context and external
+tools. Keep personal revisions private, install copies in a workspace or
+publish selected revisions to the community. Research, code and creative
+writing are examples. Agent steps are a future extension.
+
+[Library, worker pool and connection guide](docs/EXTENSIONS.md) ·
+[Current implementation and limits](CURRENT_STATE.md)
 
 ## Use it
 
@@ -25,13 +26,15 @@ admin page. Details: `CURRENT_STATE.md`.
 ## Run it
 
 - `DEVELOPMENT.md`: on your machine (Docker + uv + npm).
-- `DEPLOY.md`: the test server (`http://192.168.0.101:8000`).
+- `docs/LOCAL_DEMO.md`: offline demo preparation, checked local startup,
+  mock test fallback, and a map of the code.
+- `DEPLOY.md`: the test server (`http://home-server:8000`).
 - `DEPLOY_PENDING.md`: merged changes not yet on the server.
 
 ## How it is built
 
 - Backend: Python 3.13, FastAPI, SQLAlchemy, Alembic, PostgreSQL;
-  MongoDB for full model logs; a worker runs pipelines through Ollama.
+  MongoDB for full model logs; workers support Ollama, OpenAI-compatible chat and Anthropic Messages.
 - Frontend: Vite, React 19, TypeScript, TanStack Query, Tailwind +
   shadcn/ui, Feature-Sliced Design (`frontend/README.md`).
 

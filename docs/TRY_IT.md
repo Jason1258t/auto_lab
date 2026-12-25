@@ -6,7 +6,7 @@ to check a new version, and to write feedback. Words and rules:
 
 ## Before you start
 
-- The app runs: on the test server `http://192.168.0.101:8000` (see
+- The app runs: on the test server `http://home-server:8000` (see
   `DEPLOY.md`), or locally `http://localhost:5173` (see `DEVELOPMENT.md`;
   a real run needs the worker and Ollama).
 - You are an admin, and at least one model is **available**

@@ -14,7 +14,7 @@ export function WorkPage() {
   return (
     <section className="grid gap-6">
       {work.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
-      {work.isError && <FormError error={errorText(work.error)} />}
+      {work.isError && <FormError error={errorText(work.error)} onRetry={() => void work.refetch()} />}
       {work.data === null && <p className="text-muted-foreground">{t('work.notFound')}</p>}
       {work.data && (
         <>

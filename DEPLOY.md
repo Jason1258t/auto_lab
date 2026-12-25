@@ -1,6 +1,6 @@
 # Deploy (test server)
 
-Server: `master@192.168.0.101` (Ubuntu, GTX 1650 4 GB). Login with an SSH
+Server: `master@home-server` (Ubuntu, GTX 1650 4 GB). Login with an SSH
 key only. Files: `compose.server.yaml`.
 
 What runs where:
@@ -11,10 +11,11 @@ What runs where:
 | Ollama | on the host (systemd), port 11434 |
 | api, worker, MongoDB, SearxNG | `~/autolab`, `docker compose -f compose.server.yaml` |
 
-Open **`http://192.168.0.101:8000`** in a browser: the API also serves the
+Open **`http://home-server:8000`** in a browser: the API also serves the
 web app (built into the image), so the app and the API share one address.
-API docs: `http://192.168.0.101:8000/docs`. Local network only, no HTTPS
-yet.
+API docs: `http://home-server:8000/docs`. Use Tailscale. The host used to be
+called `test1a` on the LAN. Port 8000 binds to all host interfaces.
+Check firewall rules separately. The app still uses HTTP.
 
 ## First time
 
@@ -58,10 +59,32 @@ yet.
 
 ## Update
 
+For the update from 0009 to 0014, back up PostgreSQL, the model logs,
+the data directory and the environment file first. Keep the old image.
+Wait for queued and running tasks to finish. Stop the old API and worker
+before applying migrations. Do not mix worker versions.
+
 ```bash
-cd ~/autolab && git pull
-docker compose -f compose.server.yaml up -d --build   # migrations run first
+cd ~/autolab && git pull --ff-only
+docker compose -f compose.server.yaml build api
+docker compose -f compose.server.yaml stop api worker
+docker compose -f compose.server.yaml up -d --no-build   # migrations run first
 ```
+
+Check the commit, both image IDs, migration and pipeline sync.
+
+```bash
+git rev-parse HEAD origin/main
+docker compose -f compose.server.yaml ps -a
+docker inspect -f '{{.Name}} {{.Image}}' autolab-api-1 autolab-worker-1
+docker exec postgres psql -U admin -d autolab -c 'SELECT version_num FROM alembic_version'
+curl -fsS http://127.0.0.1:8000/api/v1/pipelines
+```
+
+For PR #75 expect revision 0014, research 2.0.0, refactor 1.0.0 and
+search_plan 1.0.0. Check that the library loads after sign-in. If the
+upgrade fails, keep writes stopped and restore the matching database,
+files and image together. Synced pipeline versions can block downgrades.
 
 The image build also builds the web app (Node stage in the `Dockerfile`),
 so the first build after a frontend change takes a minute longer.

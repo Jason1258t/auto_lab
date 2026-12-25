@@ -1,4 +1,4 @@
-# AutoLab on the server (192.168.0.101). How to deploy: DEPLOY.md.
+# AutoLab on the server (home-server). How to deploy: DEPLOY.md.
 #
 # Uses what already runs on the server:
 # - PostgreSQL: the "postgres" container (/opt/postgres), reached through
@@ -27,7 +27,7 @@ services:
   api:
     <<: *app
     ports:
-      - "8000:8000"  # local network only (test deploy, no HTTPS yet)
+      - "8000:8000"  # all host interfaces, HTTP
     depends_on:
       migrate:
         condition: service_completed_successfully

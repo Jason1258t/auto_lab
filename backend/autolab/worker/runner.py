@@ -28,8 +28,10 @@ from sqlalchemy import select, update
 from autolab.config import Settings
 from autolab.db.models import Model, PipelineVersion, Task, TaskReview, TaskStep
 from autolab.db.models.enums import ReviewResult, TaskStatus, TaskStepStatus
+from autolab.services.resources import attached
 from autolab.worker.assemble import assemble_work
 from autolab.worker.llm_manager import LlmManager, SessionFactory, TaskCancelled, TaskLlm
+from autolab.worker.modules import task_services
 from autolab_engine import templates
 from autolab_engine.kinds import StepFailed
 from autolab_engine.pipelines import (
@@ -97,10 +99,22 @@ class TaskRunner:
         try:
             task, pipeline = await self._load(task_id)
             plan = await self._plan_steps(task_id, pipeline)
+            async with self.session_factory() as db:
+                resources = await attached(db, task_id)
+            services = await task_services(
+                self.settings,
+                task.workspace_id,
+                resources,
+                Services(self.settings.searxng_url, self.http, self.resolver),
+                pipeline,
+                task_dir(self.settings, task_id),
+            )
             outputs: dict[str, dict[str, Any]] = {}
             for index, step, note in plan:
                 # A revise step replaces the output of the same step id.
-                outputs[step.id] = await self._run_step(task, pipeline, index, step, note, outputs)
+                outputs[step.id] = await self._run_step(
+                    task, pipeline, index, step, note, outputs, services
+                )
             if has_work(pipeline):
                 async with self.session_factory() as db:
                     await assemble_work(db, self.settings, task, pipeline, outputs)
@@ -176,6 +190,7 @@ class TaskRunner:
         step: Step,
         note: str | None,
         outputs: dict[str, dict[str, Any]],
+        services: Services,
     ) -> dict[str, Any]:
         path = output_path(self.settings, task.id, index, step.id)
         async with self.session_factory() as db:
@@ -198,7 +213,7 @@ class TaskRunner:
             outputs=outputs,
             model=model_info(model),
             llm=TaskLlm(self.llm, task.id, task.model_id),
-            services=Services(self.settings.searxng_url, self.http, self.resolver),
+            services=services,
             note=note,
         )
         output, summary = result.output, result.summary

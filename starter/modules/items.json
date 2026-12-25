@@ -1,0 +1,4 @@
+[
+  {"name":"modules.literature","version":1,"kind":"mcp_search","content":"literature.search"},
+  {"name":"modules.project","version":1,"kind":"mcp_context","content":"project.read"}
+]

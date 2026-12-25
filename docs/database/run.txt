@@ -1,0 +1,164 @@
+127.0.0.1:5432 - accepting connections
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, init: all tables of schema groups 1-6, triggers and seed data.
+INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, member role and more activity actions
+INFO  [alembic.runtime.migration] Running upgrade 0002 -> 0003, failed task status and workspace files
+INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0004, refresh token grace period
+INFO  [alembic.runtime.migration] Running upgrade 0004 -> 0005, deep research and code pipelines
+INFO  [alembic.runtime.migration] Running upgrade 0005 -> 0006, pipeline upload activity
+INFO  [alembic.runtime.migration] Running upgrade 0006 -> 0007, llm_step_budgets view
+INFO  [alembic.runtime.migration] Running upgrade 0007 -> 0008, model size class
+INFO  [alembic.runtime.migration] Running upgrade 0008 -> 0009, rofl_article pipeline
+INFO  [alembic.runtime.migration] Running upgrade 0009 -> 0010, Workspace resources and explicit task attachments.
+INFO  [alembic.runtime.migration] Running upgrade 0010 -> 0011, Private items and explicit community snapshots.
+INFO  [alembic.runtime.migration] Running upgrade 0011 -> 0012, Keep package identity and stars across releases.
+INFO  [alembic.runtime.migration] Running upgrade 0012 -> 0013, Seed the refactor pipeline. The worker syncs its versions.
+INFO  [alembic.runtime.migration] Running upgrade 0013 -> 0014, Seed the search_plan pipeline. The worker syncs its versions.
+PASS: Alembic and SQL snapshot agree on schema and seed rows.
+PASS: 203 DBML columns
+PASS: 203 ER columns
+PASS: 43 DBML foreign keys with delete actions
+1. Live PostgreSQL catalog (excluding Alembic bookkeeping)
+ postgres | migration
+----------+-----------
+ 17.11    | 0014
+
+ tables | columns
+--------+---------
+     34 |     203
+
+ contype | count
+---------+-------
+ c       |    32
+ f       |    43
+ p       |    34
+ u       |    21
+
+BEGIN
+DO
+2. Synthetic fixture. One person has two roles in one lab.
+INSERT 0 1
+INSERT 0 1
+INSERT 0 2
+ username |  name   |      roles
+----------+---------+------------------
+ sam      | Library | editor, reviewer
+
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 2
+2b. Private by default. A task may only use its own workspace resources.
+INSERT 0 1
+ automatic_publications
+------------------------
+                      0
+
+INSERT 0 1
+INSERT 0 1
+NOTICE:  PASS 23503 cross-workspace attachment rejected
+DO
+2c. A star belongs to a package, even after a new release.
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 0
+INSERT 0 1
+     title     | username | latest | stars
+---------------+----------+--------+-------
+ Plain writing | sam      |      2 |     1
+
+3. Trace claims through four tables
+    title     | location  |         claim         |               quote
+--------------+-----------+-----------------------+-----------------------------------
+ Reading room | rules.txt | Closing time is 18:00 | The reading room closes at 18:00.
+ Reading room | rules.txt | Opening time is 09:00 | Doors open at 09:00.
+
+4. A failed call has no response. A retry succeeds.
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+ model_name | calls | failed_calls | avg_output_tokens | output_per_second
+------------+-------+--------------+-------------------+-------------------
+ demo       |     2 |            1 |                60 |              30.0
+
+DO
+5. Catch expected errors in subtransactions. Fail on unexpected success.
+NOTICE:  PASS 23505 duplicate role
+NOTICE:  PASS 23514 rejection needs comment
+NOTICE:  PASS 23503 missing composite key
+NOTICE:  PASS 23503 RESTRICT
+NOTICE:  PASS P0001 public workspace trigger
+DO
+6. Deletion, outbox and savepoint
+SAVEPOINT
+DELETE 1
+ owner_cleared | roles_left
+---------------+------------
+ t             |          0
+
+DELETE 1
+ quotes_left | pending_log_deletions
+-------------+-----------------------
+           0 |                     2
+
+DO
+ROLLBACK
+ restored_quotes | pending_log_deletions
+-----------------+-----------------------
+               2 |                     0
+
+7. A partial index on the small active part of the queue
+INSERT 0 10000
+ANALYZE
+Planner with normal settings
+                                         QUERY PLAN
+---------------------------------------------------------------------------------------------
+ Limit (actual rows=1 loops=1)
+   Buffers: shared hit=3
+   ->  LockRows (actual rows=1 loops=1)
+         Buffers: shared hit=3
+         ->  Sort (actual rows=1 loops=1)
+               Sort Key: created_at, id
+               Sort Method: quicksort  Memory: 25kB
+               Buffers: shared hit=2
+               ->  Index Scan using tasks_active_status_idx on tasks (actual rows=5 loops=1)
+                     Index Cond: (status = 'queued'::task_status)
+                     Buffers: shared hit=2
+ Planning:
+   Buffers: shared hit=55
+ Planning Time: 0.210 ms
+ Execution Time: 0.033 ms
+
+Comparison only: disable index paths in this transaction
+SET
+SET
+                          QUERY PLAN
+--------------------------------------------------------------
+ Limit (actual rows=1 loops=1)
+   Buffers: shared hit=135
+   ->  LockRows (actual rows=1 loops=1)
+         Buffers: shared hit=135
+         ->  Sort (actual rows=1 loops=1)
+               Sort Key: created_at, id
+               Sort Method: quicksort  Memory: 25kB
+               Buffers: shared hit=134
+               ->  Seq Scan on tasks (actual rows=5 loops=1)
+                     Filter: (status = 'queued'::task_status)
+                     Rows Removed by Filter: 9996
+                     Buffers: shared hit=134
+ Planning Time: 0.038 ms
+ Execution Time: 0.512 ms
+
+ROLLBACK
+ remaining_tasks
+-----------------
+               0
+
+8. Two concurrent sessions and SKIP LOCKED
+......                                                                   [100%]
+6 passed in 2.03s

@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router'
 
 import { AdminPage } from '@/pages/admin'
 import { FeedPage } from '@/pages/feed'
+import { LibraryPage } from '@/pages/library'
 import { LoginPage } from '@/pages/login'
 import { NotFoundPage } from '@/pages/not-found'
 import { PublicationPage } from '@/pages/publication'
@@ -27,6 +28,7 @@ export function AppRoutes() {
         }
       >
         <Route index element={<WorkspacesPage />} />
+        <Route path="/library" element={<LibraryPage />} />
         <Route path="/tasks/:taskId" element={<TaskPage />} />
         <Route path="/admin" element={<AdminPage />} />
       </Route>

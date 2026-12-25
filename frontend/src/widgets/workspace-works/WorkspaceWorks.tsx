@@ -17,7 +17,7 @@ export function WorkspaceWorks({ workspace }: { workspace: Workspace }) {
       </CardHeader>
       <CardContent>
         {works.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
-        {works.isError && <FormError error={errorText(works.error)} />}
+        {works.isError && <FormError error={errorText(works.error)} onRetry={() => void works.refetch()} />}
         {works.data && <WorkList works={works.data} />}
       </CardContent>
     </Card>

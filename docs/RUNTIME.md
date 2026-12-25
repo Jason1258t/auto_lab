@@ -1,0 +1,137 @@
+# AutoLab runtime and test boundaries
+
+For the application and data-store boundaries, see the
+[C4 level 2 container diagram](C4_CONTAINERS.md).
+
+Checked on 2026-12-21. See [schema and decisions](../ARCHITECTURE.md),
+[image inventory](IMAGES.md) and [proposals](IMPROVEMENTS.md).
+
+## Deployment on home-server (before the local extensions)
+
+```mermaid
+flowchart LR
+  browser["Browser via Tailscale"] -->|HTTP 8000| api
+  subgraph host["home-server (Ubuntu)"]
+    subgraph compose["AutoLab Compose"]
+      migrate["Alembic"] -->|must finish| api["FastAPI + React build"]
+      migrate -->|must finish| worker["One Python worker"]
+      api -->|read logs| mongo["MongoDB 8.2"]
+      worker -->|write and delete logs| mongo
+      worker --> search["SearxNG"]
+    end
+    api --> pg["PostgreSQL 16 / external network"]
+    worker -->|poll and claim| pg
+    migrate --> pg
+    worker -->|host gateway| ollama["Ollama on host"]
+    api --> disk["Shared /app/data"]
+    worker --> disk
+  end
+  search --> engines["Search engines"]
+  worker --> pages["Untrusted source pages"]
+```
+
+The previous LAN host was called test1a. Use [the app](http://home-server:8000)
+on Tailscale and `ssh master@home-server`. The current port mapping does
+not enforce tailnet-only access. See [deployment](../DEPLOY.md).
+
+The web build and Python code ship together. This keeps the API and
+client on one origin. It also makes a UI change rebuild the shared image.
+The API accepts requests while the worker waits for a small local model.
+PostgreSQL holds the queue, so no broker is needed on the single GPU host.
+
+## Source boundaries
+
+```mermaid
+flowchart TD
+  react["React 19 / TypeScript / Vite"] -->|OpenAPI types| routes["FastAPI routers"]
+  routes --> svc["services / permissions and transactions"]
+  svc --> sql["SQLAlchemy / psycopg / PostgreSQL"]
+  runner["Worker / TaskRunner"] --> sql
+  runner -->|run_step| engine["autolab_engine / YAML and step kinds"]
+  engine -->|LlmClient| manager["Worker / LlmManager"]
+  manager --> sql
+  manager --> logs["LogStore / Mongo or files"]
+  manager -->|Adapter| model["Ollama / compatible chat / Anthropic"]
+  runner -->|selected resources| modules["Skills / context / approved MCP"]
+  engine -->|Services| web["HTTP client and DNS resolver"]
+  runner --> assembly["assemble_work / DB and files"]
+  assembly -->|build_work| engine
+```
+
+Arrows show calls. The engine defines the model interface. It does not
+import the worker. The API uses generated types on the client
+(`cd frontend && npm run api:types` after a contract change).
+React Query stores server state. i18next owns copy. Tailwind and the
+shared UI components use theme tokens. Imports go down from app to pages,
+widgets, features, entities and shared code.
+
+## A research task
+
+```mermaid
+sequenceDiagram
+  participant U as Editor
+  participant A as API
+  participant D as PostgreSQL
+  participant W as Worker
+  participant E as Engine
+  participant R as Reviewer
+  U->>A: Create and queue task
+  A->>D: Save model and pipeline version
+  W->>D: Claim oldest queued row with SKIP LOCKED
+  D-->>W: Commit running status
+  loop Steps in pinned YAML
+    W->>E: Inputs and previous outputs
+    E-->>W: Structured output or error
+    W->>D: Record step state and call metadata
+  end
+  W->>W: Write Markdown on shared disk
+  W->>D: Save work, sources and quotes
+  R->>A: Review result
+  alt Rejected
+    A->>D: Record feedback for revision
+  else Accepted
+    A->>D: Mark done
+    U->>A: Owner may publish separately
+  end
+```
+
+For cited facts, follow `works → work_sources → quotes`. Each quote row
+contains the claim and source text. This does not prove that every
+sentence in generated prose has support. Check uncited sentences during
+review. Treat fetched text as data. Keep model steps small and structured.
+
+## What can be replaced today
+
+| Boundary | Production wiring | Test or alternate environment | Limit |
+|---|---|---|---|
+| UI → API | `frontend/src/shared/api` | MSW routes in `frontend/src/test/server.ts` | Does not run the real API |
+| API → DB | `api/app.py`, `api/deps.py` | Override `get_session` as in `tests/conftest.py` | Use real PostgreSQL for triggers, enums and locking |
+| Worker → engine | `worker/runner.py` calls `run_step` | Run `packages/engine/tests` without DB | Backend still owns persistence and recovery |
+| Model | `gateway/make_adapters` via LlmManager | Inject `tests/fakes.py` FakeAdapter | Ollama, compatible chat and Anthropic. A new protocol needs an adapter |
+| Search and fetch | `Services` in `autolab_engine/run.py` | Inject HTTP transport and resolver together | Default SearxNG or a workspace MCP search tool |
+| Call bodies | `make_log_store` in `backend/autolab/logstore.py` | LOG_STORE=file or mongo | Both processes need the same store. Switching does not copy old logs |
+| Results and uploads | Paths from Settings | Temporary DATA_DIR and UPLOADED_PIPELINES_DIR | Direct Path calls tie both processes to a shared filesystem |
+
+## Moving to another machine
+
+1. For a local demo use [LOCAL_DEMO.md](LOCAL_DEMO.md). Local Compose
+   supplies PostgreSQL 17 on 5433, MongoDB on 27017 and search on 8888.
+   Run the API and Vite on the host. A mock test does not start a mock
+   worker for browser tasks.
+2. For a server, provision the external PostgreSQL network or change
+   `compose.server.yaml` to match it. Set DATABASE_URL, JWT_SECRET,
+   COOKIE_SECURE and CORS_ORIGINS for the actual origin and transport.
+   Use container DNS for MONGO_URL and SEARXNG_URL. Check the provider
+   base URL from the worker. Loopback inside a container is that container.
+3. Keep the same mounted paths and ownership (UID 1000). Restore PostgreSQL,
+   data including uploaded YAML, and the selected log store together.
+   A PostgreSQL 17 dump needs a restore test before targeting 16.
+4. Run migrations before API and workers. Use the same version on every
+   worker. See [pool and connection requirements](EXTENSIONS.md).
+5. Check login, task claim, search, one model response, a quote linked to
+   its source, revision, acceptance and a log read. Check the public feed
+   separately. HTTP 200 on the home page covers only delivery of the UI.
+
+Run `uv run pytest packages/engine/tests` for the isolated engine and
+`cd frontend && npm test` for UI tests. For integration tests use a
+disposable TEST_DATABASE_URL. The fixture drops the public schema.

@@ -72,7 +72,7 @@ function WorkspaceTabs({ workspace }: { workspace: Workspace }) {
       onValueChange={(value) => setParams(value === 'tasks' ? {} : { tab: String(value) }, { replace: true })}
       className="gap-4"
     >
-      <TabsList>
+      <TabsList className="max-w-full flex-wrap group-data-horizontal/tabs:h-auto [&_button]:min-h-9">
         {tabs.map((name) => (
           <TabsTrigger key={name} value={name}>
             {t(`workspace.tabs.${name}`)}
@@ -102,7 +102,7 @@ export function WorkspacePage() {
         (workspace.error instanceof ApiError && workspace.error.status === 404 ? (
           <p className="text-muted-foreground">{t('workspace.notFound')}</p>
         ) : (
-          <FormError error={errorText(workspace.error)} />
+          <FormError error={errorText(workspace.error)} onRetry={() => void workspace.refetch()} />
         ))}
       {workspace.data && (
         <>
