@@ -1,4 +1,4 @@
-"""Tasks. No worker yet: `queue` only sets the status."""
+"""Tasks and reusable workspace resources."""
 
 from typing import Annotated
 
@@ -7,6 +7,8 @@ from fastapi import APIRouter, Query, status
 from autolab.api.deps import CurrentPrincipal, DbSession
 from autolab.api.schemas.tasks import (
     PlanStepOut,
+    ResourceIn,
+    ResourceOut,
     TaskDetailOut,
     TaskIn,
     TaskOut,
@@ -16,6 +18,7 @@ from autolab.api.schemas.tasks import (
 from autolab.db.models import TaskStep
 from autolab.db.models.enums import TaskStatus
 from autolab.errors import AppError
+from autolab.services import resources
 from autolab.services import tasks as tasks_service
 from autolab.services.permissions import load_access
 from autolab.services.tasks import TaskView
@@ -70,6 +73,7 @@ async def create_task(
         pipeline_id=body.pipeline_id,
         model_id=body.model_id,
         reviewer_id=body.reviewer_id,
+        resource_ids=body.resource_ids,
         reviewer_given="reviewer_id" in body.model_fields_set,
     )
     return task_out(view)
@@ -82,6 +86,7 @@ async def get_task(task_id: int, principal: CurrentPrincipal, db: DbSession) -> 
     plan = await tasks_service.pipeline_plan(db, view.task.pipeline_version_id)
     return TaskDetailOut(
         **task_out(view).model_dump(),
+        resources=[ResourceOut.model_validate(r) for r in await resources.attached(db, task_id)],
         plan=[PlanStepOut(step_id=p.step_id, kind=p.kind) for p in plan.steps],
         steps=[step_out(s, plan) for s in steps],
     )
@@ -123,3 +128,20 @@ async def cancel(task_id: int, principal: CurrentPrincipal, db: DbSession) -> Ta
 async def delete_task(task_id: int, principal: CurrentPrincipal, db: DbSession) -> None:
     view, access = await tasks_service.load_task(db, task_id, principal.user)
     await tasks_service.delete_task(db, view, access)
+
+
+@router.get("/workspaces/{workspace_id}/resources")
+async def list_resources(
+    workspace_id: int, principal: CurrentPrincipal, db: DbSession
+) -> list[ResourceOut]:
+    access = await load_access(db, workspace_id, principal.user)
+    return [ResourceOut.model_validate(r) for r in await resources.available(db, access)]
+
+
+@router.post("/workspaces/{workspace_id}/resources", status_code=201)
+async def add_resource(
+    workspace_id: int, body: ResourceIn, principal: CurrentPrincipal, db: DbSession
+) -> ResourceOut:
+    access = await load_access(db, workspace_id, principal.user)
+    row = await resources.create(db, access, **body.model_dump())
+    return ResourceOut.model_validate(row)

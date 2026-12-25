@@ -15,7 +15,9 @@ export function FeedPage() {
         <p className="text-muted-foreground">{t('feed.text')}</p>
       </header>
       {feed.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
-      {feed.isError && <FormError error={errorText(feed.error)} />}
+      {feed.isError && (
+        <FormError error={errorText(feed.error)} onRetry={() => void feed.refetch()} />
+      )}
       {feed.data && <PublicationList publications={feed.data} />}
     </section>
   )

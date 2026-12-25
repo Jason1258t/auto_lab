@@ -194,3 +194,41 @@ test('after login the app returns to the page that was asked for', async () => {
   expect(await screen.findByText('Sky research')).toBeInTheDocument()
   expect(screen.getByRole('tab', { name: 'Public', selected: true })).toBeInTheDocument()
 })
+
+test('guests can find the feed and check a password without submitting', async () => {
+  renderApp('/login')
+  const user = userEvent.setup()
+  const password = await screen.findByLabelText('Password')
+  expect(screen.getByRole('link', { name: 'Browse published work' })).toHaveAttribute('href', '/feed')
+  await user.type(password, 'sample')
+  await user.click(screen.getByRole('button', { name: 'Show password' }))
+  expect(password).toHaveAttribute('type', 'text')
+  await user.click(screen.getByRole('button', { name: 'Hide password' }))
+  expect(password).toHaveAttribute('type', 'password')
+  expect(password).toHaveValue('sample')
+})
+
+test('workspace search filters descriptions and can be cleared', async () => {
+  server.use(...signedIn, http.get(`${API}/workspaces`, () => HttpResponse.json([
+    WORKSPACE, { ...WORKSPACE, id: 8, name: 'Lab', description: 'Rainfall' },
+  ])))
+  renderApp('/')
+  const user = userEvent.setup()
+  const input = await screen.findByRole('searchbox')
+  await user.type(input, 'RAIN')
+  expect(screen.queryByText('Sky research')).toBeNull()
+  expect(screen.getByText('Lab')).toBeInTheDocument()
+  await user.type(input, 'y')
+  expect(screen.getByRole('status')).toHaveTextContent('No matching workspaces')
+  await user.clear(input)
+  expect(screen.getByText('Sky research')).toBeInTheDocument()
+})
+
+test('a failed workspace request can be retried without signing in again', async () => {
+  server.use(...signedIn, http.get(`${API}/workspaces`, () => apiError(503, 'unavailable', 'Offline')))
+  renderApp('/')
+  const retry = await screen.findByRole('button', { name: 'Try again' })
+  server.use(workspacesAnswer())
+  await userEvent.setup().click(retry)
+  expect(await screen.findByText('Sky research')).toBeInTheDocument()
+})

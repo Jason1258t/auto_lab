@@ -16,6 +16,16 @@ export const workspaceKeys = {
   detail: (id: number) => ['workspaces', 'detail', id] as const,
 }
 
+export function useResources(id: number) {
+  return useQuery({
+    queryKey: ['resources', id],
+    enabled: id > 0,
+    queryFn: () => call(api.GET('/api/v1/workspaces/{workspace_id}/resources', {
+      params: { path: { workspace_id: id } },
+    })),
+  })
+}
+
 export function useWorkspaces(scope: WorkspaceScope) {
   return useQuery({
     queryKey: workspaceKeys.list(scope),

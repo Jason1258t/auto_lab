@@ -180,8 +180,8 @@ async def test_cancel_between_steps(setup, db: AsyncSession, session_factory) ->
 
     original = worker.runner._run_step
 
-    async def run_step(task, pipeline, index, step, note, outputs):
-        result = await original(task, pipeline, index, step, note, outputs)
+    async def run_step(task, pipeline, index, step, note, outputs, services):
+        result = await original(task, pipeline, index, step, note, outputs, services)
         if index == 0:
             async with session_factory() as s:
                 await s.execute(
@@ -213,9 +213,12 @@ async def test_recover_after_crash(setup, db: AsyncSession) -> None:
         )
         await s.commit()  # ... and crashed here
 
-    assert await worker.llm.recover() == 1
     async with worker.session_factory() as s:
         assert await recover_tasks(s) == 1
+        assert (
+            await s.scalar(select(LlmCall.status).where(LlmCall.task_id == task_id))
+            == LlmCallStatus.FAILED
+        )
     task = await db.get(Task, task_id)
     await db.refresh(task)
     assert task.status == TaskStatus.QUEUED
@@ -280,9 +283,21 @@ async def test_two_workers_never_take_the_same_task(migrated_db: str) -> None:
                 .limit(1)
                 .with_for_update(skip_locked=True)
             )
-            taken_by_b = await claim_next_task(worker_b)
+            assert locked is not None
+            await worker_b.execute(text("SET LOCAL lock_timeout = '2s'"))
+            async with AsyncSession(engine) as owner:
+                taken_by_b = await claim_next_task(worker_b, owner)
+                assert taken_by_b is not None and taken_by_b != locked
+                async with AsyncSession(engine) as recovering:
+                    assert await recover_tasks(recovering) == 0
+                await owner.rollback()
+                assert await recover_tasks(worker_b) == 1
+                assert await claim_next_task(worker_b) == taken_by_b
             assert taken_by_b is not None and taken_by_b != locked
             await worker_a.rollback()
+            # Once A releases its lock, the skipped row is available again.
+            assert await claim_next_task(worker_b) == locked
+            assert await claim_next_task(worker_b) is None
     finally:
         await engine.dispose()
         with sync_engine.begin() as conn:
@@ -361,3 +376,119 @@ async def test_config_follows_the_model_size(setup, db: AsyncSession) -> None:
     await worker.run_once()
 
     assert "Write 5 queries." in adapter.requests[0].messages[-1].content
+
+
+async def test_attached_prompt_is_not_rendered_as_template(setup, db):
+    from autolab.db.models.tasks import TaskResource, WorkspaceResource
+
+    worker, adapter, task_id = await setup([PLAN_STEP], lambda _: QUERIES)
+    task = await db.get(Task, task_id)
+    for kind, content in [("skill", "Keep it brief."), ("context", "Literal {{ 7 * 7 }}")]:
+        resource = WorkspaceResource(
+            workspace_id=task.workspace_id, kind=kind, name=kind, content=content
+        )
+        db.add(resource)
+        await db.flush()
+        db.add(
+            TaskResource(workspace_id=task.workspace_id, task_id=task_id, resource_id=resource.id)
+        )
+    await db.commit()
+    assert await worker.run_once()
+    prompt = adapter.requests[0].messages[-1].content
+    assert "Keep it brief." in prompt and "Literal {{ 7 * 7 }}" in prompt
+
+
+async def test_two_live_workers_share_queue_and_survive_peer_start(migrated_db, settings, tmp_path):
+    """Both tasks reach the model before either returns. Restart cannot steal a live task."""
+    import asyncio
+
+    from autolab.db.engine import make_session_factory
+
+    engine = create_async_engine(migrated_db)
+    sessions = make_session_factory(engine)
+    folder = tmp_path / "pool"
+    pipeline_file(folder, [PLAN_STEP])
+    settings.pipelines_dir = str(folder)
+    ready = asyncio.Event()
+    release = asyncio.Event()
+    seen = []
+
+    class BlockingAdapter(FakeAdapter):
+        async def generate(self, request):
+            seen.append(request.messages[-1].content)
+            if len(seen) == 2:
+                ready.set()
+            await release.wait()
+            return await super().generate(request)
+
+    def make_worker():
+        return Worker(
+            sessions,
+            settings,
+            FileLogStore(tmp_path / "pool-logs"),
+            {"ollama": BlockingAdapter(lambda _: QUERIES)},
+        )
+
+    workers = [make_worker() for _ in range(3)]
+    running = []
+    try:
+        await asyncio.gather(workers[0].start(), workers[1].start())
+        async with sessions() as db:
+            version = await db.scalar(
+                select(PipelineVersion)
+                .join(Pipeline)
+                .where(Pipeline.name == "creative_writing", PipelineVersion.version_name == "1.0.0")
+            )
+            ws = Workspace(name="parallel")
+            model = Model(name="pool-demo", provider_id=1, context_length=4096)
+            db.add_all([ws, model])
+            await db.flush()
+            jobs = [
+                Task(
+                    workspace_id=ws.id,
+                    pipeline_version_id=version.id,
+                    model_id=model.id,
+                    title=label,
+                    input=label,
+                    status=TaskStatus.QUEUED,
+                )
+                for label in ("alpha", "beta")
+            ]
+            db.add_all(jobs)
+            await db.commit()
+            ids = [task.id for task in jobs]
+        running = [asyncio.create_task(w.run_once()) for w in workers[:2]]
+        await asyncio.wait_for(ready.wait(), timeout=8)
+        assert len(set(seen)) == 2
+        await workers[2].start()
+        assert await workers[2].run_once() is False
+        async with sessions() as db:
+            assert (
+                list(await db.scalars(select(LlmCall.status).where(LlmCall.task_id.in_(ids))))
+                == [LlmCallStatus.RUNNING] * 2
+            )
+        release.set()
+        assert await asyncio.gather(*running) == [True, True]
+        async with sessions() as db:
+            assert (
+                list(await db.scalars(select(Task.status).where(Task.id.in_(ids))))
+                == [TaskStatus.IN_REVIEW] * 2
+            )
+    finally:
+        release.set()
+        await asyncio.gather(*running, return_exceptions=True)
+        for worker in workers:
+            await worker.llm.close()
+            await worker.http.aclose()
+        async with sessions() as db:
+            if "ids" in locals():
+                call_ids = list(
+                    await db.scalars(select(LlmCall.id).where(LlmCall.task_id.in_(ids)))
+                )
+                await db.execute(delete(Task).where(Task.id.in_(ids)))
+                await db.execute(delete(LogDeletion).where(LogDeletion.call_id.in_(call_ids)))
+                await db.delete(ws)
+                await db.delete(model)
+                await db.delete(version)
+                await db.commit()
+        await engine.dispose()

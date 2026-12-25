@@ -65,7 +65,7 @@ export function WorkView({
   const { t } = useTranslation()
   const unsourced = unsourcedCount(work.text)
   return (
-    <div className="grid gap-4">
+    <div id="work-text" tabIndex={-1} className="grid min-w-0 gap-4 scroll-mt-4">
       {forReview && unsourced > 0 && (
         <Alert variant="destructive">
           <AlertDescription>{t('work.unsourced', { count: unsourced })}</AlertDescription>
@@ -76,11 +76,23 @@ export function WorkView({
           {work.updated_at && (
             <p className="text-xs text-muted-foreground">{t('work.updated', { date: formatDateTime(work.updated_at) })}</p>
           )}
+          {work.sources.length > 0 && (
+            <a href="#work-evidence" className="w-fit text-sm font-medium text-primary hover:underline">
+              {t('work.jump', { count: work.sources.length })}
+            </a>
+          )}
           <Markdown text={work.text} />
         </CardContent>
       </Card>
       {/* Works without sources (code pipelines) have no evidence card. */}
-      {work.sources.length > 0 && <Evidence sources={work.sources} />}
+      {work.sources.length > 0 && (
+        <section id="work-evidence" tabIndex={-1} className="grid min-w-0 scroll-mt-4 gap-3 wrap-anywhere">
+          <Evidence sources={work.sources} />
+          <a href="#work-text" className="w-fit text-sm font-medium text-primary hover:underline">
+            {t('work.backToText')}
+          </a>
+        </section>
+      )}
     </div>
   )
 }

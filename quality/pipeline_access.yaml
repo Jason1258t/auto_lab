@@ -1,0 +1,58 @@
+# Expected direct access for the current built-in releases.
+research:
+  version: 2.0.0
+  steps:
+    search: [search]
+    summarize: [evidence, terms]
+    verify: [evidence]
+    synthesize: [synthesis]
+    write: [synthesis, style]
+deep_research:
+  version: 2.0.0
+  steps:
+    r1_search: [search]
+    r2_search: [search]
+    r3_search: [search]
+    r3_facts: [evidence, terms]
+    verify: [evidence]
+    subplan: [synthesis]
+    write: [synthesis, style]
+    intro: [style]
+    conclusion: [style]
+code:
+  version: 2.0.0
+  steps:
+    spec: [requirements, refactoring, brief, project]
+    write: [refactoring, conventions]
+    fix: [refactoring, conventions]
+    usage: [style]
+python_cli:
+  version: 2.0.0
+  steps:
+    requirements: [requirements, refactoring, brief, project]
+    test_plan: [test_plan, brief]
+    design: [refactoring]
+    write: [refactoring, conventions]
+    fix1: [refactoring, conventions]
+    fix2: [refactoring, conventions]
+    review: [review, brief, patch, project]
+    usage: [style]
+rofl_article:
+  version: 2.0.0
+  steps:
+    search: [search]
+    intro: [style]
+    bodies: [style]
+    outro: [style]
+refactor:
+  version: 1.0.0
+  steps:
+    analyze: [refactoring]
+    plan: [refactoring]
+    write: [refactoring]
+    fix: [refactoring]
+    review: [review]
+search_plan:
+  version: 1.0.0
+  steps:
+    plan: [query_plan, scope, terms]

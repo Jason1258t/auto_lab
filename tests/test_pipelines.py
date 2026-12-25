@@ -142,3 +142,11 @@ async def test_sync_problems(db: AsyncSession, tmp_path: Path) -> None:
     folder.mkdir()
     with pytest.raises(PipelineError, match="the file is missing"):
         await sync_pipelines(db, folder)
+
+
+async def test_sync_all_builtin_releases(db: AsyncSession) -> None:
+    root = Path("pipelines")
+    files = list(root.glob("*/*.yaml"))
+    expected = {f"{p.parent.name} {p.stem}" for p in files}
+    assert set(await sync_pipelines(db, root)) == expected
+    assert await sync_pipelines(db, root) == []

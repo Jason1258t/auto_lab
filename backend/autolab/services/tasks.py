@@ -27,7 +27,7 @@ from autolab.db.models import (
 )
 from autolab.db.models.enums import TaskStatus
 from autolab.errors import AppError
-from autolab.services import activity
+from autolab.services import activity, resources
 from autolab.services.permissions import (
     WorkspaceAccess,
     load_access,
@@ -36,7 +36,7 @@ from autolab.services.permissions import (
     require_task_editor,
 )
 from autolab.worker.runner import rerun_start
-from autolab_engine.pipelines import PipelineError, load_pipeline
+from autolab_engine.pipelines import PipelineError, PipelineFile, load_pipeline
 
 log = logging.getLogger(__name__)
 
@@ -124,10 +124,16 @@ class Plan:
 
 
 @lru_cache(maxsize=64)
+def _definition(file_path: str, file_hash: str) -> PipelineFile:
+    """Immutable version. The worker also verifies its hash before execution."""
+    return load_pipeline(Path(file_path))
+
+
+@lru_cache(maxsize=64)
 def _read_plan(file_path: str, file_hash: str) -> Plan:
     """A version file never changes (its hash is in the DB), so the plan
     can be cached by path and hash."""
-    pipeline = load_pipeline(Path(file_path))
+    pipeline = _definition(file_path, file_hash)
     steps = tuple(PlanStep(step.id, step.kind) for step in pipeline.steps)
     return Plan(steps, rerun_start(pipeline))
 
@@ -198,6 +204,7 @@ async def create_task(
     model_id: int,
     reviewer_id: int | None,
     reviewer_given: bool,
+    resource_ids: list[int] | None = None,
 ) -> TaskView:
     """New tasks use the newest pipeline version. Reviewer = the creator
     unless another one is given."""
@@ -221,6 +228,13 @@ async def create_task(
         reviewer_id=reviewer_id,
     )
     db.add(task)
+    try:
+        definition = _definition(version.file_path, version.file_hash)
+    except PipelineError as exc:
+        raise AppError(409, "pipeline_unavailable", "Cannot load pipeline definition") from exc
+    if resource_ids or definition.inputs:
+        await db.flush()
+        await resources.attach(db, task.workspace_id, task.id, resource_ids or [], definition)
     await db.commit()
     await db.refresh(task)
     pipeline = await db.get(Pipeline, pipeline_id)

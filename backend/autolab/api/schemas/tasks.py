@@ -1,13 +1,28 @@
 """Request and response bodies for tasks."""
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from autolab.db.models.enums import TaskStatus, TaskStepStatus
 
 
+class ResourceIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    kind: Literal["skill", "context", "mcp_search", "mcp_context"]
+    name: str = Field(min_length=1, max_length=100)
+    content: str = Field(min_length=1, max_length=8000)
+
+
+class ResourceOut(ResourceIn):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+
+
 class TaskIn(BaseModel):
+    resource_ids: list[int] = Field(default_factory=list, max_length=12)
     title: str = Field(min_length=1, max_length=300)
     input: str = Field(min_length=1, max_length=20_000)
     pipeline_id: int
@@ -67,6 +82,7 @@ class PlanStepOut(BaseModel):
 
 
 class TaskDetailOut(TaskOut):
+    resources: list[ResourceOut] = Field(default_factory=list)
     # All steps of the pipeline file, in order. `steps` is empty until the
     # worker starts the task; then it has a row per step (and more rows
     # for each revision after a rejected review).

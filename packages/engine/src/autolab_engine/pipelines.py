@@ -104,6 +104,24 @@ class LlmBlock(BaseModel):
     max_attempts: int = Field(default=2, ge=1, le=5)
 
 
+class InputSlot(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["skill", "context", "mcp_search", "mcp_context"]
+    resource: str | None = Field(default=None, min_length=1, max_length=100)
+    required: bool = Field(default=False, strict=True)
+    max_chars: int = Field(default=8000, ge=1, le=8000, strict=True)
+    fallback: Literal["searxng"] | None = None
+
+    @model_validator(mode="after")
+    def check_options(self) -> "InputSlot":
+        if self.kind == "mcp_search":
+            if self.required == bool(self.fallback) or "max_chars" in self.model_fields_set:
+                raise ValueError("search needs either required: true or fallback: searxng")
+        elif self.fallback:
+            raise ValueError("only search supports fallback")
+        return self
+
+
 class Step(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
@@ -113,6 +131,10 @@ class Step(BaseModel):
     # are joined (e.g. the facts of several research rounds).
     from_: str | list[str] | None = Field(default=None, alias="from")
     for_each: str | list[str] | None = None
+    instructions: list[str] = []
+    skills: list[str] = []
+    context: list[str] = []
+    tools: list[str] = []
     config: dict[str, Any] = {}
     llm: LlmBlock | None = None
     summary: str | None = None
@@ -140,6 +162,8 @@ class Revise(BaseModel):
 class PipelineFile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    format: Literal[1, 2] = 1
+    inputs: dict[str, InputSlot] = {}
     pipeline: str
     version: str = Field(pattern=VERSION.pattern)
     description: str | None = None
@@ -149,6 +173,7 @@ class PipelineFile(BaseModel):
 
     @model_validator(mode="after")
     def check_steps(self) -> "PipelineFile":
+        self.check_access()
         problems: list[str] = []
         seen: list[str] = []
         for step in self.steps:
@@ -185,6 +210,54 @@ class PipelineFile(BaseModel):
         if problems:
             raise ValueError("; ".join(problems))
         return self
+
+    def check_access(self) -> None:
+        if self.format == 1:
+            if "inputs" in self.model_fields_set or any(
+                step.model_fields_set & {"skills", "context", "tools", "instructions"}
+                for step in self.steps
+            ):
+                raise ValueError("step resources require format: 2")
+            return
+        modules = [slot for slot in self.inputs.values() if slot.kind.startswith("mcp_")]
+        if sum(slot.kind == "mcp_search" for slot in modules) > 1:
+            raise ValueError("only one search module is allowed per task")
+        readers = [slot for slot in modules if slot.kind == "mcp_context"]
+        if len(readers) > 1 and any(not slot.resource for slot in readers):
+            raise ValueError("multiple context modules need explicit resource names")
+        names = set()
+        for key, slot in self.inputs.items():
+            name = (slot.kind, slot.resource or key)
+            if not re.fullmatch(r"[a-z][a-z0-9_]*", key) or name in names:
+                raise ValueError(f"invalid or ambiguous input '{key}'")
+            names.add(name)
+        used = set()
+        last_external = max(
+            (i for i, s in enumerate(self.steps) if s.kind in ("search", "fetch")), default=-1
+        )
+        for i, step in enumerate(self.steps):
+            if (step.instructions or step.context or step.skills) and not step.llm:
+                raise ValueError(f"{step.id}: text requires an llm step")
+            if any(not line.strip() for line in step.instructions):
+                raise ValueError(f"{step.id}: empty instruction")
+            if i <= last_external and (step.context or step.skills):
+                raise ValueError(f"{step.id}: attached text cannot precede search or fetch")
+            if len(step.tools) != int(step.kind == "search"):
+                raise ValueError(f"{step.id}: only search takes one tool")
+            refs = step.skills + step.context + step.tools
+            if len(set(refs)) != len(refs):
+                raise ValueError(f"{step.id}: duplicate input")
+            for keys, kinds in (
+                (step.skills, ("skill",)),
+                (step.context, ("context", "mcp_context")),
+                (step.tools, ("mcp_search",)),
+            ):
+                for key in keys:
+                    if key not in self.inputs or self.inputs[key].kind not in kinds:
+                        raise ValueError(f"{step.id}: unknown or incompatible input '{key}'")
+            used.update(refs)
+        if unused := self.inputs.keys() - used:
+            raise ValueError(f"unused inputs: {sorted(unused)}")
 
     def step_index(self, step_id: str) -> int:
         return next(i for i, step in enumerate(self.steps) if step.id == step_id)

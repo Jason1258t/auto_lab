@@ -291,6 +291,7 @@ def step_ctx(config: dict, given: list) -> SimpleNamespace:
         resolver=any_public,
         searxng_url="http://searx.test",
         task=SimpleNamespace(id=1),
+        search=None,
         skipped=0,
     )
 

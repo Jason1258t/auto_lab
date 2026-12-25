@@ -33,7 +33,11 @@ admin_router = APIRouter(prefix="/admin", tags=["admin"])
 async def list_models(db: DbSession) -> list[ModelOut]:
     """Models a new task can use."""
     models = await catalog_service.list_models(db, include_unavailable=False)
-    return [ModelOut.model_validate(m) for m in models]
+    names = dict((await db.execute(select(ModelProvider.id, ModelProvider.name))).all())
+    return [
+        ModelOut.model_validate(m).model_copy(update={"provider_name": names[m.provider_id]})
+        for m in models
+    ]
 
 
 @router.get("/pipelines")
@@ -56,7 +60,11 @@ async def list_pipelines(db: DbSession) -> list[PipelineOut]:
 @admin_router.get("/models")
 async def admin_list_models(_: AdminPrincipal, db: DbSession) -> list[ModelOut]:
     models = await catalog_service.list_models(db, include_unavailable=True)
-    return [ModelOut.model_validate(m) for m in models]
+    names = dict((await db.execute(select(ModelProvider.id, ModelProvider.name))).all())
+    return [
+        ModelOut.model_validate(m).model_copy(update={"provider_name": names[m.provider_id]})
+        for m in models
+    ]
 
 
 @admin_router.post("/models", status_code=status.HTTP_201_CREATED)

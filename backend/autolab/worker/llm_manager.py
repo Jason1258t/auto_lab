@@ -1,8 +1,8 @@
 """LLM manager (drafts/llm_manager.md).
 
 Every model request goes through here. There is one in-memory queue per
-model and one consumer per queue, so a model runs one call at a time
-(one small GPU). Each call is one llm_calls row; the full prompt and
+model and one consumer per queue in each process. Multiple processes
+can call the same endpoint concurrently. Each call is one llm_calls row; the full prompt and
 answer go to the log store under the same id.
 """
 
@@ -52,18 +52,6 @@ class LlmManager:
         self.queues: dict[int, asyncio.Queue[_Job]] = {}
         self.consumers: dict[int, asyncio.Task] = {}
         self.speeds: dict[int, Speed] = {}  # by model id
-
-    async def recover(self) -> int:
-        """At start: queues were in memory, so calls left as queued or
-        running are lost. Mark them failed; the step may try again."""
-        async with self.session_factory() as db:
-            result = await db.execute(
-                update(LlmCall)
-                .where(LlmCall.status.in_([LlmCallStatus.QUEUED, LlmCallStatus.RUNNING]))
-                .values(status=LlmCallStatus.FAILED, error="manager restarted")
-            )
-            await db.commit()
-            return result.rowcount
 
     async def call(
         self,
@@ -163,6 +151,7 @@ class LlmManager:
         request = GenerateRequest(
             model=model.name,
             base_url=model.base_url or provider.base_url,
+            secret_id=provider.secret_id,
             messages=job.messages,
             schema=job.schema,
             # The context window from the catalog. Without it Ollama uses

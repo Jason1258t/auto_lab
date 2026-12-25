@@ -3,10 +3,33 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import BaseModel, HttpUrl, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+class ModuleSettings(BaseModel):
+    url: HttpUrl
+    tool: str
+    kind: Literal["mcp_search", "mcp_context"]
+    workspaces: list[int]
+    token: SecretStr | None = None
+
+    @field_validator("url")
+    @classmethod
+    def validate_url(cls, value: HttpUrl) -> HttpUrl:
+        if (
+            value.scheme != "https"
+            or value.username
+            or value.password
+            or value.query
+            or value.fragment
+        ):
+            raise ValueError("use an HTTPS endpoint without embedded credentials")
+        return value
+
+
 class Settings(BaseSettings):
+    mcp_modules: dict[str, ModuleSettings] = {}
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str
@@ -34,6 +57,7 @@ class Settings(BaseSettings):
     fetch_user_agent: str = "AutoLab/0.1 (research assistant)"
 
     # Worker
+    provider_credentials: dict[str, tuple[str, SecretStr]] = {}
     worker_poll_seconds: float = 3.0  # wait between checks for queued tasks
     log_cleanup_seconds: float = 300.0
     # The first call of a model (speed unknown) and the upper bound; later

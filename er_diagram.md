@@ -36,6 +36,14 @@ erDiagram
 
     pipelines ||--o{ pipeline_versions : "has versions"
     workspaces ||--o{ tasks : "holds"
+    users ||--o{ library_items : "owns"
+    users ||--o{ community_packages : "publishes"
+    community_packages ||--o{ community_releases : "versions"
+    community_packages ||--o{ package_stars : "receives"
+    users ||--o{ package_stars : "stars"
+    workspaces ||--o{ workspace_resources : "provides"
+    tasks ||--o{ task_resources : "selects"
+    workspace_resources ||--o{ task_resources : "attached to"
     pipeline_versions ||--o{ tasks : "runs"
     models ||--o{ tasks : "used by"
     users |o--o{ tasks : "creates / reviews"
@@ -163,6 +171,48 @@ erDiagram
         text file_path
         text file_hash
         timestamptz created_at
+    }
+    library_items {
+        bigint id PK
+        bigint owner_id FK
+        text kind
+        text name
+        integer version
+        text content
+        timestamptz created_at
+    }
+    community_packages {
+        bigint id PK
+        bigint author_id FK
+        text kind
+        text name
+        text title
+        text description
+    }
+    community_releases {
+        bigint id PK
+        bigint package_id FK
+        integer version
+        text content
+        timestamptz published_at
+    }
+    package_stars {
+        bigint package_id PK, FK
+        bigint user_id PK, FK
+        timestamptz created_at
+    }
+    workspace_resources {
+        bigint id PK
+        bigint workspace_id FK
+        text kind
+        text name
+        text content
+        timestamptz created_at
+    }
+    task_resources {
+        bigint workspace_id FK
+        bigint task_id PK, FK
+        bigint resource_id PK, FK
     }
     tasks {
         bigint id PK
@@ -316,6 +366,14 @@ erDiagram
     capabilities ||--o{ model_capabilities : "describes"
     pipelines ||--o{ pipeline_versions : "has versions"
     workspaces ||--o{ tasks : "holds"
+    users ||--o{ library_items : "owns"
+    users ||--o{ community_packages : "publishes"
+    community_packages ||--o{ community_releases : "versions"
+    community_packages ||--o{ package_stars : "receives"
+    users ||--o{ package_stars : "stars"
+    workspaces ||--o{ workspace_resources : "provides"
+    tasks ||--o{ task_resources : "selects"
+    workspace_resources ||--o{ task_resources : "attached to"
     pipeline_versions ||--o{ tasks : "runs"
     models ||--o{ tasks : "used by"
     users |o--o{ tasks : "creates / reviews"

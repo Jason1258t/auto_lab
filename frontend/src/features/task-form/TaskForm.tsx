@@ -9,7 +9,7 @@ import { useModels, usePipelines } from '@/entities/catalog'
 import { useMembers } from '@/entities/member'
 import { useSession } from '@/entities/session'
 import { taskKeys, type TaskDetail } from '@/entities/task'
-import type { Workspace } from '@/entities/workspace'
+import { useResources, type Workspace } from '@/entities/workspace'
 import { api, call, errorText } from '@/shared/api'
 import {
   Button,
@@ -76,6 +76,31 @@ function TaskFormBody(props: {
   )
 }
 
+function ResourcePicker({ id, selected, change }: { id: number; selected: number[]; change: (ids: number[]) => void }) {
+  const { t } = useTranslation()
+  const resources = useResources(id)
+  const search = resources.data?.some((r) => r.kind === 'mcp_search' && selected.includes(r.id))
+  return (
+    <div className="mt-3 grid gap-2 text-sm">
+      <p className="text-muted-foreground">{t('library.selectHint')}</p>
+      {resources.isPending && <p>{t('common.loading')}</p>}
+      {resources.isError && <FormError error={errorText(resources.error)} onRetry={() => void resources.refetch()} />}
+      {resources.data?.length === 0 && <p>{t('library.none')}</p>}
+      {resources.data?.map((r) => (
+        <div key={r.id} className="min-w-0 rounded-lg border p-3 wrap-anywhere">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" className="accent-primary" checked={selected.includes(r.id)}
+              disabled={!selected.includes(r.id) && (selected.length >= 12 || (search && r.kind === 'mcp_search'))}
+              onChange={(e) => change(e.target.checked ? [...selected, r.id] : selected.filter((n) => n !== r.id))} />
+            {r.name} · {t('library.' + r.kind)}
+          </label>
+          <p className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap text-muted-foreground">{r.content}</p>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -92,7 +117,7 @@ function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: (
     .map((p) => ({ value: String(p.id), label: `${p.name} ${p.version_name ?? ''}`.trim() }))
   const modelOptions = (models.data ?? [])
     .filter((m) => m.available)
-    .map((m) => ({ value: String(m.id), label: m.name }))
+    .map((m) => ({ value: String(m.id), label: m.provider_name ? `${m.name} · ${m.provider_name}` : m.name }))
   // '' = the backend default: the creator reviews.
   const reviewerOptions = [
     { value: '', label: t('task.reviewerMe') },
@@ -103,6 +128,8 @@ function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: (
       .filter((m) => m.user_id !== me?.id)
       .map((m) => ({ value: String(m.user_id), label: m.display_name })),
   ]
+  const [ids, setIds] = useState<number[]>([])
+  const [expanded, setExpanded] = useState(false)
   const [pipelineId, setPipelineId] = useState('')
   const [modelId, setModelId] = useState('')
   const [reviewerId, setReviewerId] = useState('')
@@ -115,6 +142,7 @@ function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: (
         params: { path: { workspace_id: workspace.id } },
         body: {
           ...values,
+          ...(ids.length ? { resource_ids: ids } : {}),
           pipeline_id: Number(pipeline),
           model_id: Number(model),
           ...(reviewerId ? { reviewer_id: Number(reviewerId) } : {}),
@@ -139,6 +167,10 @@ function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: (
           <SelectField id="task-pipeline" label={t('task.pipeline')} value={pipeline} onChange={setPipelineId} options={pipelineOptions} />
           <SelectField id="task-model" label={t('task.model')} value={model} onChange={setModelId} options={modelOptions} />
           <SelectField id="task-reviewer" label={t('task.reviewer')} value={reviewerId} onChange={setReviewerId} options={reviewerOptions} />
+          <details onToggle={(e) => setExpanded(e.currentTarget.open)}>
+            <summary className="cursor-pointer font-medium">{t('library.attached')} ({ids.length})</summary>
+            {expanded && <ResourcePicker id={workspace.id} selected={ids} change={setIds} />}
+          </details>
           {!loading && missing && <FormError error={t(missing)} />}
         </>
       }
@@ -152,7 +184,7 @@ export function CreateTaskButton({ workspace }: { workspace: Workspace }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button>{t('task.create')}</Button>} />
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
         {open && <CreateTaskForm workspace={workspace} onDone={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
@@ -171,7 +203,7 @@ export function EditTaskButton({ task }: { task: TaskDetail }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button variant="outline">{t('workspace.edit')}</Button>} />
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
         {open && (
           <TaskFormBody
             title={t('task.editTitle')}

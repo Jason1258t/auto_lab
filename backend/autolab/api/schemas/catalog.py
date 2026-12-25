@@ -66,6 +66,7 @@ class ModelUpdate(BaseModel):
 
 
 class ModelOut(BaseModel):
+    provider_name: str | None = None
     model_config = ConfigDict(from_attributes=True)
 
     id: int

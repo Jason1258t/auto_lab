@@ -11,6 +11,10 @@ npm run build
 npm run api:types  # after a backend API change (needs uv in the repo root)
 ```
 
+The signed-in `/library` page separates Personal, Workspace and Community.
+See [resources and privacy](../docs/EXTENSIONS.md). The task form only
+sends explicitly selected workspace resource IDs.
+
 ## Structure: Feature-Sliced Design, light version
 
 ```

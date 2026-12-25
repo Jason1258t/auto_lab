@@ -46,3 +46,45 @@ def test_seed_data(test_url: str, alembic_config: Config) -> None:
         roles = conn.execute(text("SELECT name FROM roles ORDER BY name")).scalars().all()
     engine.dispose()
     assert roles == ["editor", "member", "reviewer"]
+
+
+def test_package_backfill_and_rollback(test_url: str, alembic_config: Config) -> None:
+    reset_database(test_url)
+    engine = create_engine(test_url)
+    try:
+        command.upgrade(alembic_config, "0011")
+        with engine.begin() as conn:
+            conn.execute(
+                text("""
+                INSERT INTO users (username, email, display_name) VALUES
+                ('alice', 'a@example.test', 'Alice'), ('bob', 'b@example.test', 'Bob')
+            """)
+            )
+            conn.execute(
+                text("""
+                INSERT INTO community_releases (author_id, kind, name, version, content)
+                VALUES (1, 'skill', 'Writing', 1, 'old'), (1, 'skill', 'Writing', 2, 'new'),
+                       (2, 'skill', 'Writing', 1, 'other'), (1, 'context', 'Writing', 1, 'notes')
+            """)
+            )
+            original = (
+                conn.execute(text("SELECT * FROM community_releases ORDER BY id")).mappings().all()
+            )
+        command.upgrade(alembic_config, "head")
+        with engine.connect() as conn:
+            packages = (
+                conn.execute(text("SELECT package_id FROM community_releases ORDER BY id"))
+                .scalars()
+                .all()
+            )
+            assert len(packages) == 4 and len(set(packages)) == 3 and packages[0] == packages[1]
+        command.downgrade(alembic_config, "0011")
+        with engine.connect() as conn:
+            assert (
+                conn.execute(text("SELECT * FROM community_releases ORDER BY id")).mappings().all()
+                == original
+            )
+    finally:
+        engine.dispose()
+        reset_database(test_url)
+        command.upgrade(alembic_config, "head")

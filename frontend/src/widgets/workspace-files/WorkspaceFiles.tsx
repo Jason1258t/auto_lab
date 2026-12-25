@@ -22,7 +22,7 @@ export function WorkspaceFiles({ workspace }: { workspace: Workspace }) {
       <CardContent className="grid gap-4">
         {canEdit && <UploadFileButton workspaceId={workspace.id} />}
         {files.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
-        {files.isError && <FormError error={errorText(files.error)} />}
+        {files.isError && <FormError error={errorText(files.error)} onRetry={() => void files.refetch()} />}
         {files.data?.length === 0 && <p className="text-muted-foreground">{t('files.empty')}</p>}
         <ul className="divide-y divide-border">
           {files.data?.map((file) => (

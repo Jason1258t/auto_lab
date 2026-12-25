@@ -78,7 +78,9 @@ def make_model(needs_search: bool):
 
 
 @pytest.mark.parametrize("needs_search", [True, False])
+@pytest.mark.parametrize("version", ["1.0.0", "2.0.0"])
 async def test_rofl_article(
+    version: str,
     db: AsyncSession,
     session_factory,
     settings: Settings,
@@ -87,7 +89,7 @@ async def test_rofl_article(
 ) -> None:
     folder = tmp_path / "pipelines" / "rofl_article"
     folder.mkdir(parents=True)
-    shutil.copy("pipelines/rofl_article/1.0.0.yaml", folder)
+    shutil.copy(f"pipelines/rofl_article/{version}.yaml", folder)
     settings.pipelines_dir = str(folder.parent)
     settings.searxng_url = "http://searx.test"
 

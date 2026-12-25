@@ -1,5 +1,5 @@
 // AutoLab database schema for dbdiagram.io.
-// Keep in sync with workbench_schema.sql (the SQL is the source of truth).
+// Keep in sync with workbench_schema.sql (Alembic migrations define the schema).
 // Triggers, partial indexes and some CHECKs are only in the SQL.
 
 Project autolab {
@@ -267,6 +267,7 @@ Table tasks {
   finished_at timestamptz
 
   indexes {
+    (workspace_id, id) [unique]
     (workspace_id, created_at)
     status [note: "partial: WHERE status IN ('queued', 'running')"]
     reviewer_id [note: "partial: WHERE status = 'in_review'"]
@@ -527,3 +528,89 @@ Table sessions {
 }
 
 Ref: sessions.user_id > users.id [delete: cascade]
+
+Table workspace_resources {
+  id bigint [pk, increment]
+  workspace_id bigint [not null]
+  kind text [not null, note: 'skill, context, mcp_search or mcp_context']
+  name text [not null]
+  content text [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (workspace_id, id) [unique]
+    (workspace_id, name) [unique]
+  }
+}
+
+Table task_resources {
+  workspace_id bigint [not null]
+  task_id bigint [not null]
+  resource_id bigint [not null]
+
+  indexes {
+    (task_id, resource_id) [pk]
+    resource_id
+  }
+}
+
+Ref: workspace_resources.workspace_id > workspaces.id [delete: cascade]
+Ref: task_resources.(workspace_id, task_id) > tasks.(workspace_id, id) [delete: cascade]
+Ref: task_resources.(workspace_id, resource_id) > workspace_resources.(workspace_id, id) [delete: restrict]
+
+Table library_items {
+  id bigint [pk, increment]
+  owner_id bigint [not null]
+  kind text [not null]
+  name text [not null]
+  version integer [not null]
+  content text [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (owner_id, kind, name, version) [unique]
+  }
+}
+
+Ref: library_items.owner_id > users.id [delete: cascade]
+
+Table community_packages {
+  id bigint [pk, increment]
+  author_id bigint [not null]
+  kind text [not null]
+  name text [not null]
+  title text [not null]
+  description text [not null, default: '']
+
+  indexes {
+    (author_id, kind, name) [unique]
+  }
+}
+
+Table community_releases {
+  id bigint [pk, increment]
+  version integer [not null]
+  content text [not null]
+  published_at timestamptz [not null, default: `now()`]
+  package_id bigint [not null]
+
+  indexes {
+    (package_id, version) [unique]
+  }
+}
+
+Table package_stars {
+  package_id bigint [not null]
+  user_id bigint [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (package_id, user_id) [pk]
+    user_id
+  }
+}
+
+Ref: community_packages.author_id > users.id [delete: cascade]
+Ref: community_releases.package_id > community_packages.id [delete: cascade]
+Ref: package_stars.package_id > community_packages.id [delete: cascade]
+Ref: package_stars.user_id > users.id [delete: cascade]

@@ -447,6 +447,93 @@
     "title": "HTTPValidationError",
     "type": "object"
    },
+   "ItemIn": {
+    "properties": {
+     "content": {
+      "maxLength": 100000,
+      "minLength": 1,
+      "title": "Content",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "skill",
+       "context",
+       "pipeline",
+       "mcp_search",
+       "mcp_context"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "version": {
+      "maximum": 2147483647.0,
+      "minimum": 1.0,
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "version",
+     "kind",
+     "content"
+    ],
+    "title": "ItemIn",
+    "type": "object"
+   },
+   "ItemOut": {
+    "properties": {
+     "content": {
+      "maxLength": 100000,
+      "minLength": 1,
+      "title": "Content",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "kind": {
+      "enum": [
+       "skill",
+       "context",
+       "pipeline",
+       "mcp_search",
+       "mcp_context"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "version": {
+      "maximum": 2147483647.0,
+      "minimum": 1.0,
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "version",
+     "kind",
+     "content",
+     "id"
+    ],
+    "title": "ItemOut",
+    "type": "object"
+   },
    "LlmCallStatus": {
     "enum": [
      "queued",
@@ -873,6 +960,17 @@
       "title": "Provider Id",
       "type": "integer"
      },
+     "provider_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider Name"
+     },
      "ram_mb": {
       "anyOf": [
        {
@@ -1094,6 +1192,28 @@
      }
     },
     "title": "ModelUpdate",
+    "type": "object"
+   },
+   "PackageEdit": {
+    "additionalProperties": false,
+    "properties": {
+     "description": {
+      "maxLength": 1000,
+      "title": "Description",
+      "type": "string"
+     },
+     "title": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "description"
+    ],
+    "title": "PackageEdit",
     "type": "object"
    },
    "PipelineOut": {
@@ -1623,6 +1743,163 @@
     "title": "QuoteOut",
     "type": "object"
    },
+   "ReleaseOut": {
+    "properties": {
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "author_display_name": {
+      "title": "Author Display Name",
+      "type": "string"
+     },
+     "content": {
+      "maxLength": 100000,
+      "minLength": 1,
+      "title": "Content",
+      "type": "string"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "kind": {
+      "enum": [
+       "skill",
+       "context",
+       "pipeline",
+       "mcp_search",
+       "mcp_context"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "mine": {
+      "title": "Mine",
+      "type": "boolean"
+     },
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "package_id": {
+      "title": "Package Id",
+      "type": "integer"
+     },
+     "star_count": {
+      "title": "Star Count",
+      "type": "integer"
+     },
+     "starred": {
+      "title": "Starred",
+      "type": "boolean"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "version": {
+      "maximum": 2147483647.0,
+      "minimum": 1.0,
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "version",
+     "kind",
+     "content",
+     "id",
+     "package_id",
+     "title",
+     "description",
+     "author",
+     "author_display_name",
+     "mine",
+     "star_count",
+     "starred"
+    ],
+    "title": "ReleaseOut",
+    "type": "object"
+   },
+   "ResourceIn": {
+    "properties": {
+     "content": {
+      "maxLength": 8000,
+      "minLength": 1,
+      "title": "Content",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "skill",
+       "context",
+       "mcp_search",
+       "mcp_context"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "name",
+     "content"
+    ],
+    "title": "ResourceIn",
+    "type": "object"
+   },
+   "ResourceOut": {
+    "properties": {
+     "content": {
+      "maxLength": 8000,
+      "minLength": 1,
+      "title": "Content",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "kind": {
+      "enum": [
+       "skill",
+       "context",
+       "mcp_search",
+       "mcp_context"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "name",
+     "content",
+     "id"
+    ],
+    "title": "ResourceOut",
+    "type": "object"
+   },
    "ReviewIn": {
     "properties": {
      "comment": {
@@ -1844,6 +2121,13 @@
       "title": "Plan",
       "type": "array"
      },
+     "resources": {
+      "items": {
+       "$ref": "#/components/schemas/ResourceOut"
+      },
+      "title": "Resources",
+      "type": "array"
+     },
      "reviewer_id": {
       "anyOf": [
        {
@@ -1922,6 +2206,14 @@
      "pipeline_id": {
       "title": "Pipeline Id",
       "type": "integer"
+     },
+     "resource_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 12,
+      "title": "Resource Ids",
+      "type": "array"
      },
      "reviewer_id": {
       "anyOf": [
@@ -3395,6 +3687,416 @@
     "summary": "Get Call Log",
     "tags": [
      "results"
+    ]
+   }
+  },
+  "/api/v1/community": {
+   "get": {
+    "operationId": "browse_api_v1_community_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "before",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     },
+     {
+      "in": "query",
+      "name": "author",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 100,
+       "title": "Author",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "starred",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Starred",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "default": "recent",
+       "enum": [
+        "recent",
+        "stars"
+       ],
+       "title": "Sort",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ReleaseOut"
+         },
+         "title": "Response Browse Api V1 Community Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Browse",
+    "tags": [
+     "library"
+    ]
+   }
+  },
+  "/api/v1/community/packages/{package_id}": {
+   "patch": {
+    "operationId": "edit_package_api_v1_community_packages__package_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "package_id",
+      "required": true,
+      "schema": {
+       "title": "Package Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PackageEdit"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Edit Package",
+    "tags": [
+     "library"
+    ]
+   }
+  },
+  "/api/v1/community/packages/{package_id}/star": {
+   "delete": {
+    "operationId": "unstar_api_v1_community_packages__package_id__star_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "package_id",
+      "required": true,
+      "schema": {
+       "title": "Package Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Unstar",
+    "tags": [
+     "library"
+    ]
+   },
+   "put": {
+    "operationId": "star_api_v1_community_packages__package_id__star_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "package_id",
+      "required": true,
+      "schema": {
+       "title": "Package Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Star",
+    "tags": [
+     "library"
+    ]
+   }
+  },
+  "/api/v1/community/{release_id}": {
+   "delete": {
+    "operationId": "withdraw_api_v1_community__release_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "release_id",
+      "required": true,
+      "schema": {
+       "title": "Release Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Withdraw",
+    "tags": [
+     "library"
+    ]
+   }
+  },
+  "/api/v1/library": {
+   "get": {
+    "operationId": "mine_api_v1_library_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "before",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ItemOut"
+         },
+         "title": "Response Mine Api V1 Library Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Mine",
+    "tags": [
+     "library"
+    ]
+   },
+   "post": {
+    "operationId": "save_api_v1_library_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ItemIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ItemOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Save",
+    "tags": [
+     "library"
+    ]
+   }
+  },
+  "/api/v1/library/{item_id}/publish": {
+   "post": {
+    "operationId": "publish_api_v1_library__item_id__publish_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "title": "Item Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReleaseOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Publish",
+    "tags": [
+     "library"
     ]
    }
   },
@@ -5198,6 +5900,112 @@
     "summary": "Grant Role",
     "tags": [
      "workspaces"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/resources": {
+   "get": {
+    "operationId": "list_resources_api_v1_workspaces__workspace_id__resources_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ResourceOut"
+         },
+         "title": "Response List Resources Api V1 Workspaces  Workspace Id  Resources Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Resources",
+    "tags": [
+     "tasks"
+    ]
+   },
+   "post": {
+    "operationId": "add_resource_api_v1_workspaces__workspace_id__resources_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ResourceIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResourceOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Add Resource",
+    "tags": [
+     "tasks"
     ]
    }
   },

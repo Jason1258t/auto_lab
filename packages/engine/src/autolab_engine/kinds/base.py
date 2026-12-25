@@ -54,6 +54,9 @@ class StepContext:
     wrong_language: int = field(default=0)  # texts still not in the task language
     model: ModelInfo | None = None  # the task's model (size class, window)
 
+    search: Callable[[str, int], Awaitable[list[dict[str, str]]]] | None = None
+    instructions: str = ""
+
     @property
     def language(self) -> Language:
         """The language of the task (by its alphabet); the model writes in it."""
@@ -93,7 +96,7 @@ class StepContext:
         prompt = templates.render(llm.prompt, variables)
         # Added by code, so every pipeline version gets them: the revise
         # note, the language of the task, and a one-off note (a retry).
-        for line in (self.note, language_note(self.language), extra_note):
+        for line in (self.instructions, self.note, language_note(self.language), extra_note):
             if line:
                 prompt += "\n\n" + line
         found = [Message("system", templates.render(llm.system, variables))] if llm.system else []

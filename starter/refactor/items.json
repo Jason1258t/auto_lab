@@ -1,0 +1,8 @@
+[
+  {
+    "name": "coding.refactor",
+    "version": 1,
+    "kind": "skill",
+    "content": "Treat the original Python file as the contract. Track public names, signatures, defaults, return types, exceptions, mutation and I/O order. During planning, link each small change to a behavior to preserve. During rewriting and repairs, simplify local names and remove duplication only when safe. Keep dependencies unchanged. Leave uncertain logic intact. Never run code. Follow the step output schema."
+  }
+]

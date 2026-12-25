@@ -83,6 +83,7 @@ class Task(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
+        UniqueConstraint("workspace_id", "id"),
         Index("tasks_workspace_created_idx", "workspace_id", text("created_at DESC")),
         # Partial indexes: the worker looks for work, a reviewer looks for
         # tasks to review.
@@ -184,3 +185,131 @@ class LogDeletion(Base):
 
     call_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
     created_at: Mapped[datetime] = created_at()
+
+
+class WorkspaceResource(Base):
+    __tablename__ = "workspace_resources"
+
+    id: Mapped[int] = bigint_pk()
+    workspace_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("workspaces.id", ondelete="CASCADE")
+    )
+    kind: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    content: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = created_at()
+
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "id"),
+        UniqueConstraint("workspace_id", "name"),
+        CheckConstraint(
+            "kind IN ('skill', 'context', 'mcp_search', 'mcp_context')",
+            name="workspace_resources_kind_check",
+        ),
+        CheckConstraint(
+            "length(btrim(name)) BETWEEN 1 AND 100", name="workspace_resources_name_check"
+        ),
+        CheckConstraint(
+            "length(btrim(content)) BETWEEN 1 AND 8000", name="workspace_resources_content_check"
+        ),
+    )
+
+
+class TaskResource(Base):
+    __tablename__ = "task_resources"
+
+    workspace_id: Mapped[int] = mapped_column(BigInteger)
+    task_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    resource_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, index=True)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "task_id"], ["tasks.workspace_id", "tasks.id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "resource_id"],
+            ["workspace_resources.workspace_id", "workspace_resources.id"],
+            ondelete="RESTRICT",
+        ),
+    )
+
+
+class LibraryItem(Base):
+    __tablename__ = "library_items"
+
+    id: Mapped[int] = bigint_pk()
+    owner_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    version: Mapped[int]
+    content: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = created_at()
+
+    __table_args__ = (
+        UniqueConstraint("owner_id", "kind", "name", "version"),
+        CheckConstraint(
+            "kind IN ('skill', 'context', 'pipeline', 'mcp_search', 'mcp_context')",
+            name="library_items_kind_check",
+        ),
+        CheckConstraint("length(btrim(name)) BETWEEN 1 AND 100", name="library_items_name_check"),
+        CheckConstraint("version > 0", name="library_items_version_check"),
+        CheckConstraint("length(content) BETWEEN 1 AND 100000", name="library_items_content_check"),
+    )
+
+
+class CommunityPackage(Base):
+    __tablename__ = "community_packages"
+
+    id: Mapped[int] = bigint_pk()
+    author_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(Text, server_default="")
+
+    __table_args__ = (
+        UniqueConstraint("author_id", "kind", "name"),
+        CheckConstraint(
+            "kind IN ('skill', 'context', 'pipeline', 'mcp_search', 'mcp_context')",
+            name="community_packages_kind_check",
+        ),
+        CheckConstraint(
+            "length(btrim(name)) BETWEEN 1 AND 100", name="community_packages_name_check"
+        ),
+        CheckConstraint(
+            "length(btrim(title)) BETWEEN 1 AND 100", name="community_packages_title_check"
+        ),
+        CheckConstraint("length(description) <= 1000", name="community_packages_description_check"),
+    )
+
+
+class PackageStar(Base):
+    __tablename__ = "package_stars"
+
+    package_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("community_packages.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    created_at: Mapped[datetime] = created_at()
+
+
+class CommunityRelease(Base):
+    __tablename__ = "community_releases"
+
+    id: Mapped[int] = bigint_pk()
+    version: Mapped[int]
+    content: Mapped[str] = mapped_column(Text)
+    published_at: Mapped[datetime] = created_at()
+    package_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("community_packages.id", ondelete="CASCADE")
+    )
+
+    __table_args__ = (
+        UniqueConstraint("package_id", "version"),
+        CheckConstraint("version > 0", name="community_releases_version_check"),
+        CheckConstraint(
+            "length(content) BETWEEN 1 AND 100000", name="community_releases_content_check"
+        ),
+    )

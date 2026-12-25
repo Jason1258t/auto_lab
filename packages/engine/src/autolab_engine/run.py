@@ -6,14 +6,15 @@ runs all steps in order and builds the work; the command line uses it.
 """
 
 import json
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 import httpx
 
 from autolab_engine import templates
+from autolab_engine.bindings import Bindings
 from autolab_engine.kinds import HANDLERS, StepContext, StepFailed
 from autolab_engine.llm import LlmClient
 from autolab_engine.pipelines import PipelineFile, Step, for_size
@@ -35,6 +36,9 @@ class Services:
     searxng_url: str = ""
     http: httpx.AsyncClient | None = None
     resolver: Resolver = resolve
+    search: Callable[[str, int], Awaitable[list[dict[str, str]]]] | None = None
+    instructions: str = ""
+    bindings: Bindings = field(default_factory=Bindings)
 
 
 def sized_step(step: Step, model: ModelInfo) -> Step:
@@ -59,6 +63,12 @@ async def run_step(
     handler = HANDLERS.get(step.kind)
     if handler is None:
         raise StepFailed(f"step kind '{step.kind}' is not built yet")
+    if pipeline.format == 2:
+        if services.instructions or services.search:
+            raise StepFailed("Format 2 requires named bindings instead of global services")
+        instructions, search = await services.bindings.resolve(pipeline, step)
+    else:
+        instructions, search = services.instructions, services.search
     step = sized_step(step, model)
     ctx = StepContext(
         task,
@@ -70,6 +80,8 @@ async def run_step(
         searxng_url=services.searxng_url,
         http=services.http,
         resolver=services.resolver,
+        search=search,
+        instructions=instructions,
         note=note if step.llm else None,
         model=model,
     )
@@ -105,6 +117,9 @@ async def run_pipeline(
     """All steps in order, then the work. Step outputs are written to
     out_dir/<index>_<id>.json if out_dir is given. on_step is called before
     a step (result None) and after it."""
+    if pipeline.format == 2:
+        # Keep the lazy cache local even if a caller reuses its service configuration.
+        services = replace(services, bindings=replace(services.bindings))
     outputs: dict[str, dict[str, Any]] = {}
     summaries: list[str | None] = []
     for index, step in enumerate(pipeline.steps):

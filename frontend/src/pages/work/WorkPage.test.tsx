@@ -58,6 +58,9 @@ test('a work shows its text, the no-source marks and the evidence', async () => 
   server.use(...signedIn, http.get(`${API}/tasks/11/work`, () => HttpResponse.json(WORK)))
   const { container } = renderApp('/works/11')
   expect(await screen.findByRole('heading', { name: 'Light' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /View 1 source/ })).toHaveAttribute('href', '#work-evidence')
+  expect(container.querySelector('#work-evidence')).toHaveTextContent('Blue light is scattered more.')
+  expect(screen.getByRole('link', { name: /Back to the text/ })).toHaveAttribute('href', '#work-text')
   expect(screen.getByText('1 sentence has no source. Check it before you accept the work.')).toBeInTheDocument()
   expect(screen.getByText('(⚠ no source)')).toHaveClass('text-destructive')
   // The quote, linked to its source.
