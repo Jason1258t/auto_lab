@@ -1,6 +1,6 @@
 # Deploy (test server)
 
-Server: `master@192.168.0.101` (Ubuntu, GTX 1650 4 GB). Login with an SSH
+Server: `master@home-server` (Ubuntu, GTX 1650 4 GB). Login with an SSH
 key only. Files: `compose.server.yaml`.
 
 What runs where:
@@ -11,10 +11,11 @@ What runs where:
 | Ollama | on the host (systemd), port 11434 |
 | api, worker, MongoDB, SearxNG | `~/autolab`, `docker compose -f compose.server.yaml` |
 
-Open **`http://192.168.0.101:8000`** in a browser: the API also serves the
+Open **`http://home-server:8000`** in a browser: the API also serves the
 web app (built into the image), so the app and the API share one address.
-API docs: `http://192.168.0.101:8000/docs`. Local network only, no HTTPS
-yet.
+API docs: `http://home-server:8000/docs`. Use Tailscale. The host used to be
+called `test1a` on the LAN. Port 8000 binds to all host interfaces.
+Check firewall rules separately. The app still uses HTTP.
 
 ## First time
 
