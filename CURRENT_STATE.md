@@ -2,6 +2,21 @@
 
 Last updated 2026-12-25.
 
+## Workspace release · PR #75
+
+- Collected the local backend, frontend, pipelines, migrations and course
+  materials on a branch based on the merged PR #74. The earlier "local"
+  sections below describe the state when those features were built.
+- Local checks passed on disposable databases (201 application tests,
+  8 quality tests and 62 frontend tests). API types match. The first
+  CI run found an import order issue. Fixed it and ran Ruff without cache.
+- The home-server baseline was PR #73 and migration 0009. Backed up
+  PostgreSQL, MongoDB, the data directory and settings before rollout.
+  Keep the old image for rollback. Use the checks in [DEPLOY.md](DEPLOY.md)
+  to verify the running release. A checkout alone cannot confirm it.
+- The [second presentation](docs/defense/round-2/AutoLab.pdf) and
+  [speaker notes](docs/defense/round-2/Notes.md) work offline.
+
 ## Second course presentation
 
 - Added an [offline gallery](docs/defense/round-2/index.html) with six

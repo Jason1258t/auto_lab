@@ -1,7 +1,7 @@
 # Workspaces, community and execution
 
-These instructions describe the local source after migrations 0010 through
-0014. They do not describe the older deployment on home-server.
+These instructions apply after migrations 0010 through 0014 and the
+matching API, worker and frontend update. See [deployment checks](../DEPLOY.md).
 
 ## Three explicit scopes
 

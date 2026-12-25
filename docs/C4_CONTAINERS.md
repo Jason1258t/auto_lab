@@ -1,8 +1,8 @@
 # C4 Level 2: Container diagram
 
-This diagram describes the current local source tree. It is not a report
-of what is deployed on home-server. The deployed version predates the
-workspace extensions. See [current state](../CURRENT_STATE.md) and
+This diagram describes the source tree at migration 0014.
+For the running release, see [deployment checks](../DEPLOY.md),
+[current state](../CURRENT_STATE.md) and
 [runtime and deployment diagrams](RUNTIME.md).
 
 A C4 container is an application or a data store. It does not have to
