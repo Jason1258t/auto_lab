@@ -1,6 +1,7 @@
 """Regression cases for the proposed policy, independent of the worker."""
 
 import pytest
+
 from quality.check_access import ROOT, load_pipeline, preview
 
 
