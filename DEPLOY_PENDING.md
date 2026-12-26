@@ -8,7 +8,7 @@ server access deploys (the agent, when it has access). How: `DEPLOY.md`,
 After a deploy: check the items below, then empty the list (keep the
 header) and write the date in `CURRENT_STATE.md`.
 
-Last deploy was PR #83 on 2026-12-26. See [CURRENT_STATE.md](CURRENT_STATE.md)
+Last deploy was PR #85 on 2026-12-26. See [CURRENT_STATE.md](CURRENT_STATE.md)
 for the backup and checks. Migration 0014 is current. A live
 `rofl_article` task from the web app still needs a check.
 
