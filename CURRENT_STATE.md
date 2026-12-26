@@ -2,7 +2,23 @@
 
 Last updated 2026-12-26.
 
-## Research in focus · local
+## Research in focus and account desk · PR #81
+
+- Deployed `54ec784` to home-server on 2026-12-26. CI passed on the PR
+  and main. The API and worker use image `07350e21a90c`. The queue was
+  empty. Revision 0014, 31 tasks, 19 works and 7 publications remained.
+  The pipeline list did not change.
+- Backup `~/autolab-backups/20261226-091319-before-pr81` and rollback
+  tag `autolab:20261226-091319-before-pr81` are on home-server.
+  Verified checksums for both database dumps, files and settings.
+- Live HTML, CSS, JS and both desk renders matched the image. OpenAPI
+  matched the client. Chromium checked four distinct topics on home,
+  all seven publications in both layouts, an article, its publisher,
+  WebGL login, theme switching and mobile signup at 320–1366 px.
+  The first load timed out over Tailscale. A retry with a longer
+  timeout passed. Check cold loads on slow connections next.
+
+### Research in focus
 
 - The guest home page leads with up to four illustrated publications.
   Members still see their workspace first. The newest publication leads.
@@ -14,9 +30,8 @@ Last updated 2026-12-26.
   passed with the existing Fast Refresh and bundle size warnings.
   Checked the production build in Chromium using sample publications,
   both themes, 320–1366 px, long titles and one to four featured works.
-  No deployment. Next, review the selection with actual publications.
 
-## Account scene and research lists · local
+### Account scene and research lists
 
 - Login and signup share a full-height form pane and a 3D desk with
   an empty chair. Three.js loads separately on wide screens. The desk
@@ -30,7 +45,7 @@ Last updated 2026-12-26.
 - Local checks passed for 99 UI tests with two workers, TypeScript,
   lint and build. Six Fast Refresh warnings remain. Vite flags the app
   and the lazy scene chunk. Browser checks used sample publications
-  and a signed-out session. No deployment. Next, check frame rate and
+  and a signed-out session. Next, check frame rate and
   input latency on a low-power device.
 
 ## Science Room identity and topic covers · PR #79
