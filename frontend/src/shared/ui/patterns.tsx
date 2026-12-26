@@ -8,9 +8,8 @@ import { Input } from './input'
 export function Brand() {
   const { t } = useTranslation()
   return (
-    <Link to="/" className="inline-flex items-center gap-2.5 text-2xl font-extrabold tracking-[-0.05em]">
-      <img alt="" width="36" height="36" src="/favicon.svg" />
-      {t('app.name')}
+    <Link to="/" className="shrink-0 rounded-sm">
+      <img alt={t('app.name')} width="352" height="56" src="/science-room.svg" className="w-52 max-sm:w-[clamp(8.75rem,46vw,11rem)]" />
     </Link>
   )
 }

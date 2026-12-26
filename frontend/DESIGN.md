@@ -1,4 +1,4 @@
-# AutoLab design system
+# Science Room design system
 
 Start with the research and the people behind it. Guests can discover
 published work, open a publisher and browse public labs. Members can
@@ -28,9 +28,17 @@ classes backed by these variables. Both themes use the same roles.
   separate sections by 24–40 px. The shell stops at 73rem.
   Panels use a border and a light shadow. Use a tile for a link or
   selectable item. Do not nest links or place a button inside a link.
-- The home surface plot and three families of publication covers are
-  decorative SVGs. A stable publication ID picks the shape and color.
-  Keep them hidden from assistive technology. They encode no findings.
+- The [logo](public/science-room.svg) pairs an open book with a ringed
+  planet. The lettering is drawn as paths. Keep the 352 by 56 ratio
+  and give the image the localized app name. Use the simplified
+  [mark](public/favicon.svg) for the browser tab. Both SVGs adapt to the
+  color scheme.
+- The home surface plot and topic covers are decorative SVGs. They
+  encode no findings. Keep them hidden from assistive technology.
+  Use TopicCover with title and description (summary for works).
+  The matcher checks English and Russian keywords locally. For a new
+  theme add a rule and examples in shared/lib/coverTopic, then a drawing
+  and a tone in shared/ui/TopicCover. Use the shared 240 by 140 grid.
 - Use motion for opening details, changing tabs and showing active work.
   Keep the text label with a status icon. Respect reduced motion.
 

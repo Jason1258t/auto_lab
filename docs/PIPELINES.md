@@ -34,7 +34,7 @@ For people who want to add a *new step kind* (that needs code), see
 - Steps without a model (search, fetch, checks) are plain code.
 - After the last step the worker builds the **work** (section 7). The
   task goes to *in review*.
-- AutoLab is built for small models (3-8B): every model call should do
+- Science Room is built for small models (3-8B): every model call should do
   **one small job** (one page, one fact, one file). Many small calls are
   better than one big one.
 

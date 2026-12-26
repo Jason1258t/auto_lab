@@ -8,7 +8,7 @@ import { WorkView } from '@/entities/work'
 import { RemovePublicationButton } from '@/features/remove-publication'
 import { ApiError, errorText } from '@/shared/api'
 import { formatDateTime } from '@/shared/lib/format'
-import { Figure, FormError } from '@/shared/ui'
+import { FormError, TopicCover } from '@/shared/ui'
 
 export function PublicationPage() {
   const { t } = useTranslation()
@@ -29,7 +29,7 @@ export function PublicationPage() {
       {p && (
         <>
           <header className="grid gap-5">
-            <Figure seed={p.id} className="h-32 rounded-xl sm:h-44" />
+            <TopicCover title={p.title} description={p.description} className="h-36 rounded-xl sm:h-52" />
             <h1 className="font-serif text-3xl leading-tight font-semibold sm:text-5xl">{p.title}</h1>
             {p.description && <p className="max-w-3xl text-lg leading-relaxed text-muted-foreground">{p.description}</p>}
             <div className="flex flex-wrap items-center justify-between gap-3">

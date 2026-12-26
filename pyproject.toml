@@ -1,7 +1,7 @@
 [project]
 name = "autolab"
 version = "0.1.0"
-description = "AutoLab backend: API and worker"
+description = "Science Room backend: API and worker"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "AutoLab",
+    "name": "Science Room",
     "tagline": "Build pipelines. Choose models. Work together."
   },
   "library": {
@@ -117,7 +117,7 @@
     "displayName": "Name",
     "passwordHint": "At least 8 characters",
     "login": "Log in",
-    "loginTitle": "Log in to AutoLab",
+    "loginTitle": "Log in to Science Room",
     "signup": "Sign up",
     "signupTitle": "Create an account",
     "noAccount": "No account yet?",
@@ -344,6 +344,7 @@
     "waiting": "Waiting for the review by {{name}}."
   },
   "publish": {
+    "coverHint": "The cover follows the topic of your title and description.",
     "button": "Publish",
     "title": "Publish the work",
     "text": "Everyone can read it in the feed, with its sources and quotes. A work is published only once.",
@@ -355,7 +356,7 @@
   },
   "feed": {
     "title": "Publications",
-    "text": "Research, articles and code shared by the AutoLab community.",
+    "text": "Research, articles and code shared by the Science Room community.",
     "empty": "Nothing is published yet.",
     "notFound": "This publication does not exist (or was removed).",
     "publisherNotFound": "This publisher does not exist.",
@@ -545,7 +546,7 @@
     "recent": "Recent tasks",
     "allTasks": "All tasks",
     "start": "Create a task to choose a model and a pipeline. You can check every step before you run it.",
-    "explore": "Explore AutoLab",
+    "explore": "Explore Science Room",
     "spaces": "Open a lab or explore public projects",
     "resources": "Find skills, context and workflows",
     "private": "Manage your private library",

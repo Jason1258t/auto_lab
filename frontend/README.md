@@ -1,4 +1,4 @@
-# AutoLab frontend
+# Science Room frontend
 
 Vite + React 19 + TypeScript. How to run it with the backend: `../DEVELOPMENT.md`.
 

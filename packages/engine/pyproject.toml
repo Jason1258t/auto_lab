@@ -1,7 +1,7 @@
 [project]
 name = "autolab-engine"
 version = "0.1.0"
-description = "AutoLab's pipeline engine: runs a YAML pipeline of small model steps, without a database"
+description = "Science Room's pipeline engine: runs a YAML pipeline of small model steps, without a database"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

@@ -2,6 +2,23 @@
 
 Last updated 2026-12-26.
 
+## Science Room identity and topic covers
+
+- The product name is Science Room. The app header, sign-in pages,
+  favicon, API title, user agent and guides use the new identity.
+  The logo and lettering are SVG paths. Technical names, the theme
+  preference key, URLs and stored data stay compatible with AutoLab.
+- Work cards and publications use 16 SVG illustrations. The browser
+  matches English and Russian words in the title and description or
+  summary. The publishing form previews the same cover. A document
+  is the fallback. No model calls, image service or schema changes.
+- Local checks passed for all 91 UI tests, types, lint, build and Ruff.
+  Chrome displayed the production build with a copy of the seven public
+  entries at 320 and 1366 px. Both themes and the grid and list layouts
+  were checked. The existing lint and chunk size warnings remain.
+- Next, check more titles with authors and extend the keyword tests
+  when the selected illustration misses the subject.
+
 ## Scientific community redesign · PR #77
 
 - Deployed `82b3bcf` to home-server on 2026-12-26. CI passed on the PR

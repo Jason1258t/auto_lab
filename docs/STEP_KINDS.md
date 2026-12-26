@@ -46,7 +46,7 @@ Examples from the history:
 | `packages/engine/src/autolab_engine/kinds/research.py`, `deep.py`, `code.py` | the kinds, by area |
 | `packages/engine/src/autolab_engine/llm.py` | `LlmClient`: how a step asks a model (the worker and the CLI implement it) |
 | `packages/engine/src/autolab_engine/budget.py` | token limits, window guard, timeout from the model's speed |
-| `backend/autolab/worker/runner.py` | AutoLab's runner: runs steps, saves outputs, summaries, revise |
+| `backend/autolab/worker/runner.py` | Science Room's runner: runs steps, saves outputs, summaries, revise |
 | `backend/autolab/worker/assemble.py` | builds the work from outputs |
 
 ## Add a kind, step by step

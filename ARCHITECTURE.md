@@ -1,13 +1,13 @@
 # Architecture
 
-This file describes how AutoLab is built: the data model, the pipeline
+This file describes how Science Room is built: the data model, the pipeline
 design, and the planned system layout. See `PROJECT.md` for what the
 project is and why. See `CURRENT_STATE.md` for what actually exists right
 now versus what is only designed.
 
 ## System overview
 
-AutoLab orchestrates model workflows in workspaces. Users define the
+Science Room orchestrates model workflows in workspaces. Users define the
 steps. A worker executes one task at a time. Multiple workers can pull
 from the same PostgreSQL queue. Agents are a possible future kind of
 step. See [extensions and permissions](docs/EXTENSIONS.md).
@@ -101,7 +101,7 @@ A link to another table is `<entity>_id` (`user_id`, `workspace_id`).
   override is an open question (it would be defined in the pipeline file).
 - **Provenance is mandatory, not optional.** A claim is only meaningful
   together with its evidence (source + exact quote). This is the feature
-  that distinguishes AutoLab from a plain summarizer. Don't design a path
+  that distinguishes Science Room from a plain summarizer. Don't design a path
   that skips it. Tables: `works` → `work_sources` → `quotes` (claim +
   exact quote).
 

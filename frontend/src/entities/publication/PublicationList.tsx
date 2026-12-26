@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 
 import { formatDate } from '@/shared/lib/format'
-import { Button, EmptyState, Figure, SearchBox } from '@/shared/ui'
+import { Button, EmptyState, SearchBox, TopicCover } from '@/shared/ui'
 
 import type { Publication } from './model'
 
@@ -59,12 +59,13 @@ export function PublicationList({
             key={p.id}
             className={'group relative flex ' + (compact ? 'items-center gap-5 py-5' : 'tile flex-col overflow-hidden')}
           >
-            <Figure
-              seed={p.id}
+            <TopicCover
+              title={p.title}
+              description={p.description}
               className={
                 compact
-                  ? 'hidden !w-32 rounded-lg sm:block'
-                  : 'aspect-[2.5] transition-transform duration-300 group-hover:scale-[1.035]'
+                  ? 'hidden h-20 w-32 shrink-0 rounded-lg sm:block'
+                  : 'aspect-[2.5] w-full'
               }
             />
             <article className={'flex flex-1 flex-col gap-3 ' + (compact ? '' : 'p-5')}>

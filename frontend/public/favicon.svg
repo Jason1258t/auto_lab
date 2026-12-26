@@ -1,8 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
-  <rect width="40" height="40" rx="11" fill="#354dde"/>
-  <g fill="none" stroke="white" stroke-width="2.2">
-    <ellipse cx="20" cy="20" rx="7" ry="15" transform="rotate(39 20 20)"/>
-    <ellipse cx="20" cy="20" rx="7" ry="15" transform="rotate(-39 20 20)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56">
+  <style>
+    :root { --book: #354dde; --planet: #f37439; }
+    @media (prefers-color-scheme: dark) { :root { --book: #a9baff; --planet: #ffac74; } }
+  </style>
+  <path fill="var(--book)" d="M2 19Q16 21 26 31V53L2 42ZM54 19Q40 21 30 31V53L54 42Z"/>
+  <g fill="var(--planet)" transform="rotate(-24 28 14)">
+    <circle cx="28" cy="14" r="11"/>
+    <ellipse cx="28" cy="14" rx="20" ry="4" fill="none" stroke="var(--planet)" stroke-width="3"/>
   </g>
-  <circle cx="20" cy="20" r="2.5" fill="white"/>
 </svg>

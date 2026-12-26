@@ -29,7 +29,7 @@ function workspacesAnswer() {
 
 test('a signed-out user is sent to the login page', async () => {
   renderApp('/workspaces')
-  expect(await screen.findByRole('heading', { name: 'Log in to AutoLab' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Log in to Science Room' })).toBeInTheDocument()
 })
 
 test('wrong password shows the error and stays on the page', async () => {
@@ -43,7 +43,7 @@ test('wrong password shows the error and stays on the page', async () => {
   await user.click(screen.getByRole('button', { name: 'Log in' }))
 
   expect(await screen.findByText('Wrong email or password.')).toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: 'Log in to AutoLab' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Log in to Science Room' })).toBeInTheDocument()
 })
 
 test('login opens the home page with the access token', async () => {
@@ -109,7 +109,7 @@ test('when the refresh fails too, the user goes back to login', async () => {
     http.get(`${API}/workspaces`, () => apiError(401, 'not_authenticated', 'Please log in')),
   )
   renderApp('/workspaces')
-  expect(await screen.findByRole('heading', { name: 'Log in to AutoLab' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Log in to Science Room' })).toBeInTheDocument()
 })
 
 test('signup creates the account, logs in and opens the app', async () => {
@@ -154,7 +154,7 @@ test('logout ends the session', async () => {
   renderApp('/workspaces')
   const user = userEvent.setup()
   await user.click(await screen.findByRole('button', { name: 'Log out' }))
-  expect(await screen.findByRole('heading', { name: 'Log in to AutoLab' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Log in to Science Room' })).toBeInTheDocument()
   await waitFor(() => expect(loggedOut).toBe(true))
 })
 

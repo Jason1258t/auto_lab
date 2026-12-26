@@ -54,7 +54,7 @@ class Settings(BaseSettings):
 
     # Search service (SearxNG, JSON API) and page downloads
     searxng_url: str = "http://localhost:8888"
-    fetch_user_agent: str = "AutoLab/0.1 (research assistant)"
+    fetch_user_agent: str = "ScienceRoom/0.1 (research assistant)"
 
     # Worker
     provider_credentials: dict[str, tuple[str, SecretStr]] = {}
