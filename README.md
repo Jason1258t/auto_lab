@@ -1,10 +1,10 @@
-# AutoLab
+# Science Room
 
 **Database course** — [five-minute demo](docs/database/README.md) · [ER diagrams](docs/database/relations.md) · [verified SQL output](docs/database/run.txt)
 
 [Runtime diagrams and test boundaries](docs/RUNTIME.md) · [Image audit](docs/IMAGES.md) · [Improvement plan](docs/IMPROVEMENTS.md)
 
-AutoLab is a workspace platform for orchestrating model workflows.
+Science Room is a workspace platform for orchestrating model workflows.
 Choose a versioned pipeline, model provider, skills, context and external
 tools. Keep personal revisions private, install copies in a workspace or
 publish selected revisions to the community. Research, code and creative

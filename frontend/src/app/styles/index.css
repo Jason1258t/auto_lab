@@ -154,6 +154,15 @@
     .hero-body { max-width: none; padding-bottom: 42%; }
   }
   .tone { color: var(--tone, var(--primary)); background: color-mix(in srgb,currentColor 10%,var(--card)); }
+  .cover {
+    --wash: color-mix(in srgb, currentColor 28%, var(--card));
+    overflow: hidden;
+    background-image: radial-gradient(color-mix(in srgb, currentColor 16%, transparent) 0.9px, transparent 1px);
+    background-position: center;
+    background-size: 15px 15px;
+  }
+  .cover svg { transition: transform 230ms ease-out; }
+  .group:is(:hover, :focus-within) .cover svg { transform: scale(1.05); }
   [data-tone="1"] { --tone: var(--chart-2); }
   [data-tone="2"] { --tone: var(--chart-3); }
   [data-tone="3"] { --tone: var(--chart-4); }

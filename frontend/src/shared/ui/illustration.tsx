@@ -61,37 +61,3 @@ export const Landscape = memo(function Landscape({ className }: { className?: st
     </svg>
   )
 })
-
-// Each publication keeps the same illustration across the feed and reader.
-export function Figure({ seed, className = '' }: { seed: number; className?: string }) {
-  const mode = seed % 3
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 360 150"
-      preserveAspectRatio="xMidYMid slice"
-      data-tone={seed % 5}
-      className={'tone w-full ' + className}
-      stroke="currentColor"
-      fill="none"
-    >
-      <circle cx={mode === 0 ? 265 : 86} cy="48" r="27" fill="var(--sun)" stroke="none" />
-      {Array.from({ length: 38 }, (_, i) => {
-        if (mode === 0)
-          return <ellipse key={i} cx="178" cy="76" rx="116" ry="47" transform={`rotate(${i * 3 - 95} 178 76)`} />
-        if (mode === 1)
-          return <path key={i} d={`M-12 ${i * 4 + 30}Q65 ${i * 6 - 50} 160 ${130 - i * 2}T380 ${i * 6 - 20}`} />
-        return (
-          <ellipse
-            key={i}
-            cx={48 + i * 7.5}
-            cy={78 + Math.cos(i / 5) * 32}
-            rx={20 + i}
-            ry="62"
-            transform="rotate(30 180 75)"
-          />
-        )
-      })}
-    </svg>
-  )
-}

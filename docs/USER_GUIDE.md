@@ -1,12 +1,12 @@
-# AutoLab user guide
+# Science Room user guide
 
-How to use the AutoLab web app. For running it yourself see
+How to use the Science Room web app. For running it yourself see
 `DEVELOPMENT.md` (your computer) or `DEPLOY.md` (the test server). For a
 short guided tour see `docs/TRY_IT.md`.
 
-## What AutoLab does
+## What Science Room does
 
-You give AutoLab a task, for example "Why is the sky blue?". A small local
+You give Science Room a task, for example "Why is the sky blue?". A small local
 language model works on it in many small steps: it plans web searches,
 reads the pages, takes short facts **with exact quotes**, checks them, and
 writes a text. Every sentence of the text points to a fact, and every fact
@@ -124,7 +124,7 @@ Read it and its review notes before you accept it. Code works have no
 sources, so they show no "Sources and quotes" card.
 
 **Language.** Write the task in the language you want the result in.
-AutoLab finds it by the alphabet (Cyrillic → Russian, …) and tells the
+Science Room finds it by the alphabet (Cyrillic → Russian, …) and tells the
 model to write in it. Quotes stay in the language of their source (they
 must be exact), so a Russian report can quote English pages. If a
 section still comes back in another language, its step summary says so.
@@ -210,6 +210,9 @@ On a **done** task the workspace owner sees **Publish**:
 1. Choose one of your **publishers**, or *New publisher…* and type a name
    (unique, shown in the feed).
 2. Title (default: the task title) and an optional description.
+   The cover preview updates as you type. English and Russian keywords
+   select an illustration. A general title can use the description.
+   When there is no match, the cover shows a document and pencil.
 3. **Publish**. A work is published only once.
 
 **Publications** lists public works, newest first. Search loaded titles,

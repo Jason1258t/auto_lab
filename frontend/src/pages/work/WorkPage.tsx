@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router'
 
 import { useWork, WorkView } from '@/entities/work'
 import { errorText } from '@/shared/api'
-import { FormError } from '@/shared/ui'
+import { FormError, TopicCover } from '@/shared/ui'
 
 export function WorkPage() {
   const { t } = useTranslation()
@@ -22,6 +22,7 @@ export function WorkPage() {
             ← {t('work.backToWorkspace')}
           </Link>
           <header className="grid gap-1">
+            <TopicCover title={work.data.title} description={work.data.summary} className="mb-4 h-36 rounded-xl sm:h-52" />
             <h1 className="font-serif text-3xl leading-tight font-semibold sm:text-5xl">{work.data.title}</h1>
             {work.data.summary && <p className="text-muted-foreground">{work.data.summary}</p>}
           </header>

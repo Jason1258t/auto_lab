@@ -1,6 +1,6 @@
-# AutoLab
+# Science Room
 
-AutoLab is a workspace platform for building and running model workflows.
+Science Room is a workspace platform for building and running model workflows.
 A pipeline is the orchestration layer. Its author chooses the steps, the
 inputs each step can see, the expected outputs and where to review the
 result. This gives people an alternative to delegating the whole task to
@@ -36,8 +36,8 @@ static checks and creative writing.
   and Anthropic Messages have adapters. Other protocols require an adapter.
   Per-step model selection and agent delegation are design goals.
 - SearxNG is the default search service. A workspace can bind approved
-  MCP search or context tools. Operators can run a service beside AutoLab
-  or elsewhere. AutoLab does not provision servers or run downloaded plugins.
+  MCP search or context tools. Operators can run a service beside Science Room
+  or elsewhere. Science Room does not provision servers or run downloaded plugins.
 - Evidence-required pipelines link claims to exact quotes and sources.
   A quote proves what a source said. It does not prove the claim is true.
   Code and creative pipelines can omit evidence. Untrusted text is data.
@@ -51,7 +51,7 @@ TypeScript and Vite. FastAPI and SQLAlchemy serve the API. Python workers
 use the independent autolab_engine package. Markdown, uploaded files and
 step outputs live on disk. Full model logs use MongoDB or files.
 
-AutoLab is also a university database project. See the [database demo](docs/database/README.md),
+Science Room is also a university database project. See the [database demo](docs/database/README.md),
 [architecture](ARCHITECTURE.md), [extensions guide](docs/EXTENSIONS.md)
 and [current state](CURRENT_STATE.md). Cloud GPU provisioning and billing
 are outside this iteration.

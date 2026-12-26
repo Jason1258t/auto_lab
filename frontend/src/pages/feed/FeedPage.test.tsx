@@ -85,11 +85,20 @@ test('a first-time owner creates a publisher and publishes in one dialog', async
   // The button waits for the session, task and workspace permissions.
   await user.click(await screen.findByRole('button', { name: 'Publish' }, { timeout: 3000 }))
   const dialog = await screen.findByRole('dialog')
+  expect(dialog.querySelector('[data-topic]')).toHaveAttribute('data-topic', 'telescope')
+  const description = within(dialog).getByLabelText('Description')
+  const title = within(dialog).getByLabelText('Title')
+  await user.clear(title)
+  await user.type(description, 'A robot')
+  expect(dialog.querySelector('[data-topic]')).toHaveAttribute('data-topic', 'robot')
+  await user.clear(description)
+  await user.type(title, DONE.title)
   await user.type(await within(dialog).findByLabelText('Publisher name'), 'Sky Lab')
   expect(within(dialog).getByLabelText('Title')).toHaveValue('Why is the sky blue?')
   await user.click(within(dialog).getByRole('button', { name: 'Publish' }))
 
   expect(await screen.findByText('A short answer.')).toBeInTheDocument()
+  expect(document.querySelector('article [data-topic]')).toHaveAttribute('data-topic', 'telescope')
   expect(calls).toEqual([
     'publisher {"name":"Sky Lab"}',
     'publication {"task_id":11,"publisher_id":4,"title":"Why is the sky blue?","description":null}',

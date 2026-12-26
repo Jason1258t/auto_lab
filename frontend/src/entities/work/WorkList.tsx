@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { formatDate } from '@/shared/lib/format'
-import { EmptyState } from '@/shared/ui'
+import { EmptyState, TopicCover } from '@/shared/ui'
 
 import type { WorkListItem } from './model'
 
@@ -13,7 +13,8 @@ export function WorkList({ works }: { works: WorkListItem[] }) {
   return (
     <ul className="grid gap-4 md:grid-cols-2">
       {works.map((work) => (
-        <li key={work.task_id} className="tile relative grid content-start gap-3 p-5">
+        <li key={work.task_id} className="tile group relative grid content-start gap-3 p-5">
+          <TopicCover title={work.title} description={work.summary} className="h-28 rounded-lg" />
           <div className="flex items-center justify-between gap-3 text-xs font-semibold text-muted-foreground">
             <span className="inline-flex items-center gap-2"><BookOpen size={16} />{t('taskStatus.' + work.task_status)}</span>
             <time dateTime={work.updated_at}>{formatDate(work.updated_at)}</time>

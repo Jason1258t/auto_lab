@@ -200,7 +200,7 @@ Logs use temporary files; these tests do not require MongoDB or SearxNG.
 4. With local Ollama, create a `code` task: “Write one Python file using
    only the standard library. Convert Celsius to Fahrenheit from one CLI
    argument. Include short usage notes.” Queue it and show its steps.
-   Generated code is checked statically and is never executed by AutoLab.
+   Generated code is checked statically and is never executed by Science Room.
 5. Review the result; accept it or reject it with a short comment.
 6. If there is no local model, run the four mock tests and explain which
    boundaries are simulated. Use the UI for saved content.

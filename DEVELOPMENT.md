@@ -1,6 +1,6 @@
 # Development
 
-How to run AutoLab on your machine. Nothing is installed globally except
+How to run Science Room on your machine. Nothing is installed globally except
 `uv` and Docker.
 
 ## Once

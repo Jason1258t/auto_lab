@@ -1,4 +1,4 @@
-"""autolab-engine: check pipeline files, or run them without AutoLab.
+"""autolab-engine: check pipeline files, or run them without Science Room.
 
   autolab-engine check pipelines/research/1.3.0.yaml
   autolab-engine eval pipelines/deep_research/1.2.0.yaml --model qwen2.5:7b \\
@@ -34,7 +34,7 @@ from autolab_engine.quality import compare_markdown, load_topics, measure, repor
 from autolab_engine.run import RunResult, Services, StepResult, run_pipeline
 from autolab_engine.types import ModelInfo, TaskInput
 
-USER_AGENT = "AutoLab/0.1 (research assistant)"
+USER_AGENT = "ScienceRoom/0.1 (research assistant)"
 
 
 @dataclass

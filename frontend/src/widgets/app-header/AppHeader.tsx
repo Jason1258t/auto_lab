@@ -33,7 +33,7 @@ export function AppHeader() {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-card focus:p-3">
         {t('nav.skip')}
       </a>
-      <div className="shell flex flex-wrap items-center justify-between gap-x-4 py-3 lg:py-0">
+      <div className="shell flex flex-wrap items-center justify-between gap-x-2 py-3 sm:gap-x-4 lg:py-0">
         <Brand />
         <nav className="order-last mt-2 -mb-3 flex w-full flex-wrap gap-x-3 max-sm:justify-between max-sm:gap-x-1 lg:order-none lg:my-0 lg:w-auto lg:gap-x-6">
           {items.map(({ name, path, icon: Icon, active }) => (

@@ -20,6 +20,7 @@ import {
   FormError,
   FormField,
   SelectField,
+  TopicCover,
 } from '@/shared/ui'
 
 const NEW = 'new'
@@ -97,6 +98,10 @@ function PublishForm({ task }: { task: TaskDetail }) {
         multiline
         required={false}
       />
+      <div className="flex items-center gap-3 text-sm text-muted-foreground">
+        <TopicCover title={title} description={description} className="h-20 w-32 shrink-0 rounded-lg" />
+        {t('publish.coverHint')}
+      </div>
       <FormError error={mutation.isError ? errorText(mutation.error) : null} />
       <DialogFooter>
         <Button type="submit" disabled={mutation.isPending || publishers.isPending}>

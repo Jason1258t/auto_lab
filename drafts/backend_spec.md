@@ -327,6 +327,8 @@ Validate input bindings first, then test the worker and task form with fake tool
 8. The task form can preview the inputs of the latest pipeline before
    saving a draft. The preview shares the name and length checks used
    when saving. It does not allocate a task or call any tools.
+9. Science Room is the public name. Topic covers use existing titles
+   and descriptions in the browser. The publication schema stays the same.
 
 ## Open questions
 
