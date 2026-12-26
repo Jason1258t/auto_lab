@@ -18,7 +18,7 @@ export function TaskStatusBadge({ status }: { status: TaskStatus }) {
   const [Icon, color] = statuses[status]
   return (
     <span
-      className={'inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ' + color}
+      className={'inline-flex w-fit shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold ' + color}
     >
       <Icon aria-hidden="true" size={14} className={status === 'running' ? 'animate-spin' : undefined} />
       {t('taskStatus.' + status)}

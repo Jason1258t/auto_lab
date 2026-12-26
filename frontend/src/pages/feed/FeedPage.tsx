@@ -9,13 +9,13 @@ export function FeedPage() {
   const { t } = useTranslation()
   const feed = usePublications()
   return (
-    <section className="grid gap-6">
+    <section className="mx-auto grid max-w-5xl gap-6">
       <PageHeader title={t('feed.title')} description={t('feed.text')} />
       {feed.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
       {feed.isError && (
         <FormError error={errorText(feed.error)} onRetry={() => void feed.refetch()} />
       )}
-      {feed.data && <PublicationList searchable publications={feed.data} />}
+      {feed.data && <PublicationList publications={feed.data} />}
       <LoadMore filters list={feed} />
     </section>
   )

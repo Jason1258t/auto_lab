@@ -24,7 +24,7 @@ export function FormField(props: {
     'aria-describedby': props.hint ? `${props.id}-hint` : undefined,
   }
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-1.5">
       <Label htmlFor={props.id}>{props.label}</Label>
       {props.multiline ? (
         <Textarea {...shared} onChange={(e) => props.onChange(e.target.value)} />
@@ -37,7 +37,7 @@ export function FormField(props: {
         />
       )}
       {props.hint && (
-        <p id={`${props.id}-hint`} className="text-xs text-muted-foreground">
+        <p id={`${props.id}-hint`} className="text-[0.8125rem] leading-5 text-muted-foreground">
           {props.hint}
         </p>
       )}
@@ -55,7 +55,7 @@ export function SelectField(props: {
   hint?: string
 }) {
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-1.5">
       <Label htmlFor={props.id}>{props.label}</Label>
       <NativeSelect
         id={props.id}
@@ -71,7 +71,7 @@ export function SelectField(props: {
         ))}
       </NativeSelect>
       {props.hint && (
-        <p id={`${props.id}-hint`} className="text-xs text-muted-foreground">
+        <p id={`${props.id}-hint`} className="text-[0.8125rem] leading-5 text-muted-foreground">
           {props.hint}
         </p>
       )}

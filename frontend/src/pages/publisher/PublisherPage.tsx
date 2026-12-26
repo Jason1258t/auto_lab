@@ -12,7 +12,7 @@ export function PublisherPage() {
   const publisher = usePublisher(id)
   const publications = usePublications(id)
   return (
-    <section className="grid gap-6">
+    <section className="mx-auto grid max-w-5xl gap-6">
       <Link to="/feed" className="text-link w-fit"><ArrowLeft size={16} />{t('nav.feed')}</Link>
       {publisher.isError &&
         (publisher.error instanceof ApiError && publisher.error.status === 404 ? (
@@ -30,7 +30,7 @@ export function PublisherPage() {
       )}
       {(publisher.isPending || publications.isPending) && <p>{t('common.loading')}</p>}
       {publications.isError && <FormError error={errorText(publications.error)} onRetry={() => void publications.refetch()} />}
-      {publisher.data && publications.data && <PublicationList searchable publications={publications.data} />}
+      {publisher.data && publications.data && <PublicationList publications={publications.data} />}
       <LoadMore filters list={publications} />
     </section>
   )

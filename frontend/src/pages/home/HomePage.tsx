@@ -2,7 +2,7 @@ import { ArrowRight, BookOpen, ChevronRight, FlaskConical, FolderOpen, ListCheck
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 
-import { PublicationList, usePublications } from '@/entities/publication'
+import { usePublications } from '@/entities/publication'
 import { useSession } from '@/entities/session'
 import { TaskList, useTasks } from '@/entities/task'
 import { useWorkspaces, workspaceRights, type Workspace } from '@/entities/workspace'
@@ -21,6 +21,8 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/shared/ui'
+
+import { Spotlight } from './Spotlight'
 
 function RecentTasks({ workspace }: { workspace: Workspace }) {
   const { t } = useTranslation()
@@ -152,22 +154,25 @@ function ResearchGuide() {
   )
 }
 
-function Welcome() {
+function Welcome({ intro }: { intro: boolean }) {
+  const Heading = intro ? 'h1' : 'h2'
   const { t } = useTranslation()
   return (
     <section className="hero">
-      <Landscape className="hero-art" />
-      <div className="hero-body">
-        <h1 className="hero-title">{t('home.title')}</h1>
-        <p className="mt-5 max-w-md text-base leading-relaxed sm:text-lg">{t('home.description')}</p>
+      <Landscape className={intro ? 'hero-art' : 'hero-art hidden sm:block'} />
+      <div className={intro ? 'hero-body' : 'relative p-6 sm:max-w-[60%] sm:p-8'}>
+        <Heading className={intro ? 'hero-title' : 'text-2xl font-bold sm:text-3xl'}>{t('home.title')}</Heading>
+        <p className="mt-3 max-w-lg leading-relaxed">{t('home.description')}</p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link className={buttonVariants({ size: 'lg' })} to="/signup">
             {t('auth.signupTitle')} <ArrowRight />
           </Link>
-          <Link className={buttonVariants({ size: 'lg', variant: 'outline' })} to="/feed">
-            <BookOpen />
-            {t('auth.browse')}
-          </Link>
+          {intro && (
+            <Link className={buttonVariants({ size: 'lg', variant: 'outline' })} to="/feed">
+              <BookOpen />
+              {t('auth.browse')}
+            </Link>
+          )}
         </div>
       </div>
     </section>
@@ -178,20 +183,26 @@ export function HomePage() {
   const { t } = useTranslation()
   const { me } = useSession()
   const feed = usePublications()
+  const Heading = me ? 'h2' : 'h1'
+  const publications = feed.data ?? []
   return (
     <div className="grid gap-8 sm:gap-10">
-      {me ? <LabHome /> : <Welcome />}
-      <section className="grid gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-2xl font-bold sm:text-3xl">{t('home.latest')}</h2>
-          <Link className="text-link" to="/feed">
-            {t('home.all')} <ArrowRight size={17} />
-          </Link>
-        </div>
-        {feed.isPending && <p>{t('common.loading')}</p>}
-        {feed.isError && <FormError error={errorText(feed.error)} onRetry={() => void feed.refetch()} />}
-        {feed.data && <PublicationList publications={feed.data.slice(0, 3)} />}
-      </section>
+      {me && <LabHome />}
+      {feed.isPending && <p>{t('common.loading')}</p>}
+      {feed.isError && <FormError error={errorText(feed.error)} onRetry={() => void feed.refetch()} />}
+      {publications.length > 0 && (
+        <section className="grid gap-6">
+          <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-foreground/60 pb-4">
+            <Heading className={me ? 'section-title' : 'page-title'}>{t('home.focus')}</Heading>
+            <Link className="text-link" to="/feed">
+              {t('home.all')} <ArrowRight size={17} />
+            </Link>
+          </header>
+          <Spotlight publications={publications} signedIn={!!me} />
+        </section>
+      )}
+      {!me && !feed.isPending && <Welcome intro={publications.length === 0} />}
+      {feed.data?.length === 0 && <EmptyState icon={BookOpen}>{t('feed.empty')}</EmptyState>}
       {(!me || feed.data?.length === 0) && <ResearchGuide />}
     </div>
   )

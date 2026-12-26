@@ -215,9 +215,16 @@ On a **done** task the workspace owner sees **Publish**:
    When there is no match, the cover shows a document and pencil.
 3. **Publish**. A work is published only once.
 
+**Research in focus** on Home shows up to four of the twelve most recent
+publications. The newest comes first. The next places go to different
+topics when available. This selection uses dates and topic illustrations.
+It does not measure popularity.
+
 **Publications** lists public works, newest first. Search loaded titles,
 descriptions and publishers. Use **Load more** for older works. Change
-between grid and list views. The address keeps your search and layout.
+between **Summaries** and **Compact** to show or hide descriptions and
+topic illustrations.
+Both views search descriptions. The address keeps your search and layout.
 Open a work to read the text and any sources and quotes. Use **Large
 text** to zoom the article. **In this article** lists sections when at
 least three main headings are present. Click the publisher for more works.
