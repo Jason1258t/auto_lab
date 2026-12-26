@@ -16,7 +16,8 @@ flowchart TB
     subgraph autolab["AutoLab — software system"]
         ui["Web application<br/>[Container: React 19, TypeScript]<br/>Workspaces, library, tasks, results and review<br/>Runs in the browser"]
         api["Backend API<br/>[Container: Python, FastAPI]<br/>Authentication, permissions, task queueing,<br/>review, publication and file delivery"]
-        worker["Pipeline worker · 1..N processes<br/>[Container: Python, autolab_engine]<br/>Claims queued tasks, runs versioned steps,<br/>calls models and saves results"]
+        control["Backend control<br/>[Container: Python]<br/>Scheduling, persistence and hosted model calls"]
+        worker["Pipeline worker · 1..N processes<br/>[Container: Python, autolab_engine]<br/>Registers, reports resources,<br/>runs steps and local inference"]
         broker["NATS JetStream<br/>Queues per pool and status events"]
         vault["OpenBao KV v2<br/>Personal API credentials"]
         pg[("Core database<br/>[Data store: PostgreSQL]<br/>Users, resources, task state, step states,<br/>call metadata, works, sources and quotes")]
@@ -35,23 +36,25 @@ flowchart TB
     api -->|Delivers built HTML, JS and CSS · HTTP| ui
     api -->|Reads and writes · SQL| pg
     api -->|Dispatch and status| broker
-    worker <-->|Pull one job, report status and ACK| broker
+    worker <-->|Registration, telemetry, steps and results · WebSocket| control
+    control <-->|Pull one job, report status and ACK| broker
     api -.->|Write or erase| vault
-    worker -.->|Read bound key| vault
-    worker -->|Verify run and save progress · SQL| pg
+    control -.->|Read bound key| vault
+    control -->|Verify run and save progress · SQL| pg
     api -->|Reads and writes files| files
-    worker -->|Reads pipelines and uploads; writes outputs| files
+    control -->|Reads pipelines and uploads; writes outputs| files
     api -->|Reads call logs · MongoDB protocol| logs
-    worker -->|Writes and deletes call logs · MongoDB protocol| logs
-    worker -->|Structured model calls · HTTP / JSON| models
-    worker -->|Search queries · HTTP / JSON| search
+    control -->|Writes and deletes call logs · MongoDB protocol| logs
+    worker -->|Local Ollama calls · HTTP / JSON| models
+    control -->|Hosted model calls · HTTP / JSON| models
+    control -->|Search queries · HTTP / JSON| search
     search -->|Search requests · HTTP / HTTPS| engines
     worker -->|Fetches source pages · HTTP / HTTPS| pages
-    worker -.->|Approved tools · MCP over HTTP| mcp
+    control -.->|Approved tools · MCP over HTTP| mcp
 
     classDef internal fill:#e8f1fb,stroke:#2463a0,color:#132f4c
     classDef external fill:#f2f2f2,stroke:#777,color:#222
-    class ui,api,worker,broker,vault,pg,files,logs,search internal
+    class ui,api,control,worker,broker,vault,pg,files,logs,search internal
     class user,models,mcp,engines,pages external
 ```
 
@@ -60,11 +63,11 @@ flowchart TB
 - The frontend is a C4 container because it is a browser application.
   The server API delivers its static build; there is no separate production
   frontend server. Vite serves it during development.
-- The API and workers exchange delivery messages through JetStream.
-  PostgreSQL holds execution state. Each worker runs one task at a time.
-  Workers also share the same data directory and selected log store.
-- `autolab_engine`, `LlmManager`, model adapters and resource bindings are
-  libraries inside the worker. They belong in a level 3 component diagram.
+- The API and control exchange deliveries through JetStream. They share
+  PostgreSQL, the data directory and the selected log store. Workers have
+  one outbound session each and no access to those stores.
+- The worker executes engine handlers and the local Ollama adapter.
+  Control runs the LLM manager, hosted adapters and resource bindings.
 - PostgreSQL is the source of truth for core data. MongoDB only stores
   full model logs. `LOG_STORE=file` replaces MongoDB with files; it is not
   an additional core database.
@@ -74,10 +77,9 @@ flowchart TB
 - Ollama may run on the same host, but it is a separate model service.
   Hosted model adapters exist locally; their tests use mock HTTP. This
   diagram does not claim live acceptance of hosted models or remote MCP.
-- Alembic runs before API and worker startup. It is a one-off maintenance
+- Alembic runs before API and control startup. It is a one-off maintenance
   process, omitted from the main runtime view. Docker networks, host ports
   and GPU placement belong in the deployment view in [RUNTIME.md](RUNTIME.md).
 
 See [task delivery and gateway configuration](DISPATCH.md). Public catalog
-lookups go from the API to the NVIDIA and Sybil model lists. Only the
-worker sends inference requests.
+lookups go from the API to the NVIDIA and Sybil model lists. Control sends hosted inference requests.

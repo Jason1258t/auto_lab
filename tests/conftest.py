@@ -206,3 +206,53 @@ async def broker(settings):
         finally:
             await bus.js.delete_stream(bus.jobs)
             await bus.js.delete_stream(bus.events)
+
+
+@pytest.fixture
+async def start_workers(tmp_path):
+    """Real outbound sessions on an ephemeral port with isolated token files."""
+    import asyncio
+    import secrets
+    from contextlib import AsyncExitStack
+
+    from websockets.asyncio.server import serve
+
+    from autolab.worker.main import WorkerSettings, session
+
+    tasks = []
+    async with AsyncExitStack() as stack:
+
+        async def start(control, count):
+            directory = tmp_path / "tokens"
+            control.settings.worker_tokens_dir = str(directory)
+            (directory / "default").mkdir(parents=True)
+            server = await stack.enter_async_context(
+                serve(control.registry.register, "127.0.0.1", 0)
+            )
+            url = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+            for index in range(count):
+                path = directory / "default" / f"worker{index}"
+                path.write_text(secrets.token_hex(32))
+                settings = WorkerSettings(
+                    worker_id=path.name,
+                    worker_token_file=path,
+                    control_url=url,
+                    worker_pool="default",
+                )
+                tasks.append(
+                    asyncio.create_task(session(settings, control.llm.adapters.get("ollama")))
+                )
+            async with asyncio.timeout(5):
+                while len(control.registry.peers) < count:
+                    for job in tasks:
+                        if job.done():
+                            job.result()
+                    await asyncio.sleep(0.01)
+            return tasks
+
+        try:
+            yield start
+        finally:
+            for job in tasks:
+                job.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)

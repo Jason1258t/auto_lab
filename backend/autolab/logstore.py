@@ -5,7 +5,7 @@ write the log. The id comes from Postgres, not from the store, so we can
 switch between files and MongoDB without changing the database.
 
 One log = one LLM call: {"request": {...}, "response": {...} or None}.
-Async, because the worker is async.
+Async, because the coordinator is async.
 """
 
 import asyncio

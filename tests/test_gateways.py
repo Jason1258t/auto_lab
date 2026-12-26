@@ -1,16 +1,17 @@
 """Owner, workspace, key store and worker boundaries. Never use real keys."""
 
 import json
+from time import monotonic
 
 import httpx
 import pytest
 from sqlalchemy import select
 
+from autolab.control.executor import Executor
 from autolab.db.models import AccountGateway, LlmCall, ModelProvider, Pipeline, Task
 from autolab.db.models.enums import TaskStatus
 from autolab.logstore import FileLogStore
 from autolab.services.gateways import NVIDIA, SYBIL
-from autolab.worker.main import Worker
 from tests.test_tasks import add_member, workspace
 from tests.test_worker import PLAN_STEP, QUERIES, pipeline_file
 
@@ -21,6 +22,7 @@ G = API + "/gateways"
 @pytest.fixture
 def upstream(monkeypatch, tmp_path, settings):
     secrets, calls = {}, []
+    attempts = []
     settings.gateway_store_url = "https://vault.test"
     token = tmp_path / "test-token"
     token.write_text("test-only")
@@ -40,20 +42,32 @@ def upstream(monkeypatch, tmp_path, settings):
         if request.url.path.endswith("/models"):
             assert "authorization" not in request.headers
             return httpx.Response(200, json={"data": [{"id": "test/chat", "context_length": 4096}]})
+        attempts.append(monotonic())
+        if len(attempts) == 1 and str(request.url).startswith(NVIDIA):
+            return httpx.Response(429, headers={"Retry-After": "1"})
         calls.append(request)
         return httpx.Response(
             200, json={"choices": [{"message": {"content": QUERIES}, "finish_reason": "stop"}]}
         )
 
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", handle)
-    return secrets, calls
+    return secrets, calls, attempts
 
 
 @pytest.mark.parametrize(("endpoint", "root"), [("NVIDIA", NVIDIA), ("Sybil", SYBIL)])
 async def test_gateway_lifecycle(
-    client, make_user, db, session_factory, settings, tmp_path, upstream, endpoint, root
+    client,
+    make_user,
+    db,
+    session_factory,
+    settings,
+    tmp_path,
+    upstream,
+    endpoint,
+    root,
+    start_workers,
 ):
-    secrets, calls = upstream
+    secrets, calls, attempts = upstream
     owner, editor = await make_user("owner"), await make_user("editor")
     ws = await workspace(client, owner)
     other = await workspace(client, owner)
@@ -96,7 +110,7 @@ async def test_gateway_lifecycle(
     folder = tmp_path / "pipelines"
     pipeline_file(folder, [PLAN_STEP])
     settings.pipelines_dir = str(folder)
-    worker = Worker(session_factory, settings, FileLogStore(tmp_path / "logs"), {})
+    worker = Executor(session_factory, settings, FileLogStore(tmp_path / "logs"), {})
     try:
         await worker.start()
         pipeline_id = await db.scalar(
@@ -118,23 +132,41 @@ async def test_gateway_lifecycle(
             ).status_code == 200
             return tid
 
+        await start_workers(worker, 1)
+
+        async def execute(tid):
+            from autolab.control.executor import claim_next_task
+            from autolab.db.models import Model
+
+            async with session_factory() as session:
+                assert await claim_next_task(session) == tid
+                task = await session.get(Task, tid)
+                model_row = await session.get(Model, mid)
+            lease = worker.registry.reserve("default", tid, model_row, provider.adapter)
+            lease.started_at = task.started_at
+            try:
+                await worker.runner.run(tid, lease)
+            finally:
+                worker.registry.release(lease)
+
         tid = await submit()
-        assert await worker.run_once()
+        await execute(tid)
         assert (await db.get(Task, tid)).status == TaskStatus.IN_REVIEW
+        if endpoint == "NVIDIA":
+            assert len(attempts) == 2 and attempts[1] - attempts[0] >= 0.99
         assert len(calls) == 1 and str(calls[0].url) == root + "/chat/completions"
         assert calls[0].headers["Authorization"] == "Bearer test-key-B"
         call_id = await db.scalar(select(LlmCall.id).where(LlmCall.task_id == tid))
         assert "test-key" not in str(await worker.log_store.get(call_id))
         tid = await submit()
         assert (await client.delete(grant, headers=editor.headers)).status_code == 204
-        assert await worker.run_once()
+        await execute(tid)
         assert (await db.get(Task, tid)).status == TaskStatus.FAILED
         assert len(calls) == 1
         assert (await client.delete(path + "/key", headers=editor.headers)).status_code == 204
         assert not secrets
         assert (await client.put(grant, headers=editor.headers)).status_code == 409
     finally:
-        await worker.llm.close()
         await worker.http.aclose()
 
 

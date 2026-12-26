@@ -19,7 +19,7 @@ for n in {1..30}; do
   fi
   sleep 1
 done
-for role in api worker; do
+for role in api control; do
   docker exec -i "$container" sh -ec '
     export BAO_ADDR=http://127.0.0.1:8200 BAO_TOKEN="$BAO_DEV_ROOT_TOKEN_ID"
     bao policy write "$1" - >&2
@@ -55,21 +55,21 @@ async def denied(operation):
 
 
 async def check():
-    api, worker = store("api"), store("worker")
+    api, control = store("api"), store("control")
     provider = ModelProvider(id=5, base_url="https://models.test/v1",
                              adapter="openai_compatible", secret_id=uuid4().hex)
     key = SecretStr(uuid4().hex)
     await api.write(provider, 3, key)
-    assert await worker.read(provider, 3) == key.get_secret_value()
+    assert await control.read(provider, 3) == key.get_secret_value()
     await denied(api.read(provider, 3))
-    await denied(worker.write(provider, 3, key))
-    await denied(worker.erase(provider.secret_id))
-    await denied(worker.read(provider, 4))
+    await denied(control.write(provider, 3, key))
+    await denied(control.erase(provider.secret_id))
+    await denied(control.read(provider, 4))
     provider.base_url = "https://other.test/v1"
-    await denied(worker.read(provider, 3))
+    await denied(control.read(provider, 3))
     provider.base_url = "https://models.test/v1"
     await api.erase(provider.secret_id)
-    await denied(worker.read(provider, 3))
+    await denied(control.read(provider, 3))
     print("PASS: OpenBao role separation, owner and root binding, key erasure")
 
 

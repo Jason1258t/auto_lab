@@ -110,4 +110,4 @@ jobs:
       - name: Imports without dev packages
         run: >
           docker run --rm -e DATABASE_URL=postgresql+psycopg://x:y@db/z autolab:ci
-          python -c "import autolab.api.app, autolab.worker.main, autolab.cli"
+          python -c "import autolab.api.app, autolab.control.main, autolab.worker.main, autolab.cli"

@@ -53,15 +53,20 @@ write those by hand.
 
 ## Run the API
 
+[Create a worker token](docs/DISPATCH.md#configure-and-inspect-a-pool)
+before the first run. Start API, control and worker in separate terminals.
+
 ```bash
 uv run uvicorn autolab.api.app:app --reload   # http://localhost:8000/docs
 uv run autolab create-admin <user_id>          # give a user admin rights
 uv run autolab add-file <workspace_id> <path>  # copy a server file into a workspace (--move: delete the original)
-uv run autolab-worker                          # one process per slot
+uv run autolab-control                         # one private coordinator
+WORKER_ID=local WORKER_TOKEN_FILE="$HOME/.config/autolab/workers/default/local" uv run autolab-worker
+uv run autolab workers                         # telemetry and provider limits
 uv run autolab queues --watch                  # load and task events
 ```
 
-The worker syncs `pipelines/` at start. A changed or broken pipeline file
+Control syncs `pipelines/` at start. A changed or broken pipeline file
 stops it with a clear error. Stop it with Ctrl+C or SIGTERM; a task that
 was running is queued again at the next start.
 
@@ -98,14 +103,13 @@ In the Claude desktop app, `.claude/launch.json` starts both (`api`, `web`).
 
 ### A full task locally
 
-Tasks run only with the worker and a model. Install Ollama, then:
+Start control and a registered worker as above. Install Ollama and run
 
 ```bash
 ollama pull qwen2.5:3b
-uv run autolab-worker            # in its own terminal
 ```
 
-and add the model in the app (Admin → Models, name `qwen2.5:3b`). Without
+Add the model in the app (Admin → Models, name `qwen2.5:3b`). Without
 the worker a queued task just stays *Queued*.
 
 ### The Docker image

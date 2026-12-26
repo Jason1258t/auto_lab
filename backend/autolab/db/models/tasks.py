@@ -85,7 +85,7 @@ class Task(Base):
     __table_args__ = (
         UniqueConstraint("workspace_id", "id"),
         Index("tasks_workspace_created_idx", "workspace_id", text("created_at DESC")),
-        # Partial indexes: the worker looks for work, a reviewer looks for
+        # Partial indexes: the API repairs queued tasks, a reviewer looks for
         # tasks to review.
         Index(
             "tasks_active_status_idx",
@@ -133,7 +133,7 @@ class LlmCall(Base):
     step_index: Mapped[int] = mapped_column(SmallInteger)
     model_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("models.id", ondelete="RESTRICT"))
     attempt: Mapped[int] = mapped_column(SmallInteger, server_default=text("1"))
-    # 'done' <=> a row in llm_responses (kept in sync by the worker).
+    # 'done' <=> a row in llm_responses (kept in sync by the coordinator).
     status: Mapped[LlmCallStatus] = mapped_column(
         pg_enum(LlmCallStatus, "llm_call_status"), server_default=text("'queued'")
     )

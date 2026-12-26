@@ -1,12 +1,5 @@
-"""LLM manager (drafts/llm_manager.md).
+"""The backend records each attempt and owns all hosted model credentials."""
 
-Every model request goes through here. There is one in-memory queue per
-model and one consumer per queue in each process. Multiple processes
-can call the same endpoint concurrently. Each call is one llm_calls row; the full prompt and
-answer go to the log store under the same id.
-"""
-
-import asyncio
 import json
 import logging
 from collections.abc import Callable
@@ -18,6 +11,8 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from autolab.config import Settings
+from autolab.control.remote import Disconnected
+from autolab.control.scheduler import Lease
 from autolab.db.models import (
     AccountGateway,
     LlmCall,
@@ -33,7 +28,7 @@ from autolab.logstore import LogStore
 from autolab.services.gateways import endpoints
 from autolab_engine.budget import Speed, add_model_budget, estimate_tokens, fit_to_window
 from autolab_engine.gateway import Adapter, GatewayError, GenerateRequest, Message
-from autolab_engine.gateway.chat import ChatAdapter
+from autolab_engine.gateway.chat import ChatAdapter, RateLimited
 from autolab_engine.llm import CallResult, LlmCallFailed, PromptTooLong, parse_answer
 
 log = logging.getLogger(__name__)
@@ -52,7 +47,7 @@ class _Job:
     messages: list[Message]
     schema: dict[str, Any] | None
     params: dict[str, Any]
-    future: asyncio.Future
+    lease: Lease | None
 
 
 class LlmManager:
@@ -68,8 +63,6 @@ class LlmManager:
         self.log_store = log_store
         self.adapters = adapters
         self.settings = settings
-        self.queues: dict[int, asyncio.Queue[_Job]] = {}
-        self.consumers: dict[int, asyncio.Task] = {}
         self.speeds: dict[int, Speed] = {}  # by model id
 
     async def call(
@@ -82,9 +75,12 @@ class LlmManager:
         schema: dict[str, Any] | None,
         params: dict[str, Any],
         attempt: int,
+        lease: Lease | None = None,
     ) -> CallResult:
-        """Queue one request and wait for its answer."""
+        """Each retry takes a new rate slot. Check the grant after any wait."""
         async with self.session_factory() as db:
+            if lease and await lease.verify(db) == TaskStatus.CANCELLED:
+                raise TaskCancelled
             call = LlmCall(
                 task_id=task_id,
                 step_index=step_index,
@@ -97,33 +93,20 @@ class LlmManager:
             await db.commit()
             call_id = call.id
 
-        future = asyncio.get_running_loop().create_future()
-        await self._queue(model_id).put(_Job(call_id, task_id, messages, schema, params, future))
-        return await future
-
-    def _queue(self, model_id: int) -> asyncio.Queue[_Job]:
-        if model_id not in self.queues:
-            self.queues[model_id] = asyncio.Queue()
-            self.consumers[model_id] = asyncio.create_task(self._consume(model_id))
-        return self.queues[model_id]
-
-    def queue_lengths(self) -> dict[int, int]:
-        """Live load per model (for a later admin page)."""
-        return {model_id: queue.qsize() for model_id, queue in self.queues.items()}
-
-    async def _consume(self, model_id: int) -> None:
-        queue = self.queues[model_id]
-        while True:
-            job = await queue.get()
-            try:
-                await self._run(model_id, job)
-            except Exception:  # never let one bad call stop the queue
-                log.exception("LLM call %s crashed", job.call_id)
-                await self._set_status(job.call_id, LlmCallStatus.FAILED, error="internal error")
-                if not job.future.done():
-                    job.future.set_exception(LlmCallFailed("internal error"))
-            finally:
-                queue.task_done()
+        job = _Job(call_id, task_id, messages, schema, params, lease)
+        try:
+            while True:
+                if lease:
+                    await lease.wait_for_quota()
+                result = await self._run(model_id, job)
+                if result is not None:
+                    return result
+        except (TaskCancelled, LlmCallFailed, Disconnected):
+            raise
+        except Exception:
+            log.exception("LLM call %s crashed", call_id)
+            await self._set_status(call_id, LlmCallStatus.FAILED, error="internal error")
+            raise LlmCallFailed("internal error") from None
 
     async def _set_status(self, call_id: int, status: LlmCallStatus, **values: Any) -> None:
         async with self.session_factory() as db:
@@ -132,8 +115,12 @@ class LlmManager:
             )
             await db.commit()
 
-    async def _run(self, model_id: int, job: _Job) -> None:
+    async def _run(self, model_id: int, job: _Job) -> CallResult | None:
         async with self.session_factory() as db:
+            if job.lease:
+                status = await job.lease.verify(db)
+                if status == TaskStatus.RUNNING and job.lease.window.delay():
+                    return None
             task = await db.get(Task, job.task_id)
             row = (
                 await db.execute(
@@ -149,13 +136,19 @@ class LlmManager:
                 grant = await db.get(WorkspaceGateway, (task.workspace_id, provider.id))
 
         # Cancelled while waiting in the queue: do not run it.
-        if task is None or task.status == TaskStatus.CANCELLED:
+        if (
+            task is None
+            or task.status != TaskStatus.RUNNING
+            or task.model_id != model_id
+            or (job.lease and (job.lease.provider != provider.id or job.lease.task_id != task.id))
+        ):
             await self._set_status(job.call_id, LlmCallStatus.CANCELLED)
-            job.future.set_exception(TaskCancelled())
-            return
+            raise TaskCancelled
 
         key = None
         adapter = self.adapters.get(provider.adapter)
+        if job.lease and provider.adapter == "ollama":
+            adapter = job.lease.peer
         if account:
             # Resolve each call again. A key may have changed since the previous step.
             if (
@@ -185,13 +178,11 @@ class LlmManager:
                 await self._set_status(
                     job.call_id, LlmCallStatus.FAILED, error=message, finished_at=datetime.now(UTC)
                 )
-                job.future.set_exception(LlmCallFailed(message))
-                return
+                raise LlmCallFailed(message)
         if adapter is None:
             message = f"no adapter for provider '{provider.name}' ({provider.adapter}) yet"
             await self._set_status(job.call_id, LlmCallStatus.FAILED, error=message)
-            job.future.set_exception(LlmCallFailed(message))
-            return
+            raise LlmCallFailed(message)
 
         prompt_tokens = estimate_tokens(job.messages)
         try:
@@ -200,8 +191,7 @@ class LlmManager:
             )
         except PromptTooLong as exc:
             await self._set_status(job.call_id, LlmCallStatus.FAILED, error=str(exc))
-            job.future.set_exception(exc)
-            return
+            raise
 
         request = GenerateRequest(
             model=model.name,
@@ -216,6 +206,13 @@ class LlmManager:
                 prompt_tokens, params.get("max_tokens")
             ),
         )
+        # A concurrent task can take the last slot during DB or vault I/O.
+        # Wait again and recheck permissions before using a credential.
+        if job.lease:
+            if not job.lease.peer.live():
+                raise Disconnected
+            if not job.lease.window.try_start():
+                return None
         # The row keeps the limit really sent (it may be lower than asked).
         await self._set_status(
             job.call_id, LlmCallStatus.RUNNING, started_at=datetime.now(UTC), params=params
@@ -228,6 +225,8 @@ class LlmManager:
             if key and (key in result.text or json.dumps(key)[1:-1] in json.dumps(result.raw)):
                 raise GatewayError("unsafe gateway response")
         except GatewayError as exc:
+            if isinstance(exc, RateLimited) and job.lease:
+                job.lease.window.defer(exc.retry_after)
             # Full error in the system log, a short safe one in the DB.
             log.warning("LLM call %s (task %s) failed: %s", job.call_id, job.task_id, exc)
             await self._set_status(
@@ -236,13 +235,14 @@ class LlmManager:
                 error="The model did not answer",
                 finished_at=datetime.now(UTC),
             )
-            job.future.set_exception(LlmCallFailed("The model did not answer"))
-            return
+            raise LlmCallFailed("The model did not answer") from exc
 
         self.speeds[model_id].learn(result)
         await self.log_store.add_response(job.call_id, {"text": result.text, "raw": result.raw})
         data, valid = parse_answer(result.text, job.schema)
         async with self.session_factory() as db:
+            if job.lease:
+                await job.lease.verify(db)
             # The response row and status 'done' together (schema_design.md,
             # "Normalization": done <=> a response row exists).
             db.add(
@@ -260,22 +260,17 @@ class LlmManager:
                 .values(status=LlmCallStatus.DONE, finished_at=datetime.now(UTC))
             )
             await db.commit()
-        job.future.set_result(CallResult(job.call_id, result.text, data, result.finish_reason))
-
-    async def close(self) -> None:
-        for consumer in self.consumers.values():
-            consumer.cancel()
-        await asyncio.gather(*self.consumers.values(), return_exceptions=True)
+        return CallResult(job.call_id, result.text, data, result.finish_reason)
 
 
 @dataclass
 class TaskLlm:
-    """The engine's LlmClient for one task: every call goes through the
-    manager (its queue, llm_calls rows and the log store)."""
+    """Bind the engine to one task and its assigned gateway."""
 
     manager: LlmManager
     task_id: int
     model_id: int
+    lease: Lease | None = None
 
     async def call(
         self,
@@ -290,6 +285,7 @@ class TaskLlm:
             task_id=self.task_id,
             step_index=step_index,
             model_id=self.model_id,
+            lease=self.lease,
             messages=messages,
             schema=schema,
             params=params,

@@ -8,8 +8,8 @@ now versus what is only designed.
 ## System overview
 
 Science Room orchestrates model workflows in workspaces. Users define the
-steps. A worker executes one task at a time. Free workers pull one job
-from their NATS JetStream pool. Agents are a possible future kind of
+steps. A worker executes one task at a time. Control pulls jobs from NATS
+JetStream and assigns them to registered workers. Agents are a possible future kind of
 step. See [extensions and permissions](docs/EXTENSIONS.md).
 
 1. **Model layer** — adapters for Ollama, OpenAI-compatible Chat
@@ -21,20 +21,20 @@ step. See [extensions and permissions](docs/EXTENSIONS.md).
    correct finished work.
 
 ```
-React -> FastAPI -> NATS JetStream <- workers -> LLM manager -> model APIs
-            |                            |--> search and shared data files
+React -> FastAPI -> NATS JetStream <- control <-> engine workers -> Ollama
+            |                            |--> hosted models, search and files
             +------ PostgreSQL ----------+--> MongoDB or file logs
             +-----> OpenBao <------------+
 ```
 
-The API dispatches committed tasks and publishes events. Workers use
-PostgreSQL for ownership, progress and results. A separate secret store
+The API dispatches committed tasks and publishes events. Control records progress and results
+in PostgreSQL. Workers use a private WebSocket and have no storage access. A separate secret store
 holds personal gateway credentials. See [delivery and gateway contracts](docs/DISPATCH.md).
 The pipeline engine (file format,
 step kinds, model gateway, web search and download) is its own package,
 `packages/engine` (`autolab_engine`), without a database; the worker is
 a layer over it. Local Compose runs dependencies. On the server, Compose
-also runs the API, worker and migrations. See [runtime diagrams](docs/RUNTIME.md).
+also runs the API, control, worker and migrations. See [runtime diagrams](docs/RUNTIME.md).
 
 ## Data model
 
@@ -93,7 +93,7 @@ A link to another table is `<entity>_id` (`user_id`, `workspace_id`).
   unique. Providers are rows in `model_providers` (an admin can add one
   if its adapter exists in code).
 - **No secrets in the database.** `model_providers.secret_id` references
-  OpenBao for personal gateways and worker configuration for global
+  OpenBao for personal gateways and control configuration for global
   providers. An account gateway stays private if its owner is deleted.
   A workspace grant authorizes use without exposing the key.
 - **Local models cost nothing per token.** `models.cost_per_1m_input` /
@@ -132,7 +132,7 @@ A **pipeline is the task type**. There is no separate `task_types` table.
   does is in the pipeline file.
 
 [Format 2](docs/PIPELINE_REVIEW.md) adds step-level bindings. The task
-pins a pipeline version and workspace resource IDs. The worker validates
+pins a pipeline version and workspace resource IDs. Control validates
 module permissions and resolves context on first use. Older YAML files
 retain the original behavior.
 
@@ -166,8 +166,9 @@ The step summary records the reason.
 The current test server has a small GPU. Operator capacity determines
 worker count. Local hardware does not limit the choice of provider.
 
-- **Parallel tasks, ordered steps.** JetStream limits outstanding jobs
-  per pool. Workers check the delivered task ID and run before starting. A transaction-scoped advisory lock protects the running
+- **Parallel tasks, ordered steps.** Control enforces pool, resource and
+  gateway limits. It checks each delivery against the queued run.
+  A transaction-scoped advisory lock protects the running
   task during recovery. See [pool limits](docs/EXTENSIONS.md#worker-pool).
 - **Every step is a small, structured request.** E.g. "summarize this one
   source into bullet points, return JSON matching this schema" — not
@@ -191,7 +192,7 @@ generate(model_name, messages, schema=None) -> result
 ```
 
 The adapter is selected by `model_providers.adapter`. The catalog can
-hold many endpoints using the same protocol. The worker resolves secrets
+hold many endpoints using the same protocol. Control resolves secrets
 by reference after checking access to the selected gateway. New protocols need an adapter and a schema constraint update.
 The default search service is SearxNG. Selected workspace MCP modules
 replace search or supply reference context. The engine receives a search

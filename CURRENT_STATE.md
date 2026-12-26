@@ -2,7 +2,39 @@
 
 Last updated 2026-12-26.
 
-## Worker delivery and personal gateways · local branch, no deployment
+## Registered workers and private control · local branch, no deployment
+
+- This replaces the direct worker storage access in the earlier delivery
+  entry below. Keep migration 0015. Start API, one `autolab-control`
+  and one or more `autolab-worker` processes from the same revision.
+  [Set up registration and limits](docs/DISPATCH.md) before upgrading.
+  The API and control share PostgreSQL, data and the log store. Control
+  owns JetStream consumers, claims, evidence assembly, MCP and hosted
+  model calls. The OpenBao reader moved to control.
+- Workers register with per-ID, per-pool token files. They execute
+  engine steps, fetch pages and run the local Ollama adapter over an
+  outbound WebSocket session. Server Compose isolates worker networking
+  and removes the backend env file, data mount and vault credentials.
+- `uv run autolab workers` shows current telemetry and assignments.
+  Control reserves pool and provider capacity, checks model requirements,
+  ranks idle workers and enforces rolling request limits and HTTP 429
+  delays. Each task stays on its selected model. Control checks the run
+  before saving results. A disconnect requeues interrupted work.
+- Local checks passed 225 Python tests including quality, Ruff, lock,
+  Alembic check, public OpenAPI comparison, Compose configuration and
+  OpenBao role separation. Tests include duplicate registration, worker
+  loss during inference, stale results and a simulated NVIDIA 429.
+  A separate worker process with no backend environment ran all three
+  search_plan steps through real FastAPI, JetStream, control, PostgreSQL
+  and MongoDB. The task reached review with two logged responses from
+  a local Ollama HTTP fixture. No live model or GPU test, CI or image build.
+- The registry and 429 delays live in memory. RPM history comes from
+  recent call starts. A retry can occupy a slot during a wait. Shared
+  hardware needs an operator pool cap. External calls can repeat after
+  interruption. Next, rehearse a multi-host rollout with TLS and real
+  GPU telemetry, then measure queue latency under mixed provider load.
+
+## Earlier worker delivery and personal gateways · before private control
 
 - Based on main 32d0328. [Dispatch and setup](docs/DISPATCH.md) describes
   JetStream, shared pool limits, repair, the event stream and OpenBao.

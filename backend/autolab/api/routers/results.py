@@ -92,7 +92,7 @@ class CallOut(BaseModel):
     valid_json: bool | None
 
 
-# The log document from the log store (worker/gateway/base.py as_log and
+# The log document from the log store (gateway/base.py as_log and
 # llm_manager). Extra keys are kept, so an older or newer log still loads.
 class LogMessage(BaseModel):
     model_config = ConfigDict(extra="allow")

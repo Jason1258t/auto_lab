@@ -9,9 +9,9 @@ import yaml
 from starter.flows.check import Model, page, resolve, search
 
 from autolab.config import ModuleSettings
+from autolab.control import modules
 from autolab.db.models import PipelineVersion
 from autolab.db.models.tasks import WorkspaceResource
-from autolab.worker import modules
 from autolab_engine.bindings import Bindings
 from autolab_engine.kinds import StepFailed
 from autolab_engine.pipelines import PipelineError, load_pipeline, parse_pipeline

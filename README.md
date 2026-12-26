@@ -35,7 +35,8 @@ writing are examples. Agent steps are a future extension.
 ## How it is built
 
 - Backend: Python 3.13, FastAPI, SQLAlchemy, Alembic, PostgreSQL;
-  MongoDB for full model logs; workers support Ollama, OpenAI-compatible chat and Anthropic Messages.
+  MongoDB for full model logs; registered workers run steps and Ollama.
+  Backend control handles OpenAI-compatible chat and Anthropic Messages.
 - Frontend: Vite, React 19, TypeScript, TanStack Query, Tailwind +
   shadcn/ui, Feature-Sliced Design (`frontend/README.md`).
 

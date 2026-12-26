@@ -12,11 +12,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from autolab.config import Settings
+from autolab.control.executor import Executor
 from autolab.db.models import Model, Pipeline, PipelineVersion, Task, TaskStep, Work, Workspace
 from autolab.db.models.enums import TaskStatus
 from autolab.db.models.tasks import TaskResource, WorkspaceResource
 from autolab.logstore import FileLogStore
-from autolab.worker.main import Worker
 from autolab_engine.gateway import GenerateRequest
 from autolab_engine.kinds import code
 from tests.fakes import FakeAdapter
@@ -123,7 +123,7 @@ async def run_pipeline(
     shutil.copy(f"pipelines/{name}/{version}.yaml", folder)
     settings.pipelines_dir = str(folder.parent)
     adapter = FakeAdapter(fake_model)
-    worker = Worker(
+    worker = Executor(
         session_factory,
         settings,
         FileLogStore(tmp_path / "logs"),

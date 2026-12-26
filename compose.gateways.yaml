@@ -4,7 +4,7 @@ services:
     environment:
       GATEWAY_TOKEN_FILE: /run/secrets/gateway_writer
     secrets: [gateway_writer]
-  worker:
+  control:
     environment:
       GATEWAY_TOKEN_FILE: /run/secrets/gateway_reader
     secrets: [gateway_reader]

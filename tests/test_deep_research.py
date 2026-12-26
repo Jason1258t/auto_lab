@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from autolab.config import Settings
+from autolab.control.executor import Executor
 from autolab.db.models import (
     Model,
     Pipeline,
@@ -24,7 +25,6 @@ from autolab.db.models import (
 )
 from autolab.db.models.enums import TaskStatus
 from autolab.logstore import FileLogStore
-from autolab.worker.main import Worker
 from autolab_engine.gateway import GenerateRequest
 from tests.fakes import FakeAdapter
 
@@ -99,7 +99,7 @@ async def test_deep_research_pipeline(
     settings.searxng_url = "http://searx.test"
 
     http = httpx.AsyncClient(transport=httpx.MockTransport(fake_web))
-    worker = Worker(
+    worker = Executor(
         session_factory,
         settings,
         FileLogStore(tmp_path / "logs"),
@@ -250,7 +250,7 @@ async def test_deep_research_parts(
     settings.searxng_url = "http://searx.test"
 
     http = httpx.AsyncClient(transport=httpx.MockTransport(fake_web))
-    worker = Worker(
+    worker = Executor(
         session_factory,
         settings,
         FileLogStore(tmp_path / "logs"),

@@ -60,15 +60,41 @@ async def run_step(
     note: str | None = None,
 ) -> StepResult:
     """Run one step. Raises StepFailed with a short reason."""
-    handler = HANDLERS.get(step.kind)
-    if handler is None:
-        raise StepFailed(f"step kind '{step.kind}' is not built yet")
     if pipeline.format == 2:
         if services.instructions or services.search:
             raise StepFailed("Format 2 requires named bindings instead of global services")
         instructions, search = await services.bindings.resolve(pipeline, step)
     else:
         instructions, search = services.instructions, services.search
+    return await run_bound_step(
+        task=task,
+        pipeline=pipeline,
+        step=step,
+        step_index=step_index,
+        outputs=outputs,
+        model=model,
+        llm=llm,
+        services=replace(services, instructions=instructions, search=search),
+        note=note,
+    )
+
+
+async def run_bound_step(
+    *,
+    task: TaskInput,
+    pipeline: PipelineFile,
+    step: Step,
+    step_index: int,
+    outputs: dict[str, dict[str, Any]],
+    model: ModelInfo,
+    llm: LlmClient,
+    services: Services,
+    note: str | None = None,
+) -> StepResult:
+    """Execute with just the instructions and tools resolved for this step."""
+    handler = HANDLERS.get(step.kind)
+    if handler is None:
+        raise StepFailed(f"step kind '{step.kind}' is not built yet")
     step = sized_step(step, model)
     ctx = StepContext(
         task,
@@ -80,8 +106,8 @@ async def run_step(
         searxng_url=services.searxng_url,
         http=services.http,
         resolver=services.resolver,
-        search=search,
-        instructions=instructions,
+        search=services.search,
+        instructions=services.instructions,
         note=note if step.llm else None,
         model=model,
     )

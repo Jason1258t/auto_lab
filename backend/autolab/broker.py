@@ -26,7 +26,8 @@ def generation(started_at: datetime | None) -> str:
 
 
 class Broker:
-    def __init__(self, js: JetStreamContext, prefix: str = "autolab_v1"):
+    def __init__(self, js: JetStreamContext, prefix: str = "autolab_v1", *, client=None):
+        self.client = client
         self.js = js
         self.jobs = f"{prefix}_jobs"
         self.events = f"{prefix}_events"
@@ -47,14 +48,16 @@ class Broker:
             max_age=86400,
             max_bytes=16 * 1024 * 1024,
         )
-        for pool, limit in limits.items():
+        for pool in limits:
             await self.js.add_consumer(
                 self.jobs,
                 durable_name=pool,
                 filter_subject=f"{self.jobs}.{pool}.*.*",
                 ack_policy=api.AckPolicy.EXPLICIT,
                 ack_wait=ACK_WAIT,
-                max_ack_pending=limit,
+                # A delayed NAK still counts as pending. Do not let a blocked
+                # provider hide later work. The coordinator enforces pool limits.
+                max_ack_pending=-1,
             )
 
     async def enqueue(self, pool: str, task_id: int, started_at: datetime | None) -> bool:
@@ -120,6 +123,6 @@ async def connect(settings: Settings) -> AsyncIterator[Broker]:
         connect_timeout=2,
     )
     try:
-        yield Broker(nc.jetstream())
+        yield Broker(nc.jetstream(), client=nc)
     finally:
         await nc.close()

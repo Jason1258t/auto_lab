@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import json
 import mimetypes
 import sys
 from pathlib import Path
@@ -51,6 +52,15 @@ async def add_file(workspace_id: int, path: Path, move: bool) -> int:
     return stored.id
 
 
+async def workers():
+    async with connect(get_settings()) as broker:
+        try:
+            reply = await broker.client.request("autolab_v1.workers", b"", timeout=3)
+        except Exception:
+            raise AppError(503, "not_connected", "No control service available") from None
+        print(json.dumps(json.loads(reply.data), indent=2))
+
+
 async def queues(watch: bool) -> None:
     settings = get_settings()
     async with connect(settings) as broker:
@@ -58,7 +68,7 @@ async def queues(watch: bool) -> None:
             info = await broker.js.consumer_info(broker.jobs, pool)
             print(
                 f"{pool} pending={info.num_pending} "
-                f"in_flight={info.num_ack_pending}/{info.config.max_ack_pending} "
+                f"unacked={info.num_ack_pending} capacity={settings.pool_limits[pool]} "
                 f"waiting_pulls={info.num_waiting} redelivered={info.num_redelivered}"
             )
         if watch:
@@ -79,11 +89,14 @@ def main() -> None:
     add.add_argument("path", type=Path)
     add.add_argument("--move", action="store_true", help="delete the original after the copy")
 
+    commands.add_parser("workers", help="show current telemetry and gateway load")
     monitor = commands.add_parser("queues", help="show JetStream pool load")
     monitor.add_argument("--watch", action="store_true", help="replay retained events and follow")
     args = parser.parse_args()
     try:
-        if args.command == "queues":
+        if args.command == "workers":
+            asyncio.run(workers())
+        elif args.command == "queues":
             try:
                 asyncio.run(queues(args.watch))
             except KeyboardInterrupt:

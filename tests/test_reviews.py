@@ -10,10 +10,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from autolab.config import Settings
+from autolab.control.executor import Executor
+from autolab.control.runner import task_dir
 from autolab.db.models import Model, Pipeline, TaskStep
 from autolab.logstore import FileLogStore
-from autolab.worker.main import Worker
-from autolab.worker.runner import task_dir
 from tests.conftest import ApiUser
 from tests.fakes import FakeAdapter
 from tests.test_research import fake_model, fake_resolver, fake_web
@@ -46,7 +46,7 @@ async def lab(
     http = httpx.AsyncClient(transport=httpx.MockTransport(fake_web))
     log_store = FileLogStore(Path(settings.data_dir) / "logs")
     client._transport.app.state.log_store = log_store  # the API reads the same logs
-    worker = Worker(
+    worker = Executor(
         session_factory, settings, log_store, {"ollama": adapter}, http=http, resolver=fake_resolver
     )
     await worker.start()

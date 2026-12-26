@@ -1,7 +1,7 @@
 # Workspaces, community and execution
 
-These instructions apply after migrations 0010 through 0014 and the
-matching API, worker and frontend update. See [deployment checks](../DEPLOY.md).
+These instructions apply after migrations 0010 through 0015 and the
+matching API, control, worker and frontend update. See [deployment checks](../DEPLOY.md).
 
 ## Three explicit scopes
 
@@ -40,7 +40,8 @@ flowchart LR
   P -->|explicit install| W["Workspace copy"]
   C -->|explicit install| W
   W -->|select for one task| T["Task resources"]
-  T --> R["Worker"]
+  T --> R["Control"]
+  R <--> E["Registered worker"]
   R --> G["Model gateway"]
   R --> S["Default search or approved MCP tool"]
 ```
@@ -78,7 +79,7 @@ version path, for example `https://models.example/v1`. The client appends
 with its upstream name, context length and provider. The task form shows
 the model and provider together.
 
-For a keyed provider, set the following on every worker, using a secret
+For a keyed provider, set the following on control, using a secret
 injected by the operator. This example uses placeholders.
 
 ```dotenv
@@ -86,11 +87,11 @@ PROVIDER_CREDENTIALS={"team":["https://models.example/v1","REPLACE_IN_SECRET_STO
 MCP_MODULES={"docs":{"url":"https://tools.example/mcp","kind":"mcp_search","tool":"docs.search","workspaces":[7],"token":"REPLACE_IN_SECRET_STORE"}}
 ```
 
-Use `team` as the provider secret ID. The worker requires the configured
+Use `team` as the provider secret ID. Control requires the configured
 HTTPS root to match the effective model URL. A model override cannot
 redirect that key. The ordinary task API and logged request omit the key.
 Do not place credentials in the shared Compose env file if the API should
-not receive them. Supply these variables to the worker service only.
+not receive them. Supply these variables to the control service only.
 A compatible endpoint without a key may use HTTP on a trusted network.
 Chat adapters request JSON in the prompt and the engine validates it.
 Provider support for parameters and model limits varies. Test a real
@@ -98,14 +99,14 @@ structured response before enabling a model for a team.
 
 ## MCP module contract
 
-The worker is the MCP client. For a managed or self-hosted service the
+Control is the MCP client. For a managed or self-hosted service the
 operator needs a reachable HTTPS Streamable HTTP endpoint, trusted TLS
 certificate, optional bearer token, allowed workspace IDs, tool name and
 one contract below. The operator must verify the server and its side
 effects. Bind only trusted read-only tools. A library entry describes
 the contract and suggested tool name. It does not select a server or
-grant access. On install, the owner enters their own worker alias, e.g.
-`docs`. The worker resolves the alias and checks workspace ID and type
+grant access. On install, the owner enters their own control alias, e.g.
+`docs`. Control resolves the alias and checks workspace ID and type
 before connecting. The configured tool name is authoritative.
 
 | Contract | Arguments sent | Required structuredContent |
@@ -118,7 +119,7 @@ for subsequent steps, revisions and restarts. Legacy tasks read it again
 on each run. A search step takes queries from the pipeline and
 sends each to the selected module. If none is selected it uses SearxNG.
 Module failure does not silently send data to another search provider.
-The worker sets a 25-second deadline per invocation. Pages still go
+Control sets a 25-second deadline per invocation. Pages still go
 through the fetch checks. The model never chooses an endpoint, receives
 a bearer token or executes a shell command. Model-generated queries can
 contain task information. Only select a search service allowed to see it.
@@ -137,19 +138,8 @@ and [Anthropic structured output](https://platform.claude.com/docs/en/build-with
 
 ## Worker pool
 
-In an isolated environment, apply migrations first. All workers must run
-the same revision with identical paths, storage, credentials and module
-configuration. Never mix older workers that globally reset running tasks
-with the new pool. After a coordinated upgrade, an example Compose command
-is `docker compose -f compose.server.yaml up -d --scale worker=2 worker`.
-This requires the external PostgreSQL network described in DEPLOY.md.
-
-- [Configure pools and inspect events](DISPATCH.md#configure-and-inspect-a-pool).
-  JetStream routes jobs by provider and caps outstanding work across all
-  consumers of each pool. The default limit is one task, even with replicas.
-- The API rechecks queued and interrupted tasks at startup and every minute.
-  Workers check each delivered task under a row lock and hold an advisory
-  lock across runner commits. Key -1 serializes built-in pipeline sync.
-- Budget one extra DB connection per active worker. Avoid idle transaction
-  timeouts below the longest task duration. A lost session can still cause
-  a repeated remote call. Per-write fencing remains future work.
+Follow [registration and scheduling](DISPATCH.md#configure-and-inspect-a-pool).
+API and control share backend settings, data paths and the log store.
+Run matching worker code with one unique token per process. Workers have
+no storage credentials or shared data directory. Stop older workers before
+starting control. The default pool runs one task at a time.

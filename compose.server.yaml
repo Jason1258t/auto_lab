@@ -4,7 +4,7 @@
 # - PostgreSQL: the "postgres" container (/opt/postgres), reached through
 #   its Docker network "postgres_default"; port 5432 stays localhost-only.
 # - Ollama: installed on the host, reached as host.docker.internal:11434.
-# Brings its own: api, worker, NATS, MongoDB (LLM logs), SearxNG (web search).
+# Brings its own: api, control, worker, NATS, MongoDB (LLM logs), SearxNG (web search).
 name: autolab
 
 x-app: &app
@@ -28,7 +28,7 @@ services:
     networks: [dispatch]
     restart: unless-stopped
 
-  # Runs the migrations once, then stops. api and worker wait for it.
+  # Runs the migrations once, then stops. api and control wait for it.
   migrate:
     <<: *app
     command: ["alembic", "upgrade", "head"]
@@ -44,11 +44,22 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  worker:
+  control:
     <<: *app
-    command: ["autolab-worker"]
-    extra_hosts:
-      - "host.docker.internal:host-gateway"  # Ollama on the host
+    command: ["autolab-control"]
+    networks: [default, postgres, dispatch, execution]
+    environment:
+      NATS_URL: nats://nats:4222
+      CONTROL_HOST: 0.0.0.0
+      WORKER_TOKENS_DIR: /etc/autolab/workers
+    volumes:
+      - ./data:/app/data
+      - type: bind
+        source: ${WORKER_TOKENS_DIR:-/etc/autolab/workers}
+        target: /etc/autolab/workers
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       nats:
         condition: service_started
@@ -58,6 +69,31 @@ services:
         condition: service_healthy
       searxng:
         condition: service_started
+
+  # Do not inherit the backend env file, data volume or storage networks.
+  worker:
+    image: autolab:latest
+    command: ["autolab-worker"]
+    restart: unless-stopped
+    networks: [execution]
+    environment:
+      CONTROL_URL: ws://control:8765
+      WORKER_ID: ${WORKER_ID:-local}
+      WORKER_POOL: ${WORKER_POOL:-default}
+      WORKER_TOKEN_FILE: /run/secrets/worker
+      WORKER_MODELS: ${WORKER_MODELS:-null}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-300}
+      FETCH_USER_AGENT: ${FETCH_USER_AGENT:-ScienceRoom/0.1 (research assistant)}
+    volumes:
+      - type: bind
+        source: ${WORKER_TOKENS_DIR:-/etc/autolab/workers}/${WORKER_POOL:-default}/${WORKER_ID:-local}
+        target: /run/secrets/worker
+        read_only: true
+        bind:
+          create_host_path: false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # Ollama on the host
+    depends_on: [control]
 
   mongo:
     image: mongo:8.2  # 8.0 and latest refuse Linux kernel 6.19+ (SERVER-121912)
@@ -83,6 +119,7 @@ volumes:
   mongodata:
 
 networks:
+  execution: {}
   dispatch:
     internal: true
   postgres:

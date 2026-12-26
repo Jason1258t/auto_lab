@@ -12,12 +12,12 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from autolab.config import Settings
+from autolab.control.runner import task_dir
 from autolab.db.models import TaskReview
 from autolab.db.models.enums import ReviewResult, TaskStatus
 from autolab.errors import AppError
 from autolab.services.permissions import WorkspaceAccess, can_review, forbidden, require_inside
 from autolab.services.tasks import TaskView, check_model, lock_task
-from autolab.worker.runner import task_dir
 
 
 async def list_reviews(

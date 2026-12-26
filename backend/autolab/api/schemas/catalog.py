@@ -32,7 +32,7 @@ class ProviderOut(BaseModel):
     name: str
     adapter: str
     base_url: str | None
-    # secret_id is not shown: it only matters to the worker.
+    # secret_id is not shown: it only matters to the coordinator.
 
 
 class ModelIn(BaseModel):

@@ -46,16 +46,17 @@ flowchart TD
   react["React 19 / TypeScript / Vite"] -->|OpenAPI types| routes["FastAPI routers"]
   routes --> svc["services / permissions and transactions"]
   svc --> sql["SQLAlchemy / psycopg / PostgreSQL"]
-  runner["Worker / TaskRunner"] --> sql
+  runner["Control / TaskRunner"] --> sql
   routes -->|Dispatch committed tasks| bus["NATS JetStream"]
   runner <-->|Pull jobs, publish status| bus
   routes -->|Write and revoke keys| vault["OpenBao"]
   manager -->|Resolve personal key| vault
-  runner -->|run_step| engine["autolab_engine / YAML and step kinds"]
-  engine -->|LlmClient| manager["Worker / LlmManager"]
+  runner <-->|Private WebSocket| engine["Worker / autolab_engine"]
+  engine --> ollama["Local Ollama"]
+  engine -->|Model request over WebSocket| manager["Control / LlmManager"]
   manager --> sql
   manager --> logs["LogStore / Mongo or files"]
-  manager -->|Adapter| model["Ollama / compatible chat / Anthropic"]
+  manager -->|Adapter| model["Compatible chat / Anthropic"]
   runner -->|selected resources| modules["Skills / context / approved MCP"]
   engine -->|Services| web["HTTP client and DNS resolver"]
   runner --> assembly["assemble_work / DB and files"]
@@ -77,15 +78,16 @@ sequenceDiagram
   participant A as API
   participant D as PostgreSQL
   participant J as JetStream
-  participant W as Worker
-  participant E as Engine
+  participant W as Control
+  participant E as Registered worker
   participant R as Reviewer
   U->>A: Create and queue task
   A->>D: Save model and pipeline version
   A->>J: Publish queued task to provider pool
+  E->>W: Register and send telemetry
   W->>J: Pull one job
   J-->>W: Deliver task ID and run
-  W->>D: Verify run and claim this task
+  W->>D: Verify run, reserve capacity and claim
   D-->>W: Commit running status
   loop Steps in pinned YAML
     W->>E: Inputs and previous outputs
@@ -116,7 +118,7 @@ review. Treat fetched text as data. Keep model steps small and structured.
 |---|---|---|---|
 | UI → API | `frontend/src/shared/api` | MSW routes in `frontend/src/test/server.ts` | Does not run the real API |
 | API → DB | `api/app.py`, `api/deps.py` | Override `get_session` as in `tests/conftest.py` | Use real PostgreSQL for triggers, enums and locking |
-| Worker → engine | `worker/runner.py` calls `run_step` | Run `packages/engine/tests` without DB | Backend still owns persistence and recovery |
+| Worker → engine | `worker/main.py` calls `run_bound_step` | Run `packages/engine/tests` without DB | Backend still owns persistence and recovery |
 | Model | `gateway/make_adapters` via LlmManager | Inject `tests/fakes.py` FakeAdapter | Ollama, compatible chat and Anthropic. A new protocol needs an adapter |
 | Search and fetch | `Services` in `autolab_engine/run.py` | Inject HTTP transport and resolver together | Default SearxNG or a workspace MCP search tool |
 | Call bodies | `make_log_store` in `backend/autolab/logstore.py` | LOG_STORE=file or mongo | Both processes need the same store. Switching does not copy old logs |
@@ -136,7 +138,7 @@ review. Treat fetched text as data. Keep model steps small and structured.
 3. Keep the same mounted paths and ownership (UID 1000). Restore PostgreSQL,
    data including uploaded YAML, and the selected log store together.
    A PostgreSQL 17 dump needs a restore test before targeting 16.
-4. Run migrations before API and workers. Use the same version on every
+4. Run migrations before API, control and workers. Use the same version on every
    worker. See [pool and connection requirements](EXTENSIONS.md).
 5. Check login, task claim, search, one model response, a quote linked to
    its source, revision, acceptance and a log read. Check the public feed

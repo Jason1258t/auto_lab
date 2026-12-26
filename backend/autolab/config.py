@@ -39,6 +39,12 @@ class ModuleSettings(BaseModel):
 PoolName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
 
 
+class GatewayLimit(BaseModel):
+    model_config = {"extra": "forbid"}
+    concurrent: PositiveInt
+    rpm: PositiveInt | None = None
+
+
 class Settings(BaseSettings):
     mcp_modules: dict[str, ModuleSettings] = {}
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -67,7 +73,7 @@ class Settings(BaseSettings):
     searxng_url: str = "http://localhost:8888"
     fetch_user_agent: str = "ScienceRoom/0.1 (research assistant)"
 
-    # Worker
+    # Control service
     gateway_store_url: str | None = None
     gateway_token_file: str | None = None
     # Extra operator-approved roots, keyed by label.
@@ -77,7 +83,10 @@ class Settings(BaseSettings):
     test_nats_url: SecretStr | None = None
     pool_limits: dict[PoolName, PositiveInt] = {"default": 1}
     provider_pools: dict[PositiveInt, PoolName] = {}
-    worker_pool: PoolName = "default"
+    gateway_limits: dict[PositiveInt, GatewayLimit] = {}
+    control_host: str = "127.0.0.1"
+    control_port: PositiveInt = 8765
+    worker_tokens_dir: str = "/etc/autolab/workers"
 
     log_cleanup_seconds: float = 300.0
     # The first call of a model (speed unknown) and the upper bound; later
@@ -87,7 +96,7 @@ class Settings(BaseSettings):
     data_dir: str = "data"
     max_upload_bytes: int = 50 * 1024 * 1024  # one workspace file
     pipelines_dir: str = "pipelines"
-    # Pipelines uploaded in the admin page (shared by api and worker).
+    # Pipelines uploaded in the admin page (shared by api and control).
     uploaded_pipelines_dir: str = "data/pipelines"
     # The built React app; served by the API when it exists (Docker image).
     frontend_dir: str = "frontend/dist"
@@ -95,7 +104,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def check_pools(self):
-        required = {"default", self.worker_pool, *self.provider_pools.values()}
+        required = {"default", *self.provider_pools.values()}
         if missing := required - self.pool_limits.keys():
             raise ValueError(f"Missing pool limits for {sorted(missing)}")
         return self

@@ -1,4 +1,4 @@
-"""OpenBao KV v2. The API can write and erase. Only workers can read."""
+"""OpenBao KV v2. The API can write and erase. Only control can read."""
 
 import re
 from pathlib import Path

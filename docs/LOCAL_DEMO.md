@@ -1,6 +1,6 @@
 # Local demonstration without the server
 
-For the current local source, migrate through 0014 before syncing 19
+For the current local source, migrate through 0015 before syncing 19
 built-in YAML files across seven runnable pipelines. Use [the database
 demo](database/README.md) for a disposable database. See [Format 2](PIPELINE_REVIEW.md)
 for resource selection. A local Ollama installation is optional if a
@@ -69,7 +69,7 @@ PIPELINES_DIR=pipelines
 ```
 
 Use `COOKIE_SECURE=false` only for this local HTTP demonstration. API and
-worker must use the same database, data directory and log store.
+control must use the same database, data directory and log store.
 
 ```bash
 uv sync --locked
@@ -92,7 +92,7 @@ network and host Ollama. Use the local commands below.
 
 ### Register pipeline versions without running queued tasks
 
-Migration seed data creates pipeline names. The worker normally registers
+Migration seed data creates pipeline names. Control normally registers
 their YAML versions at startup. For a UI-only demo, sync them explicitly:
 
 ```bash
@@ -101,7 +101,7 @@ import asyncio
 from pathlib import Path
 from autolab.config import get_settings
 from autolab.db.engine import make_engine, make_session_factory
-from autolab.worker.sync import sync_pipelines
+from autolab.control.sync import sync_pipelines
 
 async def main():
     settings = get_settings()
@@ -154,13 +154,15 @@ and refresh. If 8000 is busy, choose 8010 and use it consistently.
 `/openapi.json` is local; Swagger UI at `/docs` uses CDN assets by default
 and may not render offline.
 
-For real model generation, start Ollama and, in another terminal:
+For real model generation, start Ollama, [create the registration file](DISPATCH.md#configure-and-inspect-a-pool)
+and run each command in its own terminal.
 
 ```bash
-uv run --offline autolab-worker
+uv run --offline autolab-control
+WORKER_ID=local WORKER_TOKEN_FILE="$HOME/.config/autolab/workers/default/local" uv run --offline autolab-worker
 ```
 
-The worker recovers interrupted tasks and takes queued tasks. Check the
+Control recovers interrupted tasks and takes queued tasks. Check the
 local queue before starting it. SearxNG is unnecessary for `code`; start
 it with `docker compose up -d --pull never searxng` only for web research.
 
@@ -212,9 +214,9 @@ without downloads. This rehearsal is still required.
 ## Stack and architecture
 
 ```text
-Browser -> FastAPI API -> PostgreSQL <- worker
+Browser -> FastAPI API -> PostgreSQL <- control
                +---- JetStream ----------+
-               |                         |-> engine -> Ollama
+               |                         |-> worker -> engine -> Ollama
                |                         |-> SearxNG -> public web
                +---- MongoDB logs -------+
                +---- data/ files --------+
@@ -253,7 +255,8 @@ Browser -> FastAPI API -> PostgreSQL <- worker
 | `backend/autolab/db/models/` | SQLAlchemy models |
 | `migrations/versions/` | Schema source of truth; current head 0014 |
 | `workbench_schema.sql`, `workbench_schema.dbml`, `er_diagram.md` | Schema snapshots and diagram |
-| `backend/autolab/worker/` | Queue, runner, model manager, recovery, assembly |
+| `backend/autolab/control/` | Queue, runner, model manager, recovery, assembly |
+| `backend/autolab/worker/` | Registration, telemetry, step execution and Ollama |
 | `packages/engine/src/autolab_engine/` | Pipeline parser, step kinds, gateway, web fetch, budgets |
 | `pipelines/` | Versioned runnable YAML scenarios |
 | `frontend/src/` | app -> pages -> widgets -> features -> entities -> shared |
@@ -267,12 +270,12 @@ store and test boundaries. Alembic migrations define the schema.
 
 ## Stop and preserve the demonstration
 
-Stop API/worker with Ctrl+C. `docker compose stop` preserves containers
+Stop API/control/worker with Ctrl+C. `docker compose stop` preserves containers
 and volumes. Do not use `docker compose down -v`: it deletes the databases.
 Postgres, Mongo logs and `data/` must all travel together if moving the
 demo to a different machine. A Git checkout alone does not contain them.
 
-With API and worker stopped, a local backup can be made as follows:
+With API, control and worker stopped, a local backup can be made as follows:
 
 ```bash
 mkdir -p data/demo-backup
@@ -295,7 +298,7 @@ second device has not been verified in this session.
 | `/` is 404 | Build `frontend/dist` in advance; run from repository root |
 | Task form has no usable pipeline | Sync YAML versions; migrations only seed names |
 | Model list is empty | Create a model through Admin; pulling Ollama alone does not add a DB row |
-| Task remains queued | Worker is absent or busy |
+| Task remains queued | Check `uv run autolab workers` and `uv run autolab queues` |
 | Model call fails | Ollama running, exact model tag downloaded, catalog URL is local |
 | Research fails offline | Expected: local SearxNG still needs external search engines and pages |
 | Login is lost after reload | Use one hostname; check local cookie setting and API port |

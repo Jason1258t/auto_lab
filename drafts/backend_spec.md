@@ -12,15 +12,16 @@ with the orchestrator logic.
 
 ## 1. Processes
 
-Three entry points, one Python package (`autolab`):
+Four entry points, one Python package (`autolab`):
 
 | Process | What it does | State |
 |---|---|---|
 | `api` | FastAPI app: HTTP API for the frontend | stateless |
-| `worker` | orchestrator + LLM manager + log cleanup | in-memory queues |
+| `control` | orchestration, gateway limits, log cleanup | live registry |
+| `worker` | engine steps, local inference, telemetry | current assignment |
 | `cli` | admin commands (`create-admin`, `migrate`, ...) | none |
 
-The API dispatches work through NATS JetStream. Both processes use
+The API dispatches work through NATS JetStream. API and control use
 PostgreSQL for state and share data files. OpenBao provides the personal
 gateway secret store. The API never runs inference.
 See [delivery and gateway contracts](../docs/DISPATCH.md).
@@ -63,13 +64,17 @@ backend/autolab/
   services/                  # business rules; one transaction per action
     permissions.py           # all access rules in one place
     activity.py              # writes activity_events
+  control/
+    main.py                  # private backend and leadership
+    scheduler.py             # worker registration and quotas
+    executor.py              # JetStream, claims and cleanup
+    runner.py                # step state and work assembly
+    llm_manager.py           # model access and accounting
+    remote.py                # scoped worker requests
+    sync.py                  # pipeline versions
   worker/
-    main.py                  # start, main loop, shutdown
-    orchestrator.py          # takes tasks, runs steps (logic: separate spec)
-    llm_manager.py           # one queue per model
-    gateway/                 # base.py + ollama.py adapter
-    pipelines_sync.py        # pipelines/ folder -> pipeline_versions
-    log_cleanup.py           # reads log_deletions
+    main.py                  # engine and local inference
+    telemetry.py             # CPU and free memory
   logstore/                  # current backend/log_store.py, moved here
   cli.py
 tests/
@@ -207,7 +212,9 @@ seconds. SSE (live push) comes later.
 ## 8. Worker
 
 The API provisions durable consumers and repairs missed dispatches.
-Workers sync pipeline versions and run one delivered task at a time.
+Control syncs pipeline versions and assigns one job per live worker.
+It uses free memory, CPU load, pool capacity and gateway limits.
+Workers report resources and execute steps on a private WebSocket.
 The task ID, pool, status and previous start must match. Recovery only
 repairs runs without a live task guard. The original SQL claim helper
 remains in database demo tests.
@@ -220,7 +227,7 @@ checks the status before each step and before each model call. If the
 task is cancelled, it stops, sets the running step back to `pending`
 (decided), and marks the waiting `llm_calls` as `cancelled`.
 
-**LLM manager:** in memory, one `asyncio.Queue` per model (decided).
+**LLM manager:** control checks the shared gateway window on every attempt.
 For each call: insert the `llm_calls` row (gets the id) → write the
 request to the log store → call the gateway → write the response to the
 log store → insert `llm_responses` and set the call to `done` in one
@@ -229,7 +236,7 @@ full error goes to the system log with `call_id`.
 
 **Gateway:** `generate(model, messages, schema=None) -> result`
 (`ARCHITECTURE.md`). The adapter is chosen by
-`model_providers.adapter`. MVP: `ollama` only. The adapter maps the
+`model_providers.adapter`. Workers run Ollama. Control runs compatible chat and Anthropic. The adapter maps the
 provider's finish reason to `stop` / `length` / `other`.
 
 **Log cleanup:** every few minutes, read `log_deletions`, delete those
@@ -310,6 +317,7 @@ Validate input bindings first, then test the worker and task form with fake tool
 
 10. JetStream pools, task events and the operator queue monitor.
 11. Account gateways, workspace grants and external key storage (0015).
+12. Private control, registered workers, live telemetry and resource-aware scheduling.
 
 ## Open questions
 

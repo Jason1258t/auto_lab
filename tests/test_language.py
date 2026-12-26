@@ -10,10 +10,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from autolab.config import Settings
+from autolab.control.executor import Executor
 from autolab.db.models import Model, Pipeline, PipelineVersion, Task, Work, Workspace
 from autolab.db.models.enums import TaskStatus
 from autolab.logstore import FileLogStore
-from autolab.worker.main import Worker
 from autolab_engine.gateway import GenerateRequest
 from autolab_engine.language import ENGLISH, detect, foreign_letters, matches, note
 from tests.fakes import FakeAdapter
@@ -80,7 +80,7 @@ async def run_research(model, db, session_factory, settings: Settings, tmp_path:
     settings.pipelines_dir = str(folder.parent)
     settings.searxng_url = "http://searx.test"
     http = httpx.AsyncClient(transport=httpx.MockTransport(fake_web))
-    worker = Worker(
+    worker = Executor(
         session_factory,
         settings,
         FileLogStore(tmp_path / "logs"),

@@ -3,7 +3,7 @@
 The API dispatches after commit. Status changes allowed here:
     draft -> queued (queue)
     queued / running / in_review -> cancelled (cancel)
-The worker and reviews move a task further (later steps).
+The coordinator and reviews move a task further (later steps).
 """
 
 import logging
@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from autolab.control.runner import rerun_start
 from autolab.db.models import (
     Membership,
     Model,
@@ -35,7 +36,6 @@ from autolab.services.permissions import (
     require_not_archived,
     require_task_editor,
 )
-from autolab.worker.runner import rerun_start
 from autolab_engine.pipelines import PipelineError, PipelineFile, load_pipeline
 
 log = logging.getLogger(__name__)
@@ -113,7 +113,7 @@ class Plan:
     def step_at(self, step_index: int) -> PlanStep | None:
         """The step of a task_steps row. Rows 0..n-1 are the pipeline
         steps; each revision adds the steps from rerun_start to the end
-        (the same mapping as the worker, runner.step_rows)."""
+        (the same mapping as the coordinator, runner.step_rows)."""
         n = len(self.steps)
         if step_index < n:
             return self.steps[step_index]
@@ -125,7 +125,7 @@ class Plan:
 
 @lru_cache(maxsize=64)
 def _definition(file_path: str, file_hash: str) -> PipelineFile:
-    """Immutable version. The worker also verifies its hash before execution."""
+    """Immutable version. The coordinator also verifies its hash before execution."""
     return load_pipeline(Path(file_path))
 
 
@@ -309,7 +309,7 @@ async def queue(db: AsyncSession, view: TaskView, access: WorkspaceAccess) -> Ta
 
 
 async def cancel(db: AsyncSession, view: TaskView, access: WorkspaceAccess) -> TaskView:
-    """The worker sees the new status before its next step and stops."""
+    """The coordinator sees the new status before its next step and stops."""
     require_task_editor(access)
     await lock_task(db, view.task.id)
     if view.task.status not in CANCELLABLE:

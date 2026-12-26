@@ -9,7 +9,7 @@ What runs where:
 |---|---|
 | PostgreSQL 16 | existing container `postgres` (`/opt/postgres`), database `autolab`, role `autolab_app` |
 | Ollama | on the host (systemd), port 11434 |
-| api, worker, NATS JetStream, MongoDB, SearxNG | `~/autolab`, `docker compose -f compose.server.yaml` |
+| api, control, worker, NATS JetStream, MongoDB, SearxNG | `~/autolab`, `docker compose -f compose.server.yaml` |
 
 Open **`http://home-server:8000`** in a browser: the API also serves the
 web app (built into the image), so the app and the API share one address.
@@ -43,7 +43,9 @@ Check firewall rules separately. The app still uses HTTP.
    ```
    No `CORS_ORIGINS` needed: the app comes from the same address as the
    API.
-4. `mkdir -p data && docker compose -f compose.server.yaml up -d --build`
+4. [Provision the registration token](docs/DISPATCH.md#configure-and-inspect-a-pool)
+   and set the absolute `WORKER_TOKENS_DIR` path. Run
+   `mkdir -p data && docker compose -f compose.server.yaml up -d --build`
 5. Point the ollama provider to the host (once):
    ```bash
    docker exec -i postgres psql -U admin -d autolab <<SQL
@@ -58,6 +60,13 @@ Check firewall rules separately. The app still uses HTTP.
    `ollama pull qwen2.5:3b`.
 
 ## Update
+
+Before the first control release, provision one registration token per worker
+and stop the previous API and workers after draining jobs. Start the new
+API, control and worker together. The optional OpenBao overlay now mounts
+its reader on control. Verify `docker compose -f compose.server.yaml exec api autolab workers`
+and check the worker ID, pool and free memory. Use the same overlay on
+all subsequent updates if personal gateways are enabled.
 
 For migration 0015, drain the previous queue, back up PostgreSQL and
 shared files and stop both old processes first. Check the [pool settings
@@ -74,16 +83,16 @@ before applying migrations. Do not mix worker versions.
 ```bash
 cd ~/autolab && git pull --ff-only
 docker compose -f compose.server.yaml build api
-docker compose -f compose.server.yaml stop api worker
+docker compose -f compose.server.yaml stop api worker control
 docker compose -f compose.server.yaml up -d --no-build   # migrations run first
 ```
 
-Check the commit, both image IDs, migration and pipeline sync.
+Check the commit, image IDs, migration and pipeline sync.
 
 ```bash
 git rev-parse HEAD origin/main
 docker compose -f compose.server.yaml ps -a
-docker inspect -f '{{.Name}} {{.Image}}' autolab-api-1 autolab-worker-1
+docker inspect -f '{{.Name}} {{.Image}}' autolab-api-1 autolab-control-1 autolab-worker-1
 docker exec postgres psql -U admin -d autolab -c 'SELECT version_num FROM alembic_version'
 curl -fsS http://127.0.0.1:8000/api/v1/pipelines
 ```
@@ -138,5 +147,5 @@ calls, and the step says "the model did not answer". To undo: delete
 
 ```bash
 docker compose -f compose.server.yaml ps
-docker compose -f compose.server.yaml logs -f worker
+docker compose -f compose.server.yaml logs -f control worker
 ```
