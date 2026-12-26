@@ -2,7 +2,18 @@
 
 Last updated 2026-12-26.
 
-## Task scenes, help and empty states
+## Task scenes, help and empty states · PR #83
+
+- Deployed `158f1a7` on home-server on 2026-12-26. CI passed on the PR
+  and main. API and worker use image `33e7db917fd9`. The queue was empty.
+  Migration 0014, 47 tasks, 30 works, 15 publications, 19 pipeline
+  versions and the pipeline list checksum stayed the same.
+- Backup `~/autolab-backups/20261226-100150-before-pr83` and rollback
+  tag `autolab:20261226-100150-before-pr83` are on home-server. Verified
+  the two dumps, settings and file archive. HTTP assets matched the image.
+- Chromium checked public labs, search reset, the missing page, Library,
+  draft 47, review 42 and the review link on the server. Opened Task tip
+  by keyboard and checked the dialog down to 320 px without submitting.
 
 - The [route audit](frontend/DESIGN.md#illustration-audit-december-2026)
   covers the workspace, library, reading, editor and task views.
