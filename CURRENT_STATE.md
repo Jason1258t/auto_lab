@@ -2,7 +2,18 @@
 
 Last updated 2026-12-26.
 
-## Science Room identity and topic covers
+## Science Room identity and topic covers · PR #79
+
+- Deployed `cd0e601` to home-server on 2026-12-26. CI passed on the PR
+  and main. The API and worker use image `33d24a510f69`. The queue was
+  empty. Revision 0014, 31 tasks, 19 works and 7 publications remained.
+- Backup and rollback image tag on home-server use the same name,
+  `20261226-084704-before-pr79`. The backup is under `~/autolab-backups`.
+  Verified checksums for both database dumps, files and settings.
+- Live checks matched OpenAPI to the client and HTML, CSS, JS and both
+  SVGs to the image. Chrome at 320, 390 and 1366 px checked the home
+  page, all seven covers in both feed layouts, an article, the publisher
+  page and login. Publication preview was tested locally only.
 
 - The product name is Science Room. The app header, sign-in pages,
   favicon, API title, user agent and guides use the new identity.
