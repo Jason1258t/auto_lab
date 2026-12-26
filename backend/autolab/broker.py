@@ -29,6 +29,7 @@ class Broker:
     def __init__(self, js: JetStreamContext, prefix: str = "autolab_v1", *, client=None):
         self.client = client
         self.js = js
+        self.operations = f"{prefix}.operations"
         self.jobs = f"{prefix}_jobs"
         self.events = f"{prefix}_events"
 

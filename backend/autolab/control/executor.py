@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from autolab.broker import Broker, connect, generation
 from autolab.config import Settings
 from autolab.control.llm_manager import LlmManager, SessionFactory
+from autolab.control.operations import Monitor
 from autolab.control.remote import Disconnected
 from autolab.control.runner import TaskRunner, now
 from autolab.control.scheduler import Lease, Registry
@@ -139,6 +140,7 @@ class Executor:
             async with broker.heartbeat(msg):
                 async with self.session_factory() as guard, guard.begin():
                     if not await guard.scalar(select(func.pg_try_advisory_xact_lock(task_id))):
+                        self.registry.defer(msg.subject, "locked", 2)
                         await msg.nak(delay=2)
                         return
                     async with self.session_factory() as db:
@@ -165,11 +167,15 @@ class Executor:
                         )
                         if not lease:
                             await db.rollback()
+                            self.registry.defer(msg.subject, "retry", 5)
                             await msg.nak(delay=5)
                             return
                         row.Task.status = TaskStatus.RUNNING
                         row.Task.started_at = lease.started_at = now()
+                        model_id = row.Model.id
                         await db.commit()
+                        self.registry.record(lease, model_id)
+                        self.registry.deferrals.pop(msg.subject, None)
                     await self.execute(broker, lease, previous)
         except Disconnected:
             log.warning("worker lost during task %s", task_id)
@@ -228,6 +234,8 @@ class Executor:
             while True:
                 try:
                     async with connect(self.settings) as broker:
+                        monitor = Monitor(self.registry, self.session_factory, broker)
+                        await broker.client.subscribe(broker.operations, cb=monitor.handle)
                         await broker.client.subscribe("autolab_v1.workers", cb=self.registry.report)
                         await broker.client.subscribe(
                             f"{broker.events}.cancelled", cb=self.registry.on_cancel

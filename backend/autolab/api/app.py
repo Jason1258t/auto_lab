@@ -16,6 +16,7 @@ from autolab.api.routers import (
     gateways,
     library,
     me,
+    operations,
     publications,
     results,
     tasks,
@@ -63,6 +64,7 @@ def create_app() -> FastAPI:
     for router in (
         auth.router,
         me.router,
+        operations.router,
         workspaces.router,
         files.router,
         gateways.router,

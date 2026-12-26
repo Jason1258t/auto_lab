@@ -4,20 +4,24 @@ import asyncio
 import hmac
 import json
 import logging
-from collections import deque
+from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from time import monotonic
 
+from pydantic import TypeAdapter
 from sqlalchemy import select
 from websockets.exceptions import ConnectionClosed
 
-from autolab.config import Settings
+from autolab.config import PoolName, Settings
+from autolab.control.placement import compare
 from autolab.control.remote import Disconnected, Peer
 from autolab.db.models import LlmCall, Model, Task
 from autolab.db.models.enums import TaskStatus
-from autolab.wire import Registration
+from autolab.operations import Placement, TaskReading, WorkerReading
+from autolab.wire import Identifier, Registration
 
 log = logging.getLogger(__name__)
 
@@ -37,14 +41,17 @@ class Window:
             delay = max(delay, self.starts[-self.rpm] + 60 - now)
         return delay
 
+    @property
+    def rate_limited(self):
+        return self.blocked_until > monotonic()
+
     def defer(self, seconds):
         self.blocked_until = max(self.blocked_until, monotonic() + seconds)
 
     def try_start(self):
         if self.delay():
             return False
-        if self.rpm:
-            self.starts.append(monotonic())
+        self.starts.append(monotonic())
         return True
 
 
@@ -56,6 +63,8 @@ class Lease:
     window: Window
     started_at: datetime | None = None
     worker_api: str | None = None
+    placement: Placement | None = None
+    waiting_for_quota: bool = False
     wake: asyncio.Event = field(default_factory=asyncio.Event)
 
     async def wait_for_quota(self):
@@ -64,11 +73,13 @@ class Lease:
             # Wake on cancellation, disconnect or quota expiry. Recheck the
             # authoritative status even if a cancellation event was missed.
             waits = [asyncio.create_task(event.wait()) for event in (self.peer.closed, self.wake)]
+            self.waiting_for_quota = True
             try:
                 await asyncio.wait(
                     waits, timeout=min(60, delay), return_when=asyncio.FIRST_COMPLETED
                 )
             finally:
+                self.waiting_for_quota = False
                 for pending in waits:
                     pending.cancel()
                 await asyncio.gather(*waits, return_exceptions=True)
@@ -104,21 +115,74 @@ class Registry:
             key: Window(limit.rpm) for key, limit in settings.gateway_limits.items() if limit.rpm
         }
         self.changed = asyncio.Event()
+        self.paused: set[tuple[str, str]] = set()
+        self.pause_file = Path(settings.data_dir) / "worker-pauses.json"
+        self.offline = OrderedDict()
+        self.history: deque[TaskReading] = deque(maxlen=50)
+        self.deferrals = OrderedDict()
+
+    def set_paused(self, pool, worker_id, paused):
+        key = (pool, worker_id)
+        peer = self.peers.get(worker_id)
+        if (not peer or peer.pool != pool) and key not in self.paused and key not in self.offline:
+            return False
+        updated = self.paused | {key} if paused else self.paused - {key}
+        if updated != self.paused:
+            # One control leader. Publish the new state only after atomic replacement.
+            self.pause_file.parent.mkdir(parents=True, exist_ok=True)
+            with NamedTemporaryFile(dir=self.pause_file.parent, delete=False) as tmp:
+                path = Path(tmp.name)
+                try:
+                    tmp.write(json.dumps(sorted(updated)).encode())
+                    tmp.flush()
+                    path.replace(self.pause_file)
+                finally:
+                    path.unlink(missing_ok=True)
+            self.paused = updated
+            self.changed.set()
+        return True
+
+    def defer(self, subject, reason, seconds):
+        self.deferrals[subject] = (reason, monotonic() + seconds)
+        self.deferrals.move_to_end(subject)
+        if len(self.deferrals) > 1024:
+            self.deferrals.popitem(last=False)
+
+    def readings(self):
+        peers = {(p.pool, p.id): p for p in self.peers.values()}
+        for key in sorted(peers.keys() | self.offline.keys() | self.paused):
+            pool, worker_id = key
+            peer = peers.get(key)
+            seen = peer.seen if peer else self.offline.get(key)
+            lease = self.active.get(worker_id)
+            yield WorkerReading(
+                worker_id=worker_id,
+                pool=pool,
+                live=bool(peer and peer.live()),
+                paused=key in self.paused,
+                age_seconds=round(monotonic() - seen, 1) if seen is not None else None,
+                stats=peer.stats if peer else None,
+                provider_ids=sorted(peer.providers) if peer else [],
+                task_id=lease.task_id if lease and lease.peer.pool == pool else None,
+            )
 
     async def restore(self, db):
-        if self.windows:
-            now = datetime.now(UTC)
-            rows = await db.execute(
-                select(Model.provider_id, LlmCall.started_at)
-                .join(Model, Model.id == LlmCall.model_id)
-                .where(
-                    Model.provider_id.in_(self.windows),
-                    LlmCall.started_at > now - timedelta(minutes=1),
-                )
-                .order_by(LlmCall.started_at)
+        try:
+            self.paused = TypeAdapter(set[tuple[PoolName, Identifier]]).validate_json(
+                self.pause_file.read_bytes()
             )
-            for provider, start in rows:
-                self.windows[provider].starts.append(monotonic() - (now - start).total_seconds())
+        except FileNotFoundError:
+            pass
+        now = datetime.now(UTC)
+        rows = await db.execute(
+            select(Model.provider_id, LlmCall.started_at)
+            .join(Model, Model.id == LlmCall.model_id)
+            .where(LlmCall.started_at > now - timedelta(minutes=1))
+            .order_by(LlmCall.started_at)
+        )
+        for provider, start in rows:
+            window = self.windows.setdefault(provider, Window())
+            window.starts.append(monotonic() - (now - start).total_seconds())
 
     async def register(self, socket):
         try:
@@ -141,6 +205,7 @@ class Registry:
             return
         peer = Peer(hello, socket)
         self.peers[peer.id] = peer
+        self.offline.pop((peer.pool, peer.id), None)
         try:
             await socket.send("registered")
             self.changed.set()
@@ -151,57 +216,65 @@ class Registry:
         finally:
             peer.closed.set()
             del self.peers[peer.id]
+            self.offline[peer.pool, peer.id] = peer.seen
+            if len(self.offline) > 100:
+                self.offline.popitem(last=False)
             log.info("worker %s disconnected", peer.id)
             self.changed.set()
 
-    def available(self, pool):
-        if (
+    def occupied(self, provider):
+        return sum(a.provider == provider for a in self.active.values())
+
+    def full(self, pool):
+        return (
             sum(a.peer.pool == pool for a in self.active.values())
             >= self.settings.pool_limits[pool]
-        ):
+        )
+
+    def available(self, pool):
+        if self.full(pool):
             return []
         return [
             p
             for p in self.peers.values()
-            if p.pool == pool and p.id not in self.active and p.live()
+            if p.pool == pool
+            and p.id not in self.active
+            and p.live()
+            and (pool, p.id) not in self.paused
         ]
 
     def reserve(self, pool, task_id, model, adapter, *, keyed=False):
         # No await between testing capacity and taking the slot.
-        provider = model.provider_id
-        limit = self.settings.gateway_limits.get(provider)
-        if limit and sum(a.provider == provider for a in self.active.values()) >= limit.concurrent:
+        placement = compare(self, pool, model, adapter, keyed=keyed)
+        if placement.blocker:
             return None
-        window = self.windows.setdefault(provider, Window())
-        if window.delay():
-            return None
-        local = provider in self.settings.worker_provider_ids and not keyed
-        ram = (model.ram_mb or 0) if local else 0
-        vram = (model.vram_mb or 0) if local else 0
-        eligible = [
-            p
-            for p in self.available(pool)
-            if p.stats.ram_mb >= max(1, ram)
-            and (p.stats.vram_mb or 0) >= vram
-            and (not local or p.supports(provider, adapter, model.name))
-        ]
-        if not eligible:
-            return None
-
-        def rank(p):
-            return (
-                p.stats.cpu_percent,
-                -(p.stats.vram_mb or 0) if vram else 0,
-                -p.stats.ram_mb,
-                p.last_assigned,
-                p.id,
-            )
-
-        peer = min(eligible, key=rank)
+        peer = self.peers[placement.candidates[0].worker_id]
         peer.last_assigned = monotonic()
-        lease = Lease(peer, task_id, provider, window, worker_api=adapter if local else None)
+        window = self.windows.setdefault(model.provider_id, Window())
+        lease = Lease(
+            peer,
+            task_id,
+            model.provider_id,
+            window,
+            worker_api=adapter if placement.worker_side else None,
+            placement=placement,
+        )
         self.active[peer.id] = lease
         return lease
+
+    def record(self, lease, model_id):
+        self.history.appendleft(
+            TaskReading(
+                task_id=lease.task_id,
+                provider_id=lease.provider,
+                model_id=model_id,
+                pool=lease.peer.pool,
+                worker_id=lease.peer.id,
+                state="recent",
+                assigned_at=lease.started_at,
+                placement=lease.placement,
+            )
+        )
 
     def release(self, lease):
         if self.active.get(lease.peer.id) is lease:
@@ -218,6 +291,7 @@ class Registry:
                     **p.stats.model_dump(),
                     age_seconds=round(monotonic() - p.seen, 1),
                     live=p.live(),
+                    paused=(p.pool, p.id) in self.paused,
                     task_id=a.task_id if (a := self.active.get(p.id)) else None,
                     provider_id=a.provider if a else None,
                 )

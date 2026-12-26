@@ -1,5 +1,8 @@
 export {
   adminKeys,
+  useOperations,
+  pageSize,
+  type Operations,
   useAdminModels,
   useAdminPipelines,
   useGlobalActivity,

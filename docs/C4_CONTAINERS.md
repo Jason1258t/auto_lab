@@ -18,7 +18,7 @@ flowchart TB
         api["Backend API<br/>[Container: Python, FastAPI]<br/>Authentication, permissions, task queueing,<br/>review, publication and file delivery"]
         control["Backend control<br/>[Container: Python]<br/>Scheduling, persistence and model gateway"]
         worker["Pipeline worker · 1..N processes<br/>[Container: Python, autolab_engine]<br/>Registers, reports resources,<br/>runs steps via the model client"]
-        broker["NATS JetStream<br/>Queues per pool and status events"]
+        broker["NATS and JetStream<br/>Queues, events and private requests"]
         vault["OpenBao KV v2<br/>Personal API credentials"]
         pg[("Core database<br/>[Data store: PostgreSQL]<br/>Users, resources, task state, step states,<br/>call metadata, works, sources and quotes")]
         files[("Shared file storage<br/>[Data store: filesystem / data directory]<br/>Uploads, pipeline YAML, Markdown works,<br/>step outputs and MCP context snapshots")]
@@ -35,9 +35,9 @@ flowchart TB
     ui -->|Requests and status polling · HTTP / JSON| api
     api -->|Delivers built HTML, JS and CSS · HTTP| ui
     api -->|Reads and writes · SQL| pg
-    api -->|Dispatch and status| broker
+    api <-->|Dispatch, status and admin requests| broker
     worker <-->|Registration, telemetry, steps and results · WebSocket| control
-    control <-->|Pull one job, report status and ACK| broker
+    control <-->|Jobs, status, ACK and admin replies| broker
     api -.->|Write or erase| vault
     control -.->|Read bound key| vault
     control -->|Verify run and save progress · SQL| pg

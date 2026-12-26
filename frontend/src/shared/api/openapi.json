@@ -350,6 +350,63 @@
     "title": "CallOut",
     "type": "object"
    },
+   "Candidate": {
+    "additionalProperties": false,
+    "properties": {
+     "cpu_percent": {
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Cpu Percent",
+      "type": "number"
+     },
+     "ram_mb": {
+      "minimum": 0.0,
+      "title": "Ram Mb",
+      "type": "integer"
+     },
+     "reason": {
+      "enum": [
+       "eligible",
+       "offline",
+       "paused",
+       "busy",
+       "provider",
+       "api",
+       "model",
+       "ram",
+       "unknown_vram",
+       "vram"
+      ],
+      "title": "Reason",
+      "type": "string"
+     },
+     "vram_mb": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vram Mb"
+     },
+     "worker_id": {
+      "title": "Worker Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ram_mb",
+     "vram_mb",
+     "cpu_percent",
+     "worker_id",
+     "reason"
+    ],
+    "title": "Candidate",
+    "type": "object"
+   },
    "CatalogEntry": {
     "properties": {
      "context_length": {
@@ -587,6 +644,80 @@
      "workspace_ids"
     ],
     "title": "GatewayOut",
+    "type": "object"
+   },
+   "GatewayReading": {
+    "properties": {
+     "concurrent": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Concurrent"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "occupied": {
+      "title": "Occupied",
+      "type": "integer"
+     },
+     "provider_id": {
+      "title": "Provider Id",
+      "type": "integer"
+     },
+     "queued": {
+      "title": "Queued",
+      "type": "integer"
+     },
+     "rate_limited": {
+      "title": "Rate Limited",
+      "type": "boolean"
+     },
+     "requests": {
+      "title": "Requests",
+      "type": "integer"
+     },
+     "retry_seconds": {
+      "title": "Retry Seconds",
+      "type": "integer"
+     },
+     "rpm": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rpm"
+     }
+    },
+    "required": [
+     "provider_id",
+     "name",
+     "queued",
+     "occupied",
+     "concurrent",
+     "requests",
+     "rpm",
+     "retry_seconds",
+     "rate_limited"
+    ],
+    "title": "GatewayReading",
     "type": "object"
    },
    "HTTPValidationError": {
@@ -1386,6 +1517,57 @@
     "title": "ModelUpdate",
     "type": "object"
    },
+   "Operations": {
+    "properties": {
+     "gateways": {
+      "items": {
+       "$ref": "#/components/schemas/GatewayReading"
+      },
+      "title": "Gateways",
+      "type": "array"
+     },
+     "pools": {
+      "items": {
+       "$ref": "#/components/schemas/PoolReading"
+      },
+      "title": "Pools",
+      "type": "array"
+     },
+     "sampled_at": {
+      "format": "date-time",
+      "title": "Sampled At",
+      "type": "string"
+     },
+     "tasks": {
+      "items": {
+       "$ref": "#/components/schemas/TaskReading"
+      },
+      "title": "Tasks",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     },
+     "workers": {
+      "items": {
+       "$ref": "#/components/schemas/WorkerReading"
+      },
+      "title": "Workers",
+      "type": "array"
+     }
+    },
+    "required": [
+     "sampled_at",
+     "workers",
+     "pools",
+     "gateways",
+     "tasks",
+     "total"
+    ],
+    "title": "Operations",
+    "type": "object"
+   },
    "PackageEdit": {
     "additionalProperties": false,
     "properties": {
@@ -1613,6 +1795,77 @@
     "title": "PipelineVersionOut",
     "type": "object"
    },
+   "Placement": {
+    "properties": {
+     "blocker": {
+      "anyOf": [
+       {
+        "enum": [
+         "concurrency",
+         "rpm",
+         "rate_limited",
+         "pool_full",
+         "no_workers",
+         "no_match"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Blocker"
+     },
+     "candidates": {
+      "items": {
+       "$ref": "#/components/schemas/Candidate"
+      },
+      "title": "Candidates",
+      "type": "array"
+     },
+     "criterion": {
+      "anyOf": [
+       {
+        "enum": [
+         "only",
+         "cpu",
+         "vram",
+         "ram",
+         "oldest",
+         "identifier"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Criterion"
+     },
+     "min_ram_mb": {
+      "title": "Min Ram Mb",
+      "type": "integer"
+     },
+     "min_vram_mb": {
+      "title": "Min Vram Mb",
+      "type": "integer"
+     },
+     "worker_side": {
+      "title": "Worker Side",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "worker_side",
+     "min_ram_mb",
+     "min_vram_mb",
+     "candidates",
+     "blocker",
+     "criterion"
+    ],
+    "title": "Placement",
+    "type": "object"
+   },
    "PlanStepOut": {
     "description": "One step of the task's pipeline version, from its file.",
     "properties": {
@@ -1630,6 +1883,75 @@
      "kind"
     ],
     "title": "PlanStepOut",
+    "type": "object"
+   },
+   "PoolReading": {
+    "properties": {
+     "capacity": {
+      "title": "Capacity",
+      "type": "integer"
+     },
+     "occupied": {
+      "title": "Occupied",
+      "type": "integer"
+     },
+     "pending": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pending"
+     },
+     "pool": {
+      "title": "Pool",
+      "type": "string"
+     },
+     "queued": {
+      "title": "Queued",
+      "type": "integer"
+     },
+     "redelivered": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Redelivered"
+     },
+     "running": {
+      "title": "Running",
+      "type": "integer"
+     },
+     "unacknowledged": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unacknowledged"
+     }
+    },
+    "required": [
+     "pool",
+     "queued",
+     "running",
+     "occupied",
+     "capacity",
+     "pending",
+     "unacknowledged",
+     "redelivered"
+    ],
+    "title": "PoolReading",
     "type": "object"
    },
    "ProviderIn": {
@@ -2316,6 +2638,41 @@
     "title": "SourceOut",
     "type": "object"
    },
+   "Stats": {
+    "additionalProperties": false,
+    "properties": {
+     "cpu_percent": {
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Cpu Percent",
+      "type": "number"
+     },
+     "ram_mb": {
+      "minimum": 0.0,
+      "title": "Ram Mb",
+      "type": "integer"
+     },
+     "vram_mb": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vram Mb"
+     }
+    },
+    "required": [
+     "ram_mb",
+     "vram_mb",
+     "cpu_percent"
+    ],
+    "title": "Stats",
+    "type": "object"
+   },
    "TaskDetailOut": {
     "properties": {
      "created_at": {
@@ -2641,6 +2998,101 @@
      "finished_at"
     ],
     "title": "TaskOut",
+    "type": "object"
+   },
+   "TaskReading": {
+    "properties": {
+     "assigned_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assigned At"
+     },
+     "delivery": {
+      "anyOf": [
+       {
+        "enum": [
+         "missing",
+         "pending",
+         "locked",
+         "retry",
+         "unknown"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Delivery"
+     },
+     "model_id": {
+      "title": "Model Id",
+      "type": "integer"
+     },
+     "placement": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Placement"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "pool": {
+      "title": "Pool",
+      "type": "string"
+     },
+     "provider_id": {
+      "title": "Provider Id",
+      "type": "integer"
+     },
+     "state": {
+      "enum": [
+       "queued",
+       "running",
+       "recent",
+       "untracked"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "task_id": {
+      "title": "Task Id",
+      "type": "integer"
+     },
+     "waiting_for_quota": {
+      "default": false,
+      "title": "Waiting For Quota",
+      "type": "boolean"
+     },
+     "worker_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Worker Id"
+     }
+    },
+    "required": [
+     "task_id",
+     "provider_id",
+     "model_id",
+     "pool",
+     "state"
+    ],
+    "title": "TaskReading",
     "type": "object"
    },
    "TaskStatus": {
@@ -3019,6 +3471,91 @@
      "sources"
     ],
     "title": "WorkOut",
+    "type": "object"
+   },
+   "WorkerReading": {
+    "properties": {
+     "age_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age Seconds"
+     },
+     "live": {
+      "title": "Live",
+      "type": "boolean"
+     },
+     "paused": {
+      "title": "Paused",
+      "type": "boolean"
+     },
+     "pool": {
+      "title": "Pool",
+      "type": "string"
+     },
+     "provider_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Provider Ids",
+      "type": "array"
+     },
+     "stats": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Stats"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "task_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task Id"
+     },
+     "worker_id": {
+      "title": "Worker Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "worker_id",
+     "pool",
+     "live",
+     "paused",
+     "age_seconds",
+     "stats",
+     "provider_ids",
+     "task_id"
+    ],
+    "title": "WorkerReading",
+    "type": "object"
+   },
+   "WorkerState": {
+    "additionalProperties": false,
+    "properties": {
+     "paused": {
+      "title": "Paused",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "paused"
+    ],
+    "title": "WorkerState",
     "type": "object"
    },
    "WorkspaceIn": {
@@ -3612,6 +4149,96 @@
     ]
    }
   },
+  "/api/v1/admin/operations": {
+   "get": {
+    "operationId": "operations_api_v1_admin_operations_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 2147483647,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 10,
+       "maximum": 25,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "task_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "exclusiveMaximum": 9223372036854775808,
+         "exclusiveMinimum": 0,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Task Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "recent",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Recent",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Operations"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Operations",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
   "/api/v1/admin/pipeline-versions/{version_id}/file": {
    "get": {
     "description": "The YAML text of a version.",
@@ -3772,6 +4399,74 @@
      }
     ],
     "summary": "Delete Publication",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/v1/admin/workers/{pool}/{worker_id}": {
+   "put": {
+    "operationId": "set_worker_api_v1_admin_workers__pool___worker_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pool",
+      "required": true,
+      "schema": {
+       "pattern": "^[a-z][a-z0-9_]{0,31}$",
+       "title": "Pool",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "worker_id",
+      "required": true,
+      "schema": {
+       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$",
+       "title": "Worker Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WorkerState"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkerState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Set Worker",
     "tags": [
      "admin"
     ]

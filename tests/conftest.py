@@ -199,7 +199,7 @@ async def broker(settings):
         pytest.skip("TEST_NATS_URL is not set")
     settings.nats_url = settings.test_nats_url
     async with connect(settings) as connection:
-        bus = Broker(connection.js, f"test_{uuid4().hex}")
+        bus = Broker(connection.js, f"test_{uuid4().hex}", client=connection.client)
         await bus.provision(settings.pool_limits)
         try:
             yield bus

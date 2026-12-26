@@ -2,6 +2,33 @@
 
 Last updated 2026-12-26.
 
+## Admin worker operations · local branch, no deployment
+
+- Admin → Workers (`/admin?tab=workers`) refreshes every five seconds.
+  Inspect heartbeats, free RAM, optional VRAM, CPU, pool slots, JetStream
+  deliveries, gateway slots, rolling request counts and retry delays.
+  Pause or resume a worker without cancelling its active job. Pauses
+  persist in `DATA_DIR/worker-pauses.json` across control restarts.
+- Search active tasks by ID. Queue diagnostics use the admission code
+  and check the exact JetStream subject. Running tasks show the actual
+  comparison at assignment. The last 50 assignments and up to 100
+  disconnected workers stay in control memory until restart.
+- [Worker operations](docs/DISPATCH.md#worker-operations) uses private
+  request/reply through NATS. Only admins have access through FastAPI.
+  The panel omits task content and private gateway names, URLs and keys.
+  Update web, API and control together. Migration 0015 still applies.
+- Passed 236 Python and 122 frontend tests, Ruff, Alembic check, typecheck,
+  lint and frontend build. Existing Fast Refresh and bundle warnings remain.
+  Chromium checks used fixture data at 375 and 1280 px. A separate worker
+  process stayed paused with a job waiting in JetStream, then ran three
+  steps to review after resume. The admin API showed the reason, recorded
+  choice and two calls to a local HTTP fixture. PostgreSQL, JetStream and
+  MongoDB ran in temporary containers. No external inference, image
+  build, CI or deployment.
+- Next, verify worker admission and quota visibility across hosts with
+  operator limits and real traffic. The history is a short diagnostic
+  window. Long-term storage of decisions remains open.
+
 ## Workspace provider selection · local branch, no deployment
 
 - The workspace task form selects a provider first. The model list uses

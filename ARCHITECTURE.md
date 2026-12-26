@@ -23,7 +23,8 @@ step. See [extensions and permissions](docs/EXTENSIONS.md).
 ```mermaid
 flowchart LR
   UI["Workspace / provider then model"] --> API["FastAPI"]
-  API --> J["NATS JetStream"]
+  A["Admin / worker operations"] --> API
+  API <-->|Dispatch and admin requests| J["NATS and JetStream"]
   J <--> C["Control / scheduling and persistence"]
   C <-->|Steps and results| W["Engine worker"]
   W -->|Bound model request| G["Control / model gateway"]
@@ -39,7 +40,10 @@ flowchart LR
 The diagram shows the default call path. The model gateway runs inside
 control. The worker uses one model client for every provider. Workers
 have no storage credentials. See [delivery and gateway contracts](docs/DISPATCH.md)
-for optional worker-side endpoints and resource checks.
+for optional worker-side endpoints and resource checks. Admins can pause
+assignments and inspect queues through the same NATS server. Control
+saves pause choices in the data directory. Live queue checks and recorded
+worker comparisons use the same scheduler.
 The pipeline engine (file format,
 step kinds, model gateway, web search and download) is its own package,
 `packages/engine` (`autolab_engine`), without a database; the worker is

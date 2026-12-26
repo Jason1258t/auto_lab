@@ -112,6 +112,23 @@ export interface paths {
         patch: operations["update_model_api_v1_admin_models__model_id__patch"];
         trace?: never;
     };
+    "/api/v1/admin/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operations */
+        get: operations["operations_api_v1_admin_operations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/pipeline-versions/{version_id}/file": {
         parameters: {
             query?: never;
@@ -183,6 +200,23 @@ export interface paths {
         post?: never;
         /** Delete Publication */
         delete: operations["delete_publication_api_v1_admin_publications__publication_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/workers/{pool}/{worker_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Worker */
+        put: operations["set_worker_api_v1_admin_workers__pool___worker_id__put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1166,6 +1200,22 @@ export interface components {
             /** Valid Json */
             valid_json: boolean | null;
         };
+        /** Candidate */
+        Candidate: {
+            /** Cpu Percent */
+            cpu_percent: number;
+            /** Ram Mb */
+            ram_mb: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "eligible" | "offline" | "paused" | "busy" | "provider" | "api" | "model" | "ram" | "unknown_vram" | "vram";
+            /** Vram Mb */
+            vram_mb: number | null;
+            /** Worker Id */
+            worker_id: string;
+        };
         /** CatalogEntry */
         CatalogEntry: {
             /** Context Length */
@@ -1248,6 +1298,27 @@ export interface components {
             name: string;
             /** Workspace Ids */
             workspace_ids: number[];
+        };
+        /** GatewayReading */
+        GatewayReading: {
+            /** Concurrent */
+            concurrent: number | null;
+            /** Name */
+            name: string | null;
+            /** Occupied */
+            occupied: number;
+            /** Provider Id */
+            provider_id: number;
+            /** Queued */
+            queued: number;
+            /** Rate Limited */
+            rate_limited: boolean;
+            /** Requests */
+            requests: number;
+            /** Retry Seconds */
+            retry_seconds: number;
+            /** Rpm */
+            rpm: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1490,6 +1561,24 @@ export interface components {
             /** Vram Mb */
             vram_mb?: number | null;
         };
+        /** Operations */
+        Operations: {
+            /** Gateways */
+            gateways: components["schemas"]["GatewayReading"][];
+            /** Pools */
+            pools: components["schemas"]["PoolReading"][];
+            /**
+             * Sampled At
+             * Format: date-time
+             */
+            sampled_at: string;
+            /** Tasks */
+            tasks: components["schemas"]["TaskReading"][];
+            /** Total */
+            total: number;
+            /** Workers */
+            workers: components["schemas"]["WorkerReading"][];
+        };
         /** PackageEdit */
         PackageEdit: {
             /** Description */
@@ -1561,6 +1650,21 @@ export interface components {
             /** Version Name */
             version_name: string;
         };
+        /** Placement */
+        Placement: {
+            /** Blocker */
+            blocker: ("concurrency" | "rpm" | "rate_limited" | "pool_full" | "no_workers" | "no_match") | null;
+            /** Candidates */
+            candidates: components["schemas"]["Candidate"][];
+            /** Criterion */
+            criterion: ("only" | "cpu" | "vram" | "ram" | "oldest" | "identifier") | null;
+            /** Min Ram Mb */
+            min_ram_mb: number;
+            /** Min Vram Mb */
+            min_vram_mb: number;
+            /** Worker Side */
+            worker_side: boolean;
+        };
         /**
          * PlanStepOut
          * @description One step of the task's pipeline version, from its file.
@@ -1570,6 +1674,25 @@ export interface components {
             kind: string;
             /** Step Id */
             step_id: string;
+        };
+        /** PoolReading */
+        PoolReading: {
+            /** Capacity */
+            capacity: number;
+            /** Occupied */
+            occupied: number;
+            /** Pending */
+            pending: number | null;
+            /** Pool */
+            pool: string;
+            /** Queued */
+            queued: number;
+            /** Redelivered */
+            redelivered: number | null;
+            /** Running */
+            running: number;
+            /** Unacknowledged */
+            unacknowledged: number | null;
         };
         /** ProviderIn */
         ProviderIn: {
@@ -1802,6 +1925,15 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** Stats */
+        Stats: {
+            /** Cpu Percent */
+            cpu_percent: number;
+            /** Ram Mb */
+            ram_mb: number;
+            /** Vram Mb */
+            vram_mb: number | null;
+        };
         /** TaskDetailOut */
         TaskDetailOut: {
             /**
@@ -1898,6 +2030,34 @@ export interface components {
             title: string;
             /** Workspace Id */
             workspace_id: number;
+        };
+        /** TaskReading */
+        TaskReading: {
+            /** Assigned At */
+            assigned_at?: string | null;
+            /** Delivery */
+            delivery?: ("missing" | "pending" | "locked" | "retry" | "unknown") | null;
+            /** Model Id */
+            model_id: number;
+            placement?: components["schemas"]["Placement"] | null;
+            /** Pool */
+            pool: string;
+            /** Provider Id */
+            provider_id: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "recent" | "untracked";
+            /** Task Id */
+            task_id: number;
+            /**
+             * Waiting For Quota
+             * @default false
+             */
+            waiting_for_quota: boolean;
+            /** Worker Id */
+            worker_id?: string | null;
         };
         /**
          * TaskStatus
@@ -2024,6 +2184,29 @@ export interface components {
             updated_at: string;
             /** Workspace Id */
             workspace_id: number;
+        };
+        /** WorkerReading */
+        WorkerReading: {
+            /** Age Seconds */
+            age_seconds: number | null;
+            /** Live */
+            live: boolean;
+            /** Paused */
+            paused: boolean;
+            /** Pool */
+            pool: string;
+            /** Provider Ids */
+            provider_ids: number[];
+            stats: components["schemas"]["Stats"] | null;
+            /** Task Id */
+            task_id: number | null;
+            /** Worker Id */
+            worker_id: string;
+        };
+        /** WorkerState */
+        WorkerState: {
+            /** Paused */
+            paused: boolean;
         };
         /** WorkspaceIn */
         WorkspaceIn: {
@@ -2354,6 +2537,40 @@ export interface operations {
             };
         };
     };
+    operations_api_v1_admin_operations_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+                task_id?: number | null;
+                recent?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operations"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     admin_pipeline_file_api_v1_admin_pipeline_versions__version_id__file_get: {
         parameters: {
             query?: never;
@@ -2455,6 +2672,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_worker_api_v1_admin_workers__pool___worker_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pool: string;
+                worker_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkerState"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkerState"];
+                };
             };
             /** @description Validation Error */
             422: {

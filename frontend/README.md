@@ -36,7 +36,7 @@ What is where (2026-10-07):
 |---|---|
 | pages | `home`, `library`, `login`, `signup`, `workspaces`, `workspace`, `task`, `work`, `feed`, `publication`, `publisher`, `admin`, `not-found` |
 | widgets | `app-header`, `auth-layout`, `workspace-tasks`, `workspace-works`, `workspace-files`, `workspace-members`, `workspace-activity` |
-| features | `auth`, `theme-toggle`, `workspace-form`, `workspace-actions`, `member-add`, `member-manage`, `file-upload`, `file-actions`, `task-form`, `task-actions`, `task-review`, `publish-work`, `remove-publication`, `admin-models`, `admin-providers`, `admin-admins` |
+| features | `auth`, `theme-toggle`, `workspace-form`, `workspace-actions`, `member-add`, `member-manage`, `file-upload`, `file-actions`, `task-form`, `task-actions`, `task-review`, `publish-work`, `remove-publication`, `admin-models`, `admin-providers`, `admin-admins`, `admin-workers` |
 | entities | `session`, `workspace`, `member`, `file`, `task`, `call`, `work`, `review`, `publication`, `catalog`, `activity`, `admin` |
 
 Routes (`app/routes/AppRoutes.tsx`): login needed for `/workspaces`, `/library`, `/tasks/:id`,
@@ -76,7 +76,8 @@ Rules:
   `shared/ui/markdown.tsx` (no raw HTML) or plain text; never
   `dangerouslySetInnerHTML`.
 - **Live data:** a task polls every 3 s while queued or running
-  (`refetchInterval` in `entities/task`).
+  (`refetchInterval` in `entities/task`). The admin [worker panel](../docs/DISPATCH.md#worker-operations)
+  polls every 5 s while visible.
 - **Tests:** whole pages against a fake backend (`src/test/server.ts`).
   Node's `FormData`/`File` replace jsdom's in `src/test/setup.ts`, so
   uploads work.

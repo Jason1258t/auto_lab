@@ -67,6 +67,8 @@ backend/autolab/
   control/
     main.py                  # private backend and leadership
     scheduler.py             # worker registration and quotas
+    placement.py             # admission and worker comparison
+    operations.py            # operator snapshots and pause commands
     executor.py              # JetStream, claims and cleanup
     runner.py                # step state and work assembly
     llm_manager.py           # model access and accounting
@@ -159,7 +161,7 @@ check roles themselves.
 | Read the workspace activity log | owner, editor |
 | Add / remove workspace files | owner, editor (members list and download) |
 | Archive, make public | owner |
-| Global activity log, models, providers, admins | admins |
+| Global activity log, models, providers, admins, worker operations | admins |
 
 **Admins and private workspaces.** An admin can open any workspace by
 its id (`GET /workspaces/{id}`). Lists and search show an admin only
@@ -204,6 +206,7 @@ the API does not reveal that it exists.
 | Activity | `GET /workspaces/{id}/activity`, `GET /admin/activity` |
 | Files | `GET /workspaces/{id}/files`, `POST /workspaces/{id}/files` (multipart: `file`, optional `original_path`), `GET /workspaces/{id}/files/{file_id}/download`, `DELETE /workspaces/{id}/files/{file_id}` |
 | Catalog | `GET /models`, `GET /pipelines` (newest versions) |
+| Worker operations | `GET /admin/operations`, `PUT /admin/workers/{pool}/{worker_id}` |
 | Admin | `POST/PATCH /admin/models`, `POST/PATCH /admin/model-providers`, `POST/DELETE /admin/admins/{user_id}`, `DELETE /admin/publications/{id}` |
 
 Progress in the UI: the frontend polls `GET /tasks/{id}` every few
@@ -218,6 +221,11 @@ Workers report resources and execute steps on a private WebSocket.
 The task ID, pool, status and previous start must match. Recovery only
 repairs runs without a live task guard. The original SQL claim helper
 remains in database demo tests.
+
+[Worker operations](../docs/DISPATCH.md#worker-operations) uses private
+NATS request/reply. Only admins can read the snapshots and pause or
+resume assignments. A running task keeps its lease. The queue uses the
+current comparison and running tasks show the original selection.
 
 **Running steps:** the orchestrator creates `task_steps` rows and sends
 each request to the LLM manager. What each step does: separate spec.
@@ -322,6 +330,8 @@ Validate input bindings first, then test the worker and task form with fake tool
 13. Workspace provider selection before model selection. Require both IDs
     when creating a task or changing its model. Register provider capabilities
     in protocol v2 and select placement independently of API format.
+14. Admin worker controls, queue and gateway counters, and task placement
+    explanations. No new migration.
 
 ## Open questions
 

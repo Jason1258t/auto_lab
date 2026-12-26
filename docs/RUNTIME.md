@@ -49,6 +49,9 @@ flowchart TD
   runner["Control / TaskRunner"] --> sql
   routes -->|Dispatch committed tasks| bus["NATS JetStream"]
   runner <-->|Pull jobs, publish status| bus
+  routes <-->|Admin requests and replies| bus
+  bus <-->|Worker pause and diagnostics| monitor["Control / scheduler"]
+  monitor --> runner
   routes -->|Write and revoke keys| vault["OpenBao"]
   manager -->|Resolve personal key| vault
   runner <-->|Private WebSocket| engine["Worker / autolab_engine"]

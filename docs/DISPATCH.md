@@ -140,6 +140,52 @@ Deploy API, web, control and workers together. Worker protocol v2 replaces
 the earlier model list and single URL settings. Reconfigure any existing
 worker-side endpoint before upgrading.
 
+### Worker operations
+
+Open **Admin → Workers** (`/admin?tab=workers`). The page refreshes every
+five seconds while visible. Use **Refresh** for a new sample. The web
+client only talks to FastAPI. Both routes require the existing admin role.
+
+- **Pause** stops new assignments for the selected pool and worker ID.
+  It leaves a running job and its slots in place until the job ends.
+  **Resume** allows new assignments. Control saves these choices by
+  atomic replacement of `DATA_DIR/worker-pauses.json`. Keep that directory
+  writable and persistent across control restarts. A pause applies on
+  reconnect. A paused ID remains visible even when offline. Control also
+  remembers the last heartbeat of up to 100 disconnected workers in memory.
+  Token provisioning and revocation stay with the operator.
+- **Task placement** lists queued and running task IDs. Search by ID or
+  page through the results. Expand a row to compare workers in its pool.
+  A queued task uses the live admission check without taking a slot.
+  Control also checks the exact JetStream subject, including the previous
+  start. A missing delivery may still be waiting for publication or repair.
+  Control keeps up to 1,024 recent retry timers for lock and capacity waits.
+  A pending delivery alone gives no start time or promised worker.
+- Running tasks show the actual comparison at reservation. The first
+  eligible worker wins. The second shows which tie-break mattered. Other
+  workers show the first failed check. A running row without a matching
+  task ID and start time on control has no known assignment. Check the
+  next sample and recovery logs. **Recent assignments** keeps the last
+  50 committed choices in memory, including repeats. Control restart
+  clears this history. A recorded choice says nothing about the result.
+- **Task queues** separates database states, reserved slots and JetStream
+  consumer counters. A delayed retry still needs an ACK. A missing
+  consumer has unknown counters. Samples cross several systems and can
+  briefly differ during a claim, completion or recovery.
+- **Gateway load** shows slots, calls started in the past minute, caps and
+  any remaining delay, including HTTP 429. Personal gateways use numeric
+  IDs only. The response omits task content, account details, endpoint
+  URLs, secret references and credentials.
+
+`GET /api/v1/admin/operations` accepts `task_id`, `recent`, `offset` and
+`limit` (default 10, maximum 25). Filters apply only to the task list.
+`PUT /api/v1/admin/workers/{pool}/{worker_id}` takes `{"paused": true}`
+or `{"paused": false}`. An unknown worker returns 404. Both use private
+NATS request/reply on `autolab_v1.operations`. Only trusted backend services
+should have access to this subject. A timeout or missing coordinator
+returns 503. Check the next sample before repeating a change after timeout.
+Control logs the admin ID and requested state.
+
 ### Scheduling
 
 The default is one task in pool `default`. Configure API and control
@@ -166,7 +212,7 @@ GATEWAY_LIMITS={"1":{"concurrent":1},"7":{"concurrent":2,"rpm":30}}
 - A session expires after 20 seconds without a valid sample. The
   `workers` command shows the current sample, age, task, provider,
   active assignments and rate delay through private NATS request/reply.
-  The registry is live only. It has no history or public API.
+  See [worker operations](#worker-operations) for the admin view.
 - `concurrent` is a hard provider cap. Optional `rpm` limits attempts
   in a rolling minute, including retries. Control restores recent starts
   from `llm_calls`. Hosted HTTP 429 pauses that provider according to

@@ -12,11 +12,12 @@ import { AdminRights } from '@/features/admin-admins'
 import { AddModelButton, AvailableCheckbox, EditModelButton } from '@/features/admin-models'
 import { UploadPipelineButton } from '@/features/admin-pipelines'
 import { AddProviderButton } from '@/features/admin-providers'
+import { WorkersPanel } from '@/features/admin-workers'
 import { errorText } from '@/shared/api'
 import { Badge, Card, CardContent, CardHeader, CardTitle, FormError, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui'
 import { formatDateTime } from '@/shared/lib/format'
 
-const TABS = ['models', 'providers', 'pipelines', 'activity', 'admins'] as const
+const TABS = ['models', 'providers', 'pipelines', 'workers', 'activity', 'admins'] as const
 type Tab = (typeof TABS)[number]
 
 function ModelsTab() {
@@ -188,6 +189,7 @@ export function AdminPage() {
     models: <ModelsTab />,
     providers: <ProvidersTab />,
     pipelines: <PipelinesTab />,
+    workers: <WorkersPanel />,
     activity: <ActivityTab />,
     admins: (
       <Card>
