@@ -104,3 +104,23 @@ test('a workspace copy can match a named pipeline input without changing the sou
   expect(await dialog.findByRole('link', { name: 'Open workspace' })).toHaveAttribute('href', '/workspaces/7')
   expect(body).toEqual({ name: 'style v1', kind: 'skill', content: 'Keep it brief.' })
 })
+
+test('community search can recover from a server filter with no results', async () => {
+  server.use(
+    ...signedIn,
+    http.get(`${API}/community`, ({ request }) => {
+      const params = new URL(request.url).searchParams
+      return HttpResponse.json(params.get('starred') === 'true' ? [] : [
+        { ...item, title: item.name, package_id: 3, starred: false, star_count: 0, author: 'bob', mine: false },
+      ])
+    }),
+  )
+  renderApp('/library?tab=community')
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Starred' }))
+  const reset = await screen.findByRole('button', { name: 'Clear filters' })
+  expect(document.querySelector('[data-illustration]')).toBeNull()
+  await user.click(reset)
+  expect(await screen.findByRole('button', { name: /Skill.*Style/ })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Starred' })).toHaveAttribute('aria-pressed', 'false')
+})

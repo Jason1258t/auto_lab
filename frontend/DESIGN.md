@@ -58,6 +58,34 @@ classes backed by these variables. Both themes use the same roles.
 - Use motion for opening details, changing tabs and showing active work.
   Keep the text label with a status icon. Respect reduced motion.
 
+## Illustration audit, December 2026
+
+| Area | Finding | Treatment |
+| --- | --- | --- |
+| Login and signup | The desk is already the focus. | Keep the 3D scene here. Other routes use local SVGs. |
+| Home, feed, publisher | Covers already distinguish stories. | Keep the illustrated lead and the quiet Compact view. Give an empty catalogue a stack of journals. |
+| Workspaces, public labs, library | The page headings looked alike. | Put an observatory or reference books in the right margin. On phones keep the description below both. |
+| Workspace tabs | The old dashed boxes made missing files look like drop targets. | Use a tray, a checklist or loose reports. Keep existing actions and permission checks. |
+| Searches | A filter could hide everything, including when there were more pages. | Offer Clear filters, restore search focus and keep Load more reachable. Preserve sort and reading mode. |
+| New task and draft editor | A long form mixed required input with optional guidance. | Open Task tip on request. The advice follows the current fields and the server's input preview. It never submits a request. |
+| Task details | The current step was buried in a separate log on phones. | Put status, the active attempt and completed step count together. Link to the actual row, review or result. |
+| Missing links | A single error line could leave readers stranded. | Pair a paper plane with a route back. Keep private and unknown records indistinguishable. |
+| Article body, quotes, call details, members, activity and admin | People need to compare exact text or make consequential changes. | Keep these surfaces free of moving backgrounds. Use ordinary inline errors and retry for a failed read. |
+
+The robot represents the existing worker. Never infer a completion time
+or a model call from a planned step. A running sheet gets a short scan.
+Changes to the step, active call or task state move the page once. Stable
+polls do not replay the animation. All new motion respects reduced motion.
+Keep drawings hidden from screen readers. Announce status in text.
+
+Design references include the [GitHub Actions graph](https://docs.github.com/en/actions/how-tos/monitor-workflows/use-the-visualization-graph)
+for step navigation, Carbon on [progress](https://carbondesignsystem.com/components/progress-bar/usage/)
+and [empty states](https://carbondesignsystem.com/patterns/empty-states-pattern/),
+[Atlassian illustrations](https://atlassian.design/foundations/illustrations/)
+for scale and placement, [GOV.UK details](https://design-system.service.gov.uk/components/details/)
+for optional help and W3C on [status updates](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)
+and [motion](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html).
+
 ## Components and states
 
 | Component | Use | Behavior |

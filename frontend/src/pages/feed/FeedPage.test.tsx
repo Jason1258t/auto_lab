@@ -155,3 +155,12 @@ test('publication search includes newly loaded pages and supports compact view',
   expect(await screen.findByRole('link', { name: 'Rainfall' })).toHaveAttribute('href', '/publications/101')
   expect(screen.queryByText('Paper 1')).toBeNull()
 })
+
+test('clearing an unmatched query keeps Compact and restores search focus', async () => {
+  server.use(http.get(`${API}/publications`, () => HttpResponse.json([DETAIL])))
+  renderApp('/feed?view=list&q=rain')
+  await userEvent.setup().click(await screen.findByRole('button', { name: 'Clear filters' }))
+  expect(screen.getByRole('searchbox')).toHaveFocus()
+  expect(screen.getByRole('button', { name: 'Compact' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('link', { name: DETAIL.title })).toBeVisible()
+})

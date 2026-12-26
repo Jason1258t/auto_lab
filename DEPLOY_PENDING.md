@@ -16,6 +16,7 @@ for the backup and checks. Migration 0014 is current. A live
 
 | PR | What | Check after deploy |
 |---|---|---|
+| Science Room scenes | Task desk, tips, search reset and illustrations | Check labs, missing links and keyboard navigation. Compare a task to its steps. |
 
 ## Needs sudo (the author runs it)
 

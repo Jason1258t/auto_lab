@@ -227,8 +227,16 @@ test('workspace search filters descriptions and can be cleared', async () => {
   expect(screen.getByText('Lab')).toBeInTheDocument()
   await user.type(input, 'y')
   expect(screen.getByRole('status')).toHaveTextContent('No matching workspaces')
-  await user.clear(input)
+  await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+  expect(input).toHaveFocus()
+  expect(input).toHaveValue('')
   expect(screen.getByText('Sky research')).toBeInTheDocument()
+})
+
+test('a guest on an unknown route can return home', async () => {
+  renderApp('/old-link')
+  expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Back to the start' })).toHaveAttribute('href', '/')
 })
 
 test('a failed workspace request can be retried without signing in again', async () => {

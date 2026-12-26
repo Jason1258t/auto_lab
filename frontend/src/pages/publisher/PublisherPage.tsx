@@ -4,22 +4,20 @@ import { Link, useParams } from 'react-router'
 
 import { PublicationList, usePublications, usePublisher } from '@/entities/publication'
 import { ApiError, errorText } from '@/shared/api'
-import { FormError, LoadMore, PageHeader } from '@/shared/ui'
+import { FormError, MissingPage, LoadMore, PageHeader } from '@/shared/ui'
 
 export function PublisherPage() {
   const { t } = useTranslation()
   const id = Number(useParams().publisherId)
   const publisher = usePublisher(id)
   const publications = usePublications(id)
+  if (publisher.error instanceof ApiError && publisher.error.status === 404) {
+    return <MissingPage message={t('feed.publisherNotFound')} to="/feed" back={t('nav.feed')} />
+  }
   return (
     <section className="mx-auto grid max-w-5xl gap-6">
       <Link to="/feed" className="text-link w-fit"><ArrowLeft size={16} />{t('nav.feed')}</Link>
-      {publisher.isError &&
-        (publisher.error instanceof ApiError && publisher.error.status === 404 ? (
-          <p className="text-muted-foreground">{t('feed.publisherNotFound')}</p>
-        ) : (
-          <FormError error={errorText(publisher.error)} onRetry={() => void publisher.refetch()} />
-        ))}
+      {publisher.isError && <FormError error={errorText(publisher.error)} onRetry={() => void publisher.refetch()} />}
       {publisher.data && (
         <div className="flex items-center gap-5">
           <span aria-hidden="true" className="tone grid size-16 shrink-0 place-items-center rounded-full text-3xl font-bold" data-tone={id % 5}>

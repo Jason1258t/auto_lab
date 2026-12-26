@@ -1,0 +1,11 @@
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .sheet {
+    transform-box: fill-box;
+    transform-origin: 50% 90%;
+    transition: transform 230ms cubic-bezier(.2, .8, .3, 1.25);
+  }
+
+  .drawing:hover .sheet {
+    transform: translateY(-4px) rotate(5deg);
+  }
+}

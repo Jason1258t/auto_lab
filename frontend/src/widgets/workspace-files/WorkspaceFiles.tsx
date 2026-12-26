@@ -1,6 +1,6 @@
 // Workspace files: everyone inside can list and download; owner and
 // editors can upload and remove.
-import { Files, Paperclip } from 'lucide-react'
+import { Paperclip } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { useFiles } from '@/entities/file'
@@ -24,7 +24,7 @@ export function WorkspaceFiles({ workspace }: { workspace: Workspace }) {
         {canEdit && <UploadFileButton workspaceId={workspace.id} />}
         {files.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
         {files.isError && <FormError error={errorText(files.error)} onRetry={() => void files.refetch()} />}
-        {files.data?.length === 0 && <EmptyState icon={Files}>{t('files.empty')}</EmptyState>}
+        {files.data?.length === 0 && <EmptyState illustration="tray">{t('files.empty')}</EmptyState>}
         <ul className="divide-y divide-border">
           {files.data?.map((file) => (
             <li key={file.id} className="flex flex-wrap items-center justify-between gap-3 py-3">

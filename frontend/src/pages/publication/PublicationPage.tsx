@@ -8,7 +8,7 @@ import { WorkView } from '@/entities/work'
 import { RemovePublicationButton } from '@/features/remove-publication'
 import { ApiError, errorText } from '@/shared/api'
 import { formatDateTime } from '@/shared/lib/format'
-import { FormError, TopicCover } from '@/shared/ui'
+import { FormError, MissingPage, TopicCover } from '@/shared/ui'
 
 export function PublicationPage() {
   const { t } = useTranslation()
@@ -16,16 +16,14 @@ export function PublicationPage() {
   const publication = usePublication(id)
   const p = publication.data
   const { me } = useSession()
+  if (publication.error instanceof ApiError && publication.error.status === 404) {
+    return <MissingPage message={t('feed.notFound')} to="/feed" back={t('nav.feed')} />
+  }
   return (
     <article className="mx-auto grid max-w-4xl gap-6">
       <Link to="/feed" className="text-link w-fit"><ArrowLeft size={16} />{t('nav.feed')}</Link>
       {publication.isPending && <p>{t('common.loading')}</p>}
-      {publication.isError &&
-        (publication.error instanceof ApiError && publication.error.status === 404 ? (
-          <p className="text-muted-foreground">{t('feed.notFound')}</p>
-        ) : (
-          <FormError error={errorText(publication.error)} onRetry={() => void publication.refetch()} />
-        ))}
+      {publication.isError && <FormError error={errorText(publication.error)} onRetry={() => void publication.refetch()} />}
       {p && (
         <>
           <header className="grid gap-5">

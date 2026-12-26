@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, ChevronRight, FlaskConical, FolderOpen, ListChecks, Network } from 'lucide-react'
+import { ArrowRight, BookOpen, ChevronRight, FlaskConical, Network } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 
@@ -41,11 +41,9 @@ function RecentTasks({ workspace }: { workspace: Workspace }) {
         (tasks.data.length ? (
           <TaskList tasks={tasks.data.slice(0, 4)} />
         ) : (
-          <div className="py-4">
-            <EmptyState icon={ListChecks}>
-              {t(workspaceRights(workspace).editTasks ? 'home.start' : 'tasks.empty')}
-            </EmptyState>
-          </div>
+          <EmptyState illustration="checklist">
+            {t(workspaceRights(workspace).editTasks ? 'home.start' : 'tasks.empty')}
+          </EmptyState>
         ))}
     </section>
   )
@@ -99,7 +97,7 @@ function LabHome() {
           {current ? (
             <RecentTasks key={current.id} workspace={current} />
           ) : (
-            <EmptyState icon={FolderOpen}>{t('workspaces.empty.mine')}</EmptyState>
+            <EmptyState illustration="lab">{t('workspaces.empty.mine')}</EmptyState>
           )}
           <section className="panel self-start px-4 py-2 sm:px-6">
             <h2 className="section-title border-b py-3">{t('home.explore')}</h2>
@@ -202,7 +200,7 @@ export function HomePage() {
         </section>
       )}
       {!me && !feed.isPending && <Welcome intro={publications.length === 0} />}
-      {feed.data?.length === 0 && <EmptyState icon={BookOpen}>{t('feed.empty')}</EmptyState>}
+      {feed.data?.length === 0 && <EmptyState illustration="journals">{t('feed.empty')}</EmptyState>}
       {(!me || feed.data?.length === 0) && <ResearchGuide />}
     </div>
   )

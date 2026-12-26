@@ -1,14 +1,15 @@
-import { BookOpen } from 'lucide-react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 
 import { formatDate } from '@/shared/lib/format'
-import { Button, EmptyState, SearchBox, TopicCover } from '@/shared/ui'
+import { Button, EmptyState, NoMatches, SearchBox, TopicCover } from '@/shared/ui'
 
 import type { Publication } from './model'
 
 export function PublicationList({ publications }: { publications: Publication[] }) {
   const { t } = useTranslation()
+  const search = useRef<HTMLInputElement>(null)
   const [params, setParams] = useSearchParams()
   const query = params.get('q') ?? ''
   const compact = params.get('view') === 'list'
@@ -22,11 +23,11 @@ export function PublicationList({ publications }: { publications: Publication[] 
   const results = publications.filter((p) =>
     [p.title, p.description, p.publisher.name].some((text) => text?.toLowerCase().includes(term)),
   )
-  if (!publications.length) return <EmptyState icon={BookOpen}>{t('feed.empty')}</EmptyState>
+  if (!publications.length) return <EmptyState illustration="journals">{t('feed.empty')}</EmptyState>
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SearchBox label={t('feed.search')} value={query} change={(text) => update('q', text)} />
+        <SearchBox ref={search} label={t('feed.search')} value={query} change={(text) => update('q', text)} />
         <div className="flex divide-x rounded-md border border-input bg-card">
           {['summaries', 'compact'].map((mode) => (
             <Button
@@ -41,7 +42,7 @@ export function PublicationList({ publications }: { publications: Publication[] 
           ))}
         </div>
       </div>
-      {!results.length && <p role="status">{t('feed.noMatch')}</p>}
+      {!results.length && <NoMatches message={t('feed.noMatch')} search={search} reset={() => update('q', '')} />}
       <ul className="divide-y border-y">
         {results.map((p) => (
           <li key={p.id}>

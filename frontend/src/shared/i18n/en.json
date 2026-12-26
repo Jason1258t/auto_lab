@@ -83,6 +83,7 @@
     "copyName": "Workspace copy · {{name}}"
   },
   "common": {
+    "reset": "Clear filters",
     "retry": "Try again",
     "loading": "Loading…",
     "cancel": "Cancel",
@@ -249,7 +250,16 @@
     "noPipelines": "No pipeline is ready yet. The worker adds them when it starts.",
     "noModels": "No model is available. An admin can add one.",
     "draftNote": "This is a draft. Nothing runs until you queue it.",
-    "failedNote": "The task failed. The steps show where it stopped.",
+    "queuedNote": "Waiting for a worker",
+    "runningNote": "The worker is running the pipeline.",
+    "runningStep": "Running step {{n}}",
+    "modelAttempt": "Model attempt {{n}}",
+    "reviewNote": "Ready for review",
+    "doneNote": "Result accepted",
+    "cancelledNote": "This task was cancelled and cannot be restarted.",
+    "failedNote": "The task failed.",
+    "failedStep": "Task failed at step {{n}}",
+    "jumpStep": "Step details",
     "steps": "Steps",
     "progress": "{{done}} of {{total}} steps complete",
     "live": "Updating…",
@@ -552,6 +562,20 @@
     "private": "Manage your private library",
     "focus": "Research in focus",
     "all": "All publications"
+  },
+  "taskGuide": {
+    "label": "Task tip",
+    "research": "Ask a focused question and set a time frame. For example, how did battery prices change from 2020 to 2025?",
+    "searchPlan": "Describe what to look for and which sources to include. This pipeline drafts queries for you to run yourself.",
+    "code": "Give an example input and the output you expect. Mention how the program should handle invalid input.",
+    "refactor": "Paste the contents of one small Python file into Task. Leave out passwords and API keys.",
+    "input": "Describe the result you want and who will use it. Give an example of the format if it matters.",
+    "title": "Give the task a short title you can find in the workspace list. Keep the instructions in Task.",
+    "choose": "Open Workspace resources and select a match for “{{name}}”. You can check which steps will use it there.",
+    "install": "No workspace resource matches “{{name}}”. Add a compatible copy from the Library or choose another pipeline.",
+    "attached": "Check the selected resources before saving. Changing the pipeline clears your selection.",
+    "ready": "Choose New task to save a draft with “{{model}}”. Use Queue on the task page to start the run.",
+    "edit": "This draft keeps the “{{pipeline}}” pipeline when you save. To switch pipelines, create a new task."
   },
   "guide": {
     "title": "How a research project works",

@@ -1,16 +1,16 @@
-import { ListChecks } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { TaskList, useTasks } from '@/entities/task'
 import { workspaceRights, type Workspace } from '@/entities/workspace'
 import { CreateTaskButton } from '@/features/task-form'
 import { errorText } from '@/shared/api'
-import { EmptyState, FormError, LoadMore, NativeSelect, SearchBox } from '@/shared/ui'
+import { EmptyState, FormError, LoadMore, NativeSelect, NoMatches, SearchBox } from '@/shared/ui'
 
 export function WorkspaceTasks({ workspace }: { workspace: Workspace }) {
   const { t } = useTranslation()
   const tasks = useTasks(workspace.id)
+  const search = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
   const visible = tasks.data?.filter(
@@ -30,7 +30,7 @@ export function WorkspaceTasks({ workspace }: { workspace: Workspace }) {
         (tasks.data.length ? (
           <>
             <div className="flex flex-wrap gap-2">
-              <SearchBox label={t('tasks.search')} value={query} change={setQuery} />
+              <SearchBox ref={search} label={t('tasks.search')} value={query} change={setQuery} />
               <NativeSelect aria-label={t('tasks.status')} value={status} onChange={(e) => setStatus(e.target.value)}>
                 <option value="">{t('tasks.all')}</option>
                 {['draft', 'queued', 'running', 'in_review', 'done', 'cancelled', 'failed'].map((s) => (
@@ -40,10 +40,19 @@ export function WorkspaceTasks({ workspace }: { workspace: Workspace }) {
                 ))}
               </NativeSelect>
             </div>
-            {visible?.length ? <TaskList tasks={visible} /> : <p role="status">{t('tasks.noMatch')}</p>}
+            {visible?.length ? <TaskList tasks={visible} /> : (
+              <NoMatches
+                message={t('tasks.noMatch')}
+                search={search}
+                reset={() => {
+                  setQuery('')
+                  setStatus('')
+                }}
+              />
+            )}
           </>
         ) : (
-          <EmptyState icon={ListChecks}>{t('tasks.empty')}</EmptyState>
+          <EmptyState illustration="checklist">{t('tasks.empty')}</EmptyState>
         ))}
       <LoadMore filters list={tasks} />
     </section>
