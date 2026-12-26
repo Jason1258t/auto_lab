@@ -29,6 +29,13 @@ const FREE: Workspace = {
   is_owner: false,
 }
 
+beforeEach(() => {
+  server.use(
+    http.get(`${API}/workspaces/:id/tasks`, () => HttpResponse.json([])),
+    http.get(`${API}/workspaces/9/works`, () => HttpResponse.json([])),
+  )
+})
+
 test('the tabs load my, public and free workspaces', async () => {
   const scopes: (string | null)[] = []
   server.use(

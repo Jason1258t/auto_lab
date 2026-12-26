@@ -82,7 +82,8 @@ test('a first-time owner creates a publisher and publishes in one dialog', async
   )
   renderApp('/tasks/11')
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: 'Publish' }))
+  // The button waits for the session, task and workspace permissions.
+  await user.click(await screen.findByRole('button', { name: 'Publish' }, { timeout: 3000 }))
   const dialog = await screen.findByRole('dialog')
   await user.type(await within(dialog).findByLabelText('Publisher name'), 'Sky Lab')
   expect(within(dialog).getByLabelText('Title')).toHaveValue('Why is the sky blue?')

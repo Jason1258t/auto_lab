@@ -18,7 +18,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     // Each worker starts jsdom and MSW. Keep parallel runs within the local memory budget.
-    maxWorkers: 4,
+    maxWorkers: process.env.CI ? 2 : 4,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
   },

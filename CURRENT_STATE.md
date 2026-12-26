@@ -18,8 +18,8 @@ Last updated 2026-12-26.
   Updated OpenAPI and client types. No schema or access rule changes.
 - Local tests passed on disposable PostgreSQL 17 and MongoDB 8.2.
   201 backend and engine tests, 8 quality checks and 68 UI tests passed.
-  Ruff, TypeScript, lint and build passed. Vitest uses four workers
-  because concurrent jsdom startup caused timeouts. Six Fast Refresh
+  Ruff, TypeScript, lint and build passed. Vitest uses up to four workers
+  locally and two in CI to avoid jsdom startup timeouts. Six Fast Refresh
   warnings and the Vite chunk size warning remain.
 - Chrome used the production build and FastAPI with synthetic records.
   Checked guest reading, library install, draft, queue and cancel,
