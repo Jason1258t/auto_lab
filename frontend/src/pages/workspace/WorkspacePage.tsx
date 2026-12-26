@@ -103,7 +103,13 @@ export function WorkspacePage() {
   const id = Number(useParams().workspaceId)
   const workspace = useWorkspace(id)
   if (workspace.error instanceof ApiError && workspace.error.status === 404) {
-    return <MissingPage message={t('workspace.notFound')} to={me ? '/workspaces' : '/labs'} back={t(me ? 'nav.workspaces' : 'nav.labs')} />
+    return (
+      <MissingPage
+        message={t('workspace.notFound')}
+        to={me ? '/workspaces' : '/labs'}
+        back={t(me ? 'nav.workspaces' : 'nav.labs')}
+      />
+    )
   }
   return (
     <section className="grid gap-6">

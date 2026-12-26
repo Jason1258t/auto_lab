@@ -40,7 +40,16 @@ export function WorkspaceTasks({ workspace }: { workspace: Workspace }) {
                 ))}
               </NativeSelect>
             </div>
-            {visible?.length ? <TaskList tasks={visible} /> : <NoMatches message={t('tasks.noMatch')} search={search} reset={() => { setQuery(''); setStatus('') }} />}
+            {visible?.length ? <TaskList tasks={visible} /> : (
+              <NoMatches
+                message={t('tasks.noMatch')}
+                search={search}
+                reset={() => {
+                  setQuery('')
+                  setStatus('')
+                }}
+              />
+            )}
           </>
         ) : (
           <EmptyState illustration="checklist">{t('tasks.empty')}</EmptyState>

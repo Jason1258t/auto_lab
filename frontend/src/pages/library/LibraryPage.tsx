@@ -12,6 +12,7 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
+  EmptyState,
   FormError,
   FormField,
   LoadMore,
@@ -178,7 +179,7 @@ function Shelf({ community }: { community: boolean }) {
         community && (filters.author || filters.starred) ? (
           <NoMatches message={t('library.noMatch')} reset={resetFilters} search={search} />
         ) : (
-          <p className="py-8 text-center text-sm text-muted-foreground">{t(community ? 'library.emptyPublic' : 'library.empty')}</p>
+          <EmptyState illustration="journals">{t(community ? 'library.emptyPublic' : 'library.empty')}</EmptyState>
         )
       )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -317,7 +318,7 @@ function Installed() {
       {spaces.isError && <FormError error={errorText(spaces.error)} />}
       {id && resources.isPending && <p>{t('common.loading')}</p>}
       {resources.isError && <FormError error={errorText(resources.error)} />}
-      {resources.data?.length === 0 && <p>{t('library.none')}</p>}
+      {resources.data?.length === 0 && <EmptyState illustration="tray">{t('library.none')}</EmptyState>}
       {resources.data?.map((r) => (
         <details key={r.id} className="min-w-0 rounded-lg border bg-card p-4 wrap-anywhere">
           <summary className="cursor-pointer font-bold">
