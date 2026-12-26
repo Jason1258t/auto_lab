@@ -36,6 +36,7 @@ export { NativeSelect, NativeSelectOption } from './native-select'
 export { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs'
 export { Textarea } from './textarea'
 
+export { Dust } from './dust/Dust'
 export { Landscape } from './illustration'
 export { TopicCover } from './TopicCover'
 export { Brand, EmptyState, PageHeader, SearchBox } from './patterns'

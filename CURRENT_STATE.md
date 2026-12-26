@@ -2,6 +2,18 @@
 
 Last updated 2026-12-26.
 
+## Particle drawings
+
+- Both layouts share [seven particle drawings](frontend/DESIGN.md#particle-drawings).
+  Half of page visits show one or two drawings. Canvas 2D handles shaded
+  sand, drift, pointer scatter and return. No new dependency, API or
+  schema change.
+- Passed 121 frontend tests, TypeScript, lint and the production build.
+  Existing Fast Refresh and bundle size warnings remain. Local Chromium
+  used simulated API responses at widths from 320 to 1500 px. Checked both
+  themes, reduced motion and pointer response.
+- Next, check motion and battery use on a low-power device.
+
 ## Task scenes, help and empty states · PR #83
 
 - Deployed `158f1a7` on home-server on 2026-12-26. CI passed on the PR
