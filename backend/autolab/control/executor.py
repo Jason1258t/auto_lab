@@ -144,7 +144,7 @@ class Executor:
                     async with self.session_factory() as db:
                         row = (
                             await db.execute(
-                                select(Task, Model, ModelProvider.adapter)
+                                select(Task, Model, ModelProvider.adapter, ModelProvider.secret_id)
                                 .join(Model, Model.id == Task.model_id)
                                 .join(ModelProvider, ModelProvider.id == Model.provider_id)
                                 .where(Task.id == task_id, Task.status == TaskStatus.QUEUED)
@@ -160,7 +160,9 @@ class Executor:
                             await db.rollback()
                             await msg.ack_sync()
                             return
-                        lease = self.registry.reserve(pool, task_id, row.Model, row.adapter)
+                        lease = self.registry.reserve(
+                            pool, task_id, row.Model, row.adapter, keyed=row.secret_id is not None
+                        )
                         if not lease:
                             await db.rollback()
                             await msg.nak(delay=5)

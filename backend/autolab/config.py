@@ -83,6 +83,8 @@ class Settings(BaseSettings):
     test_nats_url: SecretStr | None = None
     pool_limits: dict[PoolName, PositiveInt] = {"default": 1}
     provider_pools: dict[PositiveInt, PoolName] = {}
+    # Only these providers run on worker hosts. Protocol does not imply placement.
+    worker_provider_ids: set[PositiveInt] = set()
     gateway_limits: dict[PositiveInt, GatewayLimit] = {}
     control_host: str = "127.0.0.1"
     control_port: PositiveInt = 8765

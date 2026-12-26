@@ -116,7 +116,9 @@ async def test_gateway_lifecycle(
         pipeline_id = await db.scalar(
             select(Pipeline.id).where(Pipeline.name == "creative_writing")
         )
-        body = dict(title="Test", input="Test", pipeline_id=pipeline_id, model_id=mid)
+        body = dict(
+            title="Test", input="Test", pipeline_id=pipeline_id, provider_id=pid, model_id=mid
+        )
         denied = await client.post(
             f"{API}/workspaces/{other}/tasks", headers=owner.headers, json=body
         )
@@ -127,6 +129,9 @@ async def test_gateway_lifecycle(
                 f"{API}/workspaces/{ws}/tasks", headers=owner.headers, json=body
             )
             tid = created.json()["id"]
+            detail = (await client.get(f"{API}/tasks/{tid}", headers=owner.headers)).json()
+            assert detail["provider_id"] == pid and detail["model_name"] == "test/chat"
+            assert detail["provider_name"] == models.json()[0]["provider_name"]
             assert (
                 await client.post(f"{API}/tasks/{tid}/queue", headers=owner.headers)
             ).status_code == 200
@@ -160,6 +165,8 @@ async def test_gateway_lifecycle(
         assert "test-key" not in str(await worker.log_store.get(call_id))
         tid = await submit()
         assert (await client.delete(grant, headers=editor.headers)).status_code == 204
+        hidden = (await client.get(f"{API}/tasks/{tid}", headers=owner.headers)).json()
+        assert hidden["provider_name"] is None and hidden["model_name"] is None
         await execute(tid)
         assert (await db.get(Task, tid)).status == TaskStatus.FAILED
         assert len(calls) == 1

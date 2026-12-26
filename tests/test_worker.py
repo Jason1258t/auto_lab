@@ -516,7 +516,7 @@ async def test_jetstream_balances_work_across_workers(pool, broker, settings, st
     # Startup repair must discover both commits even with no API notification.
     running = [asyncio.create_task(dispatch.serve(sessions, broker, settings))]
     control = workers[0]
-    await start_workers(control, 2)
+    await start_workers(control, 2, api="ollama")
 
     async def serve():
         async with asyncio.TaskGroup() as jobs:
@@ -608,7 +608,7 @@ async def test_disconnect_reassigns_one_interrupted_task(broker, pool, start_wor
     settings.gateway_limits = {1: GatewayLimit(concurrent=1, rpm=10)}
     control = executors[0]
     control.registry = Registry(settings)
-    workers = await start_workers(control, 2)
+    workers = await start_workers(control, 2, api="ollama")
     await Dispatcher().publish_queued(sessions, broker, settings, task_id)
     sub = await broker.js.pull_subscribe_bind(stream=broker.jobs, consumer="default")
     async with asyncio.timeout(6):
@@ -656,5 +656,29 @@ async def test_old_session_cannot_finish_a_newer_run(setup, session_factory, db)
             await control.runner._finish(task_id, old)
         await db.refresh(task)
         assert task.status == TaskStatus.RUNNING and task.started_at == started
+    finally:
+        await control.http.aclose()
+
+
+async def test_worker_side_compatible_api(
+    broker, setup, session_factory, start_workers, db, settings
+):
+    from autolab.db.models import ModelProvider
+    from autolab.dispatch import Dispatcher
+
+    control, adapter, task_id = await setup([PLAN_STEP], lambda _: QUERIES)
+    provider = await db.get(ModelProvider, 1)
+    provider.adapter = "openai_compatible"
+    await db.commit()
+    control.llm.adapters = {provider.adapter: adapter}
+    try:
+        await start_workers(control, 1, api=provider.adapter)
+        await Dispatcher().publish_queued(session_factory, broker, settings)
+        sub = await broker.js.pull_subscribe_bind(stream=broker.jobs, consumer="default")
+        (delivery,) = await sub.fetch(1, timeout=1)
+        await control.handle(broker, delivery)
+        assert (await db.get(Task, task_id)).status == TaskStatus.IN_REVIEW
+        assert adapter.requests[0].base_url == "http://worker.test/v1"
+        assert adapter.requests[0].secret_id is None
     finally:
         await control.http.aclose()

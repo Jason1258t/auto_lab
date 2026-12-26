@@ -20,16 +20,26 @@ step. See [extensions and permissions](docs/EXTENSIONS.md).
    create tasks, watch progress, inspect logs and sources, and review /
    correct finished work.
 
-```
-React -> FastAPI -> NATS JetStream <- control <-> engine workers -> Ollama
-            |                            |--> hosted models, search and files
-            +------ PostgreSQL ----------+--> MongoDB or file logs
-            +-----> OpenBao <------------+
+```mermaid
+flowchart LR
+  UI["Workspace / provider then model"] --> API["FastAPI"]
+  API --> J["NATS JetStream"]
+  J <--> C["Control / scheduling and persistence"]
+  C <-->|Steps and results| W["Engine worker"]
+  W -->|Bound model request| G["Control / model gateway"]
+  G --> O["Ollama"]
+  G --> N["NVIDIA"]
+  G --> S["Sybil"]
+  G --> X["Other providers"]
+  G -.->|Personal keys| V["OpenBao"]
+  API --> D["PostgreSQL"]
+  C --> D
 ```
 
-The API dispatches committed tasks and publishes events. Control records progress and results
-in PostgreSQL. Workers use a private WebSocket and have no storage access. A separate secret store
-holds personal gateway credentials. See [delivery and gateway contracts](docs/DISPATCH.md).
+The diagram shows the default call path. The model gateway runs inside
+control. The worker uses one model client for every provider. Workers
+have no storage credentials. See [delivery and gateway contracts](docs/DISPATCH.md)
+for optional worker-side endpoints and resource checks.
 The pipeline engine (file format,
 step kinds, model gateway, web search and download) is its own package,
 `packages/engine` (`autolab_engine`), without a database; the worker is
@@ -179,12 +189,17 @@ worker count. Local hardware does not limit the choice of provider.
   this claim?" — so every claim is required to carry an exact quote
   (see `quotes`), and verification is scoped to checking that
   link, not judging the claim in the abstract.
-- **Use Ollama's structured output / JSON schema support** wherever a
-  step's result needs to be parsed, rather than parsing free text.
+- **Validate structured output.** Send a JSON schema when the protocol
+  supports it. Validate the result for every provider.
 
 ## Model gateway
 
-The orchestrator must never call Ollama directly from pipeline logic.
+The workspace selects a provider and then one of its available models.
+The task request includes both IDs. The server verifies the pair and
+stores the model FK. The provider follows from the model. Provider ID
+also determines the quota and pool. The protocol is a separate choice.
+NVIDIA and Sybil can share an API format while keeping different keys,
+models and limits. A worker needs no GPU for a remote provider.
 All model calls go through a gateway interface, roughly:
 
 ```

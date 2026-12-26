@@ -1,4 +1,4 @@
-"""Private control protocol v1. One sequential conversation per worker connection."""
+"""Private control protocol v2. One sequential conversation per worker connection."""
 
 from typing import Annotated, Literal
 
@@ -24,17 +24,25 @@ class Stats(Packet):
     cpu_percent: float = Field(ge=0, le=100)
 
 
+class ProviderCapability(Packet):
+    api: Identifier
+    models: list[str] | None = None
+
+    def supports(self, api: str, model: str) -> bool:
+        return self.api == api and (self.models is None or model in self.models)
+
+
 class Registration(Packet):
-    version: Literal[1]
+    version: Literal[2]
     worker_id: Identifier
     pool: Identifier
     token: SecretStr
-    # None allows any catalog model. An empty list disables local inference.
-    models: list[str] | None
+    providers: dict[PositiveInt, ProviderCapability]
     stats: Stats
 
 
 class Assignment(Packet):
+    provider_id: PositiveInt
     task: TaskInput
     model: ModelInfo
     pipeline: PipelineFile

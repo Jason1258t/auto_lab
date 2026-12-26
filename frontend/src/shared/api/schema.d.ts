@@ -1819,6 +1819,8 @@ export interface components {
             input: string;
             /** Model Id */
             model_id: number;
+            /** Model Name */
+            model_name?: string | null;
             /** Pipeline Name */
             pipeline_name: string;
             /** Pipeline Version */
@@ -1827,6 +1829,10 @@ export interface components {
             pipeline_version_id: number;
             /** Plan */
             plan: components["schemas"]["PlanStepOut"][];
+            /** Provider Id */
+            provider_id: number;
+            /** Provider Name */
+            provider_name?: string | null;
             /** Resources */
             resources?: components["schemas"]["ResourceOut"][];
             /** Reviewer Id */
@@ -1849,6 +1855,8 @@ export interface components {
             model_id: number;
             /** Pipeline Id */
             pipeline_id: number;
+            /** Provider Id */
+            provider_id: number;
             /** Resource Ids */
             resource_ids?: number[];
             /** Reviewer Id */
@@ -1879,6 +1887,8 @@ export interface components {
             pipeline_version: string;
             /** Pipeline Version Id */
             pipeline_version_id: number;
+            /** Provider Id */
+            provider_id: number;
             /** Reviewer Id */
             reviewer_id: number | null;
             /** Started At */
@@ -1926,6 +1936,8 @@ export interface components {
             input?: string | null;
             /** Model Id */
             model_id?: number | null;
+            /** Provider Id */
+            provider_id?: number | null;
             /** Reviewer Id */
             reviewer_id?: number | null;
             /** Title */
@@ -3186,6 +3198,7 @@ export interface operations {
         parameters: {
             query?: {
                 workspace_id?: number | null;
+                provider_id?: number | null;
             };
             header?: never;
             path?: never;

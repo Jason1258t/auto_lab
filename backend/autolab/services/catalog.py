@@ -4,18 +4,39 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from autolab.db.models import AccountGateway, Model, ModelProvider, Pipeline, PipelineVersion
+from autolab.db.models import AccountGateway, Model, ModelProvider, Pipeline, PipelineVersion, User
 from autolab.errors import AppError
 from autolab.services.gateways import visible_provider
 
 
-async def list_models(
-    db: AsyncSession, include_unavailable: bool, workspace_id: int | None = None
-) -> list[Model]:
-    query = select(Model).where(visible_provider(workspace_id)).order_by(Model.name)
-    if not include_unavailable:
-        query = query.where(Model.available.is_(True))
-    return list(await db.scalars(query))
+async def task_models(
+    db: AsyncSession,
+    workspace_id: int | None,
+    *,
+    provider_id: int | None = None,
+    model_id: int | None = None,
+) -> list[tuple[Model, str]]:
+    """Only selectable models. A gateway label alone may hide the actual destination."""
+    query = (
+        select(Model, ModelProvider, AccountGateway.name, User.username)
+        .join(ModelProvider, ModelProvider.id == Model.provider_id)
+        .outerjoin(AccountGateway, AccountGateway.provider_id == ModelProvider.id)
+        .outerjoin(User, User.id == AccountGateway.owner_id)
+        .where(visible_provider(workspace_id), Model.available.is_(True))
+        .order_by(ModelProvider.id, Model.name)
+    )
+    if provider_id is not None:
+        query = query.where(Model.provider_id == provider_id)
+    if model_id is not None:
+        query = query.where(Model.id == model_id)
+    return [
+        (model, f"{label} · @{owner} · {provider.base_url}" if label else provider.name)
+        for model, provider, label, owner in await db.execute(query)
+    ]
+
+
+async def admin_models(db: AsyncSession) -> list[Model]:
+    return list(await db.scalars(select(Model).where(visible_provider(None)).order_by(Model.name)))
 
 
 async def list_pipelines(db: AsyncSession) -> list[tuple[Pipeline, PipelineVersion | None]]:

@@ -28,6 +28,7 @@ sequenceDiagram
     participant W as Worker
     W->>C: Register ID, pool, token, model list and resources
     W->>C: Periodic telemetry
+    A->>D: Validate workspace, provider and model
     A->>D: Commit queue or rejected review
     A->>J: Publish task ID and previous start
     C->>J: Pull when a worker is free
@@ -37,11 +38,11 @@ sequenceDiagram
         C->>W: Pinned pipeline, inputs and resolved instructions
         W->>C: Request search or model call for this step
         C->>C: Check quota, task, binding and grant
-        alt Local model
-            C->>W: Generate with local Ollama
+        alt Explicit worker endpoint
+            C->>W: Generate via registered provider ID
             W-->>C: Adapter result
-        else Hosted model
-            C->>C: Resolve key and call hosted API
+        else Backend gateway
+            C->>C: Resolve credentials if needed and call selected provider
         end
         C->>D: Log model attempt and answer
         C-->>W: Return the answer
@@ -93,11 +94,51 @@ the worker container after replacing a bind-mounted file.
 The local URL is `ws://127.0.0.1:8765`. Compose uses `ws://control:8765`
 on a private network with no published control port. For another host use
 a private TLS proxy and `CONTROL_URL=wss://...` or a secure tunnel. Never
-expose raw WebSocket, NATS or storage ports to the Internet. The worker
-accepts `WORKER_OLLAMA_URL` to select its own local service. Otherwise it
-uses the catalog URL. Set `WORKER_MODELS='["qwen2.5:3b"]'` to restrict
-local models. An empty list disables local inference. Omit it to trust
-the catalog. This list is operator supplied, not an Ollama health check.
+expose raw WebSocket, NATS or storage ports to the Internet.
+
+### Provider selection and placement
+
+In a workspace, choose **New task → Model provider → Model**. The first
+list includes global providers and connected account gateways with an
+available model. The second list uses only that provider ID. A personal
+gateway shows its owner and API root. Changing providers resets the model.
+A sole choice is preselected. Check the draft before queueing.
+
+The client groups `GET /api/v1/models?workspace_id=7` by provider ID.
+Appending `&provider_id=8` also filters on the server. Task creation now
+requires both `provider_id` and `model_id`. Send the two together to
+change a draft. The API checks workspace visibility before checking the
+pair and returns 422 for a mismatch. PostgreSQL stores the existing model
+FK. The provider cannot be changed through the worker protocol.
+
+By default control calls every provider through the catalog API root.
+An ordinary worker needs no installed model server, adapter instance or
+GPU. Ollama, NVIDIA and Sybil are examples of providers. NVIDIA and Sybil
+use the same chat protocol but have independent catalogs, grants and
+limits. Personal and keyed endpoints always use the backend gateway.
+
+For an unkeyed model server beside a worker, explicitly enable its provider
+ID on control. Configure the matching worker with the same ID and API.
+This example runs a compatible chat server on a worker host.
+
+```dotenv
+# Control
+WORKER_PROVIDER_IDS=[12]
+# Worker
+WORKER_ENDPOINTS={"12":{"api":"openai_compatible","url":"http://127.0.0.1:8080/v1","models":["local-chat"]}}
+```
+
+Other API types include `ollama` and `anthropic`. Use a URL reachable from
+the worker, such as `http://host.docker.internal:11434` for a host service
+in server Compose. This explicit URL replaces the catalog root for worker
+execution. Leave out `models` to accept all models of that provider.
+A worker advertises provider IDs, protocols and model names only. A
+missing match leaves a task queued. No automatic provider substitution.
+These capabilities come from operator configuration, not a health probe.
+
+Deploy API, web, control and workers together. Worker protocol v2 replaces
+the earlier model list and single URL settings. Reconfigure any existing
+worker-side endpoint before upgrading.
 
 ### Scheduling
 
@@ -105,8 +146,8 @@ The default is one task in pool `default`. Configure API and control
 together. Use real provider IDs, including the IDs of personal gateways.
 
 ```dotenv
-POOL_LIMITS={"default":3,"gpu":1}
-PROVIDER_POOLS={"1":"gpu"}
+POOL_LIMITS={"default":3,"dedicated":1}
+PROVIDER_POOLS={"1":"dedicated"}
 GATEWAY_LIMITS={"1":{"concurrent":1},"7":{"concurrent":2,"rpm":30}}
 ```
 
@@ -114,12 +155,12 @@ GATEWAY_LIMITS={"1":{"concurrent":1},"7":{"concurrent":2,"rpm":30}}
   provider slot together for the entire pipeline. A model never changes
   during placement. Supply a registered worker for each pool.
 - The worker sends CPU load and free RAM every five seconds. Linux
-  cgroup v2 memory limits reduce reported RAM. VRAM is the largest free
-  amount on one GPU seen by `nvidia-smi`. Missing GPU telemetry cannot
+  cgroup v2 memory limits reduce reported RAM. Workers with endpoints
+  can also report VRAM, the largest free amount on one GPU seen by `nvidia-smi`. Missing GPU telemetry cannot
   satisfy a positive VRAM requirement. Make the GPU utility and device
   visible in the container for those models. Set realistic catalog
-  requirements for local Ollama. Hosted models ignore local model memory
-  requirements. CPU load ranks eligible workers, then free required GPU
+  requirements for worker-side providers. Backend endpoints ignore
+  worker model memory requirements. CPU load ranks eligible workers, then free required GPU
   memory, free RAM and oldest assignment. Several processes on one host
   can report the same resources. Use a shared pool cap for that host.
 - A session expires after 20 seconds without a valid sample. The

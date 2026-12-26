@@ -76,8 +76,8 @@ The following settings apply to installation-wide providers.
 Admin → Providers selects a protocol. The API root for chat includes its
 version path, for example `https://models.example/v1`. The client appends
 `/chat/completions` or `/messages`. Ollama uses `/api/chat`. Add a model
-with its upstream name, context length and provider. The task form shows
-the model and provider together.
+with its upstream name, context length and provider. In a workspace, select a provider first.
+The model list shows only its available models. See [task selection](DISPATCH.md#provider-selection-and-placement).
 
 For a keyed provider, set the following on control, using a secret
 injected by the operator. This example uses placeholders.

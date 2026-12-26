@@ -16,8 +16,8 @@ flowchart TB
     subgraph autolab["AutoLab — software system"]
         ui["Web application<br/>[Container: React 19, TypeScript]<br/>Workspaces, library, tasks, results and review<br/>Runs in the browser"]
         api["Backend API<br/>[Container: Python, FastAPI]<br/>Authentication, permissions, task queueing,<br/>review, publication and file delivery"]
-        control["Backend control<br/>[Container: Python]<br/>Scheduling, persistence and hosted model calls"]
-        worker["Pipeline worker · 1..N processes<br/>[Container: Python, autolab_engine]<br/>Registers, reports resources,<br/>runs steps and local inference"]
+        control["Backend control<br/>[Container: Python]<br/>Scheduling, persistence and model gateway"]
+        worker["Pipeline worker · 1..N processes<br/>[Container: Python, autolab_engine]<br/>Registers, reports resources,<br/>runs steps via the model client"]
         broker["NATS JetStream<br/>Queues per pool and status events"]
         vault["OpenBao KV v2<br/>Personal API credentials"]
         pg[("Core database<br/>[Data store: PostgreSQL]<br/>Users, resources, task state, step states,<br/>call metadata, works, sources and quotes")]
@@ -26,7 +26,7 @@ flowchart TB
         search["Search service<br/>[Container: SearxNG]<br/>Default web search via JSON API"]
     end
 
-    models["Model services<br/>[External software systems]<br/>Ollama / OpenAI-compatible API / Anthropic"]
+    models["Model services<br/>[External software systems]<br/>Ollama / NVIDIA / Sybil / other providers"]
     mcp["Approved MCP services<br/>[External software systems, optional]<br/>Read-only search and context tools"]
     engines["Search engines<br/>[External software systems]"]
     pages["Source websites<br/>[External software systems]<br/>Untrusted page content"]
@@ -45,8 +45,8 @@ flowchart TB
     control -->|Reads pipelines and uploads; writes outputs| files
     api -->|Reads call logs · MongoDB protocol| logs
     control -->|Writes and deletes call logs · MongoDB protocol| logs
-    worker -->|Local Ollama calls · HTTP / JSON| models
-    control -->|Hosted model calls · HTTP / JSON| models
+    control -->|Selected model provider · HTTP / JSON| models
+    worker -.->|Optional registered endpoint · HTTP / JSON| models
     control -->|Search queries · HTTP / JSON| search
     search -->|Search requests · HTTP / HTTPS| engines
     worker -->|Fetches source pages · HTTP / HTTPS| pages
@@ -66,8 +66,9 @@ flowchart TB
 - The API and control exchange deliveries through JetStream. They share
   PostgreSQL, the data directory and the selected log store. Workers have
   one outbound session each and no access to those stores.
-- The worker executes engine handlers and the local Ollama adapter.
-  Control runs the LLM manager, hosted adapters and resource bindings.
+- The worker executes engine handlers using the same model client for
+  every provider. Control checks the selected provider and model, applies
+  quotas and resolves credentials. Worker-side endpoints are opt-in.
 - PostgreSQL is the source of truth for core data. MongoDB only stores
   full model logs. `LOG_STORE=file` replaces MongoDB with files; it is not
   an additional core database.

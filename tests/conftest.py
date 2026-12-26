@@ -222,7 +222,11 @@ async def start_workers(tmp_path):
     tasks = []
     async with AsyncExitStack() as stack:
 
-        async def start(control, count):
+        async def start(control, count, *, api=None):
+            endpoints = {}
+            if api:
+                control.settings.worker_provider_ids = {1}
+                endpoints[1] = {"api": api, "url": "http://worker.test/v1"}
             directory = tmp_path / "tokens"
             control.settings.worker_tokens_dir = str(directory)
             (directory / "default").mkdir(parents=True)
@@ -238,9 +242,10 @@ async def start_workers(tmp_path):
                     worker_token_file=path,
                     control_url=url,
                     worker_pool="default",
+                    worker_endpoints=endpoints,
                 )
                 tasks.append(
-                    asyncio.create_task(session(settings, control.llm.adapters.get("ollama")))
+                    asyncio.create_task(session(settings, control.llm.adapters if api else {}))
                 )
             async with asyncio.timeout(5):
                 while len(control.registry.peers) < count:

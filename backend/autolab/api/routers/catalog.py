@@ -20,7 +20,7 @@ from autolab.api.schemas.catalog import (
     ProviderUpdate,
 )
 from autolab.api.schemas.workspaces import ActivityEventOut
-from autolab.db.models import AccountGateway, ActivityEvent, ModelProvider, User
+from autolab.db.models import AccountGateway, ActivityEvent, ModelProvider
 from autolab.services import admins as admins_service
 from autolab.services import catalog as catalog_service
 from autolab.services import pipelines as pipelines_service
@@ -32,28 +32,18 @@ admin_router = APIRouter(prefix="/admin", tags=["admin"])
 
 @router.get("/models")
 async def list_models(
-    db: DbSession, user: OptionalUser, workspace_id: int | None = None
+    db: DbSession,
+    user: OptionalUser,
+    workspace_id: int | None = None,
+    provider_id: int | None = None,
 ) -> list[ModelOut]:
     """Models a new task can use."""
     if workspace_id is not None:
         require_task_editor(await load_access(db, workspace_id, user))
-    models = await catalog_service.list_models(
-        db, include_unavailable=False, workspace_id=workspace_id
-    )
-    # Show the actual destination and owner even if the private label matches a local model.
-    rows = await db.execute(
-        select(ModelProvider, AccountGateway.name, User.username)
-        .outerjoin(AccountGateway, AccountGateway.provider_id == ModelProvider.id)
-        .outerjoin(User, User.id == AccountGateway.owner_id)
-        .where(ModelProvider.id.in_([m.provider_id for m in models]))
-    )
-    names = {
-        provider.id: (f"{label} · @{owner} · {provider.base_url}" if label else provider.name)
-        for provider, label, owner in rows
-    }
+    models = await catalog_service.task_models(db, workspace_id, provider_id=provider_id)
     return [
-        ModelOut.model_validate(m).model_copy(update={"provider_name": names[m.provider_id]})
-        for m in models
+        ModelOut.model_validate(model).model_copy(update={"provider_name": name})
+        for model, name in models
     ]
 
 
@@ -76,7 +66,7 @@ async def list_pipelines(db: DbSession) -> list[PipelineOut]:
 
 @admin_router.get("/models")
 async def admin_list_models(_: AdminPrincipal, db: DbSession) -> list[ModelOut]:
-    models = await catalog_service.list_models(db, include_unavailable=True)
+    models = await catalog_service.admin_models(db)
     names = dict((await db.execute(select(ModelProvider.id, ModelProvider.name))).all())
     return [
         ModelOut.model_validate(m).model_copy(update={"provider_name": names[m.provider_id]})

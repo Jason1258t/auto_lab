@@ -69,6 +69,11 @@ function TaskView({ task }: { task: TaskDetail }) {
           <p className="text-sm text-muted-foreground">
             {task.pipeline_name} {task.pipeline_version} · {formatDateTime(task.created_at)}
           </p>
+          {canEdit && task.provider_name && task.model_name && (
+            <p className="text-sm wrap-anywhere">
+              <span className="text-muted-foreground">{task.provider_name}</span> · {task.model_name}
+            </p>
+          )}
           {reviewerChangeable ? (
             <ChangeReviewer task={task} people={people} />
           ) : (

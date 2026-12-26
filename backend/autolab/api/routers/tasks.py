@@ -20,7 +20,7 @@ from autolab.api.schemas.tasks import (
 from autolab.db.models import TaskStep
 from autolab.db.models.enums import TaskStatus
 from autolab.errors import AppError
-from autolab.services import resources
+from autolab.services import catalog, resources
 from autolab.services import tasks as tasks_service
 from autolab.services.permissions import load_access
 from autolab.services.tasks import TaskView
@@ -39,6 +39,7 @@ def task_out(view: TaskView) -> TaskOut:
         pipeline_name=view.pipeline_name,
         pipeline_version=view.version_name,
         pipeline_version_id=task.pipeline_version_id,
+        provider_id=view.provider_id,
         model_id=task.model_id,
         created_by=task.created_by,
         reviewer_id=task.reviewer_id,
@@ -99,6 +100,7 @@ async def create_task(
         title=body.title,
         input=body.input,
         pipeline_id=body.pipeline_id,
+        provider_id=body.provider_id,
         model_id=body.model_id,
         reviewer_id=body.reviewer_id,
         resource_ids=body.resource_ids,
@@ -109,11 +111,18 @@ async def create_task(
 
 @router.get("/tasks/{task_id}")
 async def get_task(task_id: int, principal: CurrentPrincipal, db: DbSession) -> TaskDetailOut:
-    view, _ = await tasks_service.load_task(db, task_id, principal.user)
+    view, access = await tasks_service.load_task(db, task_id, principal.user)
+    selection = []
+    if access.can_edit_tasks:
+        selection = await catalog.task_models(
+            db, view.task.workspace_id, model_id=view.task.model_id
+        )
     steps = await tasks_service.list_steps(db, task_id)
     plan = await tasks_service.pipeline_plan(db, view.task.pipeline_version_id)
     return TaskDetailOut(
         **task_out(view).model_dump(),
+        provider_name=selection[0][1] if selection else None,
+        model_name=selection[0][0].name if selection else None,
         resources=[ResourceOut.model_validate(r) for r in await resources.attached(db, task_id)],
         plan=[PlanStepOut(step_id=p.step_id, kind=p.kind) for p in plan.steps],
         steps=[step_out(s, plan) for s in steps],
@@ -133,7 +142,7 @@ async def update_task(
     task_id: int, body: TaskUpdate, principal: CurrentPrincipal, db: DbSession
 ) -> TaskOut:
     changes = body.model_dump(include=body.model_fields_set)
-    for field in ("title", "input", "model_id"):
+    for field in ("title", "input", "provider_id", "model_id"):
         if field in changes and changes[field] is None:
             raise AppError(422, "validation_error", f"{field} cannot be null")
     view, access = await tasks_service.load_task(db, task_id, principal.user)

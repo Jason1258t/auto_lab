@@ -2358,6 +2358,17 @@
       "title": "Model Id",
       "type": "integer"
      },
+     "model_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model Name"
+     },
      "pipeline_name": {
       "title": "Pipeline Name",
       "type": "string"
@@ -2376,6 +2387,21 @@
       },
       "title": "Plan",
       "type": "array"
+     },
+     "provider_id": {
+      "title": "Provider Id",
+      "type": "integer"
+     },
+     "provider_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider Name"
      },
      "resources": {
       "items": {
@@ -2435,6 +2461,7 @@
      "pipeline_name",
      "pipeline_version",
      "pipeline_version_id",
+     "provider_id",
      "model_id",
      "created_by",
      "reviewer_id",
@@ -2461,6 +2488,10 @@
      },
      "pipeline_id": {
       "title": "Pipeline Id",
+      "type": "integer"
+     },
+     "provider_id": {
+      "title": "Provider Id",
       "type": "integer"
      },
      "resource_ids": {
@@ -2493,6 +2524,7 @@
      "title",
      "input",
      "pipeline_id",
+     "provider_id",
      "model_id"
     ],
     "title": "TaskIn",
@@ -2552,6 +2584,10 @@
       "title": "Pipeline Version Id",
       "type": "integer"
      },
+     "provider_id": {
+      "title": "Provider Id",
+      "type": "integer"
+     },
      "reviewer_id": {
       "anyOf": [
        {
@@ -2596,6 +2632,7 @@
      "pipeline_name",
      "pipeline_version",
      "pipeline_version_id",
+     "provider_id",
      "model_id",
      "created_by",
      "reviewer_id",
@@ -2743,6 +2780,17 @@
        }
       ],
       "title": "Model Id"
+     },
+     "provider_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider Id"
      },
      "reviewer_id": {
       "anyOf": [
@@ -4843,6 +4891,22 @@
         }
        ],
        "title": "Workspace Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "provider_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Provider Id"
       }
      }
     ],

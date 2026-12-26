@@ -37,6 +37,7 @@ const DRAFT: TaskDetail = {
   pipeline_name: 'research',
   pipeline_version: '1.0.0',
   pipeline_version_id: 1,
+  provider_id: 1,
   model_id: 1,
   created_by: 1,
   reviewer_id: 1,
@@ -122,7 +123,7 @@ test('a new task is created as a draft and opens its page', async () => {
     ),
     http.get(`${API}/models`, () =>
       HttpResponse.json([
-        { id: 1, provider_id: 1, name: 'qwen2.5:3b', context_length: 4096, vram_mb: null, ram_mb: null, cost_per_1m_input: null, cost_per_1m_output: null, description: null, available: true, created_at: '2026-10-07T10:00:00Z' },
+        { id: 1, provider_id: 1, provider_name: 'Ollama', name: 'qwen2.5:3b', context_length: 4096, vram_mb: null, ram_mb: null, cost_per_1m_input: null, cost_per_1m_output: null, description: null, available: true, created_at: '2026-10-07T10:00:00Z' },
         { id: 2, provider_id: 1, name: 'off-model', context_length: 4096, vram_mb: null, ram_mb: null, cost_per_1m_input: null, cost_per_1m_output: null, description: null, available: false, created_at: '2026-10-07T10:00:00Z' },
       ]),
     ),
@@ -140,6 +141,7 @@ test('a new task is created as a draft and opens its page', async () => {
   // Pipelines without a version and unavailable models are not offered.
   expect(within(dialog).getAllByRole('option').map((o) => o.textContent)).toEqual([
     'research 1.0.0',
+    'Ollama',
     'qwen2.5:3b',
     'Me',
     'Bob',
@@ -152,6 +154,7 @@ test('a new task is created as a draft and opens its page', async () => {
     title: 'Why is the sky blue?',
     input: 'Explain Rayleigh scattering.',
     pipeline_id: 1,
+    provider_id: 1,
     model_id: 1,
     reviewer_id: 2,
   })
@@ -372,7 +375,7 @@ test('the owner gives the review to another person', async () => {
 test('task input preview explains steps and prevents duplicate and incompatible selections', async () => {
   server.use(...taskAnswers(() => DRAFT),
     http.get(`${API}/workspaces/7/tasks`, () => HttpResponse.json([])),
-    http.get(`${API}/models`, () => HttpResponse.json([{ id: 1, name: 'Local', available: true }])),
+    http.get(`${API}/models`, () => HttpResponse.json([{ id: 1, provider_id: 1, provider_name: 'Ollama', name: 'Local', available: true }])),
     http.get(`${API}/pipelines`, () => HttpResponse.json([{ id: 1, name: 'research', version_id: 3 }])),
     http.get(`${API}/workspaces/7/resources`, () => HttpResponse.json(
       ['style v1', 'style v2', 'other'].map((name, id) => ({ id, name, kind: 'skill', content: 'Keep it brief.' })),

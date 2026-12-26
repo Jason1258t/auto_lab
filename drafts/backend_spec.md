@@ -18,7 +18,7 @@ Four entry points, one Python package (`autolab`):
 |---|---|---|
 | `api` | FastAPI app: HTTP API for the frontend | stateless |
 | `control` | orchestration, gateway limits, log cleanup | live registry |
-| `worker` | engine steps, local inference, telemetry | current assignment |
+| `worker` | engine steps, provider client, telemetry | current assignment |
 | `cli` | admin commands (`create-admin`, `migrate`, ...) | none |
 
 The API dispatches work through NATS JetStream. API and control use
@@ -236,7 +236,8 @@ full error goes to the system log with `call_id`.
 
 **Gateway:** `generate(model, messages, schema=None) -> result`
 (`ARCHITECTURE.md`). The adapter is chosen by
-`model_providers.adapter`. Workers run Ollama. Control runs compatible chat and Anthropic. The adapter maps the
+`model_providers.adapter`. Control calls the selected provider by default.
+Worker-side endpoints require an explicit provider ID and matching API. The adapter maps the
 provider's finish reason to `stop` / `length` / `other`.
 
 **Log cleanup:** every few minutes, read `log_deletions`, delete those
@@ -318,6 +319,9 @@ Validate input bindings first, then test the worker and task form with fake tool
 10. JetStream pools, task events and the operator queue monitor.
 11. Account gateways, workspace grants and external key storage (0015).
 12. Private control, registered workers, live telemetry and resource-aware scheduling.
+13. Workspace provider selection before model selection. Require both IDs
+    when creating a task or changing its model. Register provider capabilities
+    in protocol v2 and select placement independently of API format.
 
 ## Open questions
 

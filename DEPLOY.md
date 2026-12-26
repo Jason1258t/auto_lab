@@ -61,6 +61,11 @@ Check firewall rules separately. The app still uses HTTP.
 
 ## Update
 
+For worker protocol v2 deploy web, API, control and worker together.
+Task requests now include provider and model IDs. By default control must
+reach each configured provider, including a host Ollama service. For
+worker-side execution follow [provider placement](docs/DISPATCH.md#provider-selection-and-placement).
+
 Before the first control release, provision one registration token per worker
 and stop the previous API and workers after draining jobs. Start the new
 API, control and worker together. The optional OpenBao overlay now mounts

@@ -73,6 +73,7 @@ async def lab(
             "title": "Sky",
             "input": "Why is the sky blue?",
             "pipeline_id": pipeline_id,
+            "provider_id": model.provider_id,
             "model_id": model.id,
         },
         headers=ann.headers,

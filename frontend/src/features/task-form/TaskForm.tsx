@@ -6,7 +6,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
-import { useModels, usePipelines } from '@/entities/catalog'
+import { usePipelines } from '@/entities/catalog'
 import { useMembers } from '@/entities/member'
 import { useSession } from '@/entities/session'
 import { taskKeys, type TaskDetail } from '@/entities/task'
@@ -22,6 +22,7 @@ import {
   FormField,
   SelectField,
 } from '@/shared/ui'
+import { useTaskModel } from './TaskModel'
 import { TaskGuide, type GuideContext } from './TaskGuide'
 
 type Values = { title: string; input: string }
@@ -157,17 +158,13 @@ function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: (
   const navigate = useNavigate()
   const { me } = useSession()
   const pipelines = usePipelines()
-  const models = useModels(workspace.id)
+  const model = useTaskModel(workspace.id)
   const members = useMembers(workspace.id)
 
-  // Only pipelines the worker has synced (they have a version) and
-  // global and linked personal models available to this workspace.
+  // Only synced pipelines have a runnable version.
   const pipelineOptions = (pipelines.data ?? [])
     .filter((p) => p.version_id !== null)
     .map((p) => ({ value: String(p.id), label: `${p.name} ${p.version_name ?? ''}`.trim() }))
-  const modelOptions = (models.data ?? [])
-    .filter((m) => m.available)
-    .map((m) => ({ value: String(m.id), label: m.provider_name ? `${m.name} · ${m.provider_name}` : m.name }))
   // '' = the backend default: the creator reviews.
   const reviewerOptions = [
     { value: '', label: t('task.reviewerMe') },
@@ -181,16 +178,15 @@ function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: (
   const [ids, setIds] = useState<number[]>([])
   const [expanded, setExpanded] = useState(false)
   const [pipelineId, setPipelineId] = useState('')
-  const [modelId, setModelId] = useState('')
   const [reviewerId, setReviewerId] = useState('')
   const pipeline = pipelineId || pipelineOptions[0]?.value || ''
   const selectedPipeline = pipelines.data?.find((p) => String(p.id) === pipeline)
   const preview = useInputPreview(workspace.id, Number(pipeline))
   const required =
     preview.data?.inputs.filter((slot) => slot.required && !slot.choices.some((id) => ids.includes(id))) ?? []
-  const model = modelId || modelOptions[0]?.value || ''
 
   const save = async (values: Values) => {
+    if (!model.selection) return
     const created = await call(
       api.POST('/api/v1/workspaces/{workspace_id}/tasks', {
         params: { path: { workspace_id: workspace.id } },
@@ -198,7 +194,7 @@ function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: (
           ...values,
           ...(ids.length ? { resource_ids: ids } : {}),
           pipeline_id: Number(pipeline),
-          model_id: Number(model),
+          ...model.selection,
           ...(reviewerId ? { reviewer_id: Number(reviewerId) } : {}),
         },
       }),
@@ -206,8 +202,8 @@ function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: (
     await queryClient.invalidateQueries({ queryKey: taskKeys.list(workspace.id) })
     void navigate(`/tasks/${created.id}`)
   }
-  const loading = pipelines.isPending || models.isPending
-  const missing = !pipelineOptions.length ? 'task.noPipelines' : !modelOptions.length ? 'task.noModels' : null
+  const loading = pipelines.isPending || model.loading
+  const missing = !pipelineOptions.length ? 'task.noPipelines' : model.empty ? 'task.noModels' : null
   return (
     <TaskFormBody
       title={t('task.inWorkspace', { name: workspace.name })}
@@ -220,11 +216,11 @@ function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: (
         required: required[0],
         previewError: preview.isError,
         attached: ids.length > 0,
-        model: modelOptions.find((option) => option.value === model)?.label,
+        model: model.label,
       }}
       save={save}
       onDone={onDone}
-      ready={!loading && !missing && !preview.isLoading && !required.length}
+      ready={!!model.selection && !loading && !missing && !preview.isLoading && !required.length}
       extra={
         <>
           <SelectField
@@ -238,22 +234,14 @@ function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: (
             options={pipelineOptions}
             hint={selectedPipeline?.description ?? undefined}
           />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <SelectField
-              id="task-model"
-              label={t('task.model')}
-              value={model}
-              onChange={setModelId}
-              options={modelOptions}
-            />
-            <SelectField
-              id="task-reviewer"
-              label={t('task.reviewer')}
-              value={reviewerId}
-              onChange={setReviewerId}
-              options={reviewerOptions}
-            />
-          </div>
+          {model.fields}
+          <SelectField
+            id="task-reviewer"
+            label={t('task.reviewer')}
+            value={reviewerId}
+            onChange={setReviewerId}
+            options={reviewerOptions}
+          />
           <details className="rounded-lg border bg-muted/40 p-3" onToggle={(e) => setExpanded(e.currentTarget.open)}>
             <summary className="cursor-pointer font-medium">
               {t('library.attached')} ({ids.length})
@@ -298,29 +286,38 @@ export function CreateTaskButton({ workspace }: { workspace: Workspace }) {
   )
 }
 
-export function EditTaskButton({ task }: { task: TaskDetail }) {
+function EditTaskForm({ task, onDone }: { task: TaskDetail; onDone: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [open, setOpen] = useState(false)
+  const model = useTaskModel(task.workspace_id, task)
   const save = async (values: Values) => {
-    await call(api.PATCH('/api/v1/tasks/{task_id}', { params: { path: { task_id: task.id } }, body: values }))
+    const body = model.changed ? { ...values, ...model.selection } : values
+    await call(api.PATCH('/api/v1/tasks/{task_id}', { params: { path: { task_id: task.id } }, body }))
     await queryClient.invalidateQueries({ queryKey: taskKeys.detail(task.id) })
     await queryClient.invalidateQueries({ queryKey: taskKeys.list(task.workspace_id) })
   }
   return (
+    <TaskFormBody
+      title={t('task.editTitle')}
+      submitLabel={t('workspace.save')}
+      initial={{ title: task.title, input: task.input }}
+      guide={{ editing: true, pipeline: task.pipeline_name }}
+      ready={!model.changed || !!model.selection}
+      extra={model.fields}
+      save={save}
+      onDone={onDone}
+    />
+  )
+}
+
+export function EditTaskButton({ task }: { task: TaskDetail }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button variant="outline">{t('workspace.edit')}</Button>} />
       <DialogContent initialFocus={initialFocus} className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
-        {open && (
-          <TaskFormBody
-            title={t('task.editTitle')}
-            submitLabel={t('workspace.save')}
-            initial={{ title: task.title, input: task.input }}
-            guide={{ editing: true, pipeline: task.pipeline_name }}
-            save={save}
-            onDone={() => setOpen(false)}
-          />
-        )}
+        {open && <EditTaskForm task={task} onDone={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
   )

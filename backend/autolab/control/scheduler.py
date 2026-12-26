@@ -55,6 +55,7 @@ class Lease:
     provider: int
     window: Window
     started_at: datetime | None = None
+    worker_api: str | None = None
     wake: asyncio.Event = field(default_factory=asyncio.Event)
 
     async def wait_for_quota(self):
@@ -165,7 +166,7 @@ class Registry:
             if p.pool == pool and p.id not in self.active and p.live()
         ]
 
-    def reserve(self, pool, task_id, model, adapter):
+    def reserve(self, pool, task_id, model, adapter, *, keyed=False):
         # No await between testing capacity and taking the slot.
         provider = model.provider_id
         limit = self.settings.gateway_limits.get(provider)
@@ -174,7 +175,7 @@ class Registry:
         window = self.windows.setdefault(provider, Window())
         if window.delay():
             return None
-        local = adapter == "ollama"
+        local = provider in self.settings.worker_provider_ids and not keyed
         ram = (model.ram_mb or 0) if local else 0
         vram = (model.vram_mb or 0) if local else 0
         eligible = [
@@ -182,7 +183,7 @@ class Registry:
             for p in self.available(pool)
             if p.stats.ram_mb >= max(1, ram)
             and (p.stats.vram_mb or 0) >= vram
-            and (not local or p.models is None or model.name in p.models)
+            and (not local or p.supports(provider, adapter, model.name))
         ]
         if not eligible:
             return None
@@ -198,7 +199,7 @@ class Registry:
 
         peer = min(eligible, key=rank)
         peer.last_assigned = monotonic()
-        lease = Lease(peer, task_id, provider, window)
+        lease = Lease(peer, task_id, provider, window, worker_api=adapter if local else None)
         self.active[peer.id] = lease
         return lease
 
@@ -213,7 +214,7 @@ class Registry:
                 dict(
                     id=p.id,
                     pool=p.pool,
-                    models=p.models,
+                    providers={k: v.model_dump() for k, v in p.providers.items()},
                     **p.stats.model_dump(),
                     age_seconds=round(monotonic() - p.seen, 1),
                     live=p.live(),

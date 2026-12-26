@@ -52,6 +52,8 @@ services:
       NATS_URL: nats://nats:4222
       CONTROL_HOST: 0.0.0.0
       WORKER_TOKENS_DIR: /etc/autolab/workers
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # Provider APIs on the host
     volumes:
       - ./data:/app/data
       - type: bind
@@ -81,7 +83,7 @@ services:
       WORKER_ID: ${WORKER_ID:-local}
       WORKER_POOL: ${WORKER_POOL:-default}
       WORKER_TOKEN_FILE: /run/secrets/worker
-      WORKER_MODELS: ${WORKER_MODELS:-null}
+      WORKER_ENDPOINTS: ${WORKER_ENDPOINTS:-{}}
       LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-300}
       FETCH_USER_AGENT: ${FETCH_USER_AGENT:-ScienceRoom/0.1 (research assistant)}
     volumes:
@@ -92,7 +94,7 @@ services:
         bind:
           create_host_path: false
     extra_hosts:
-      - "host.docker.internal:host-gateway"  # Ollama on the host
+      - "host.docker.internal:host-gateway"  # Optional worker-side providers
     depends_on: [control]
 
   mongo:

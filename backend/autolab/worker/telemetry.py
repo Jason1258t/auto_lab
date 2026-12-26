@@ -8,7 +8,7 @@ import psutil
 from autolab.wire import Stats
 
 
-def sample() -> Stats:
+def sample(measure_vram: bool = False) -> Stats:
     ram = psutil.virtual_memory().available
     root = Path("/sys/fs/cgroup")
     try:
@@ -16,7 +16,14 @@ def sample() -> Stats:
         ram = min(ram, max(0, cap - int((root / "memory.current").read_text())))
     except (OSError, ValueError):
         pass
-    vram = None
+    return Stats(
+        ram_mb=ram // 2**20,
+        vram_mb=free_vram() if measure_vram else None,
+        cpu_percent=psutil.cpu_percent(0.1),
+    )
+
+
+def free_vram() -> int | None:
     try:
         output = subprocess.check_output(
             ["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
@@ -25,7 +32,6 @@ def sample() -> Stats:
             text=True,
         )
         # A model must fit on one GPU. Do not sum unrelated devices.
-        vram = max(int(line) for line in output.splitlines())
+        return max(int(line) for line in output.splitlines())
     except (OSError, subprocess.SubprocessError, ValueError):
-        pass
-    return Stats(ram_mb=ram // 2**20, vram_mb=vram, cpu_percent=psutil.cpu_percent(0.1))
+        return None

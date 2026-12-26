@@ -40,6 +40,7 @@ class TaskIn(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     input: str = Field(min_length=1, max_length=20_000)
     pipeline_id: int
+    provider_id: int
     model_id: int
     # Not sent = the creator reviews. null = no assigned reviewer (any
     # editor or reviewer of the workspace can review).
@@ -51,6 +52,7 @@ class TaskUpdate(BaseModel):
 
     title: str | None = Field(default=None, min_length=1, max_length=300)
     input: str | None = Field(default=None, min_length=1, max_length=20_000)
+    provider_id: int | None = None
     model_id: int | None = None
     reviewer_id: int | None = None
 
@@ -66,6 +68,7 @@ class TaskOut(BaseModel):
     pipeline_name: str
     pipeline_version: str
     pipeline_version_id: int
+    provider_id: int
     model_id: int
     created_by: int | None
     reviewer_id: int | None
@@ -96,6 +99,8 @@ class PlanStepOut(BaseModel):
 
 
 class TaskDetailOut(TaskOut):
+    provider_name: str | None = None
+    model_name: str | None = None
     resources: list[ResourceOut] = Field(default_factory=list)
     # All steps of the pipeline file, in order. `steps` is empty until the
     # worker starts the task; then it has a row per step (and more rows

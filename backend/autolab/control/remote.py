@@ -10,7 +10,7 @@ from pydantic import TypeAdapter
 from websockets.exceptions import ConnectionClosed
 
 from autolab.wire import MAX_FRAME, TTL, Ask, Assignment, Registration, Search, Stats
-from autolab_engine.gateway import GatewayError, GenerateRequest, GenerateResult
+from autolab_engine.gateway import GatewayError, GenerateRequest, GenerateResult, RateLimited
 from autolab_engine.kinds import StepFailed
 from autolab_engine.llm import LlmCallFailed, PromptTooLong
 from autolab_engine.run import StepResult
@@ -26,7 +26,7 @@ class Peer:
         self.socket = socket
         self.id = hello.worker_id
         self.pool = hello.pool
-        self.models = hello.models
+        self.providers = hello.providers
         self.stats = hello.stats
         self.seen = monotonic()
         self.last_assigned = 0.0
@@ -34,6 +34,10 @@ class Peer:
         self.pending = None
         self.turn = None
         self.in_step = False
+
+    def supports(self, provider: int, api: str, model: str) -> bool:
+        capability = self.providers.get(provider)
+        return capability is not None and capability.supports(api, model)
 
     def live(self):
         return not self.closed.is_set() and monotonic() - self.seen < TTL
@@ -72,10 +76,17 @@ class Peer:
             self.pending = None
 
     async def generate(self, request: GenerateRequest) -> GenerateResult:
-        # Only the local, unauthenticated Ollama adapter goes to the worker.
-        kind, body = await self.exchange("ollama", asdict(request) | {"secret_id": None})
+        # The worker selects its configured endpoint for the assigned provider.
+        # Neither the catalog URL nor a secret reference crosses this boundary.
+        if request.secret_id:
+            raise GatewayError("A keyed provider must use the backend gateway")
+        kind, body = await self.exchange(
+            "generate", request.as_log() | {"timeout_seconds": request.timeout_seconds}
+        )
+        if kind == "limited":
+            raise RateLimited(str(body))
         if kind == "unavailable":
-            raise GatewayError("Ollama unavailable")
+            raise GatewayError("Worker provider unavailable")
         if kind != "generated":
             raise Disconnected
         return TypeAdapter(GenerateResult).validate_python(body)
@@ -86,6 +97,7 @@ class Peer:
         else:
             instructions, search = services.instructions, services.search
         job = Assignment(
+            provider_id=llm.lease.provider,
             task=task,
             pipeline=pipeline,
             step_id=step.id,

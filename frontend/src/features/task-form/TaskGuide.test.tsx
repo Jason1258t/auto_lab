@@ -23,8 +23,8 @@ test('the tip follows the pipeline and its first missing input without changing 
   server.use(
     http.get(`${API}/workspaces/7/tasks`, () => HttpResponse.json([])),
     http.get(`${API}/models`, () => HttpResponse.json([
-      { id: 1, name: 'Local', available: true },
-      { id: 2, name: 'Second', available: true },
+      { id: 1, provider_id: 1, provider_name: 'Ollama', name: 'Local', available: true },
+      { id: 2, provider_id: 1, provider_name: 'Ollama', name: 'Second', available: true },
     ])),
     http.get(`${API}/pipelines`, () => HttpResponse.json([
       { id: 1, name: 'research', version_id: 1 },
@@ -64,6 +64,7 @@ test('the tip follows the pipeline and its first missing input without changing 
   await user.click(dialog.getByText('Workspace resources (0)'))
   await user.click(await dialog.findByRole('checkbox', { name: /style/ }))
   expect(tip).toHaveTextContent(/clears your selection/)
+  await user.selectOptions(dialog.getByLabelText('Model'), 'Local')
   expect(submit).toBeEnabled()
   await user.selectOptions(dialog.getByLabelText('Pipeline'), 'search_plan')
   expect(dialog.getByText('Workspace resources (0)')).toBeVisible()
@@ -74,11 +75,12 @@ test('the tip follows the pipeline and its first missing input without changing 
 
 test('the edit tip works with Space and Enter and saving still sends just the edited fields', async () => {
   const draft = {
-    id: 11, workspace_id: 7, title: 'Sky', input: 'Explain scattering.', status: 'draft',
+    id: 11, workspace_id: 7, provider_id: 1, model_id: 1, title: 'Sky', input: 'Explain scattering.', status: 'draft',
     pipeline_name: 'research', created_at: workspace.created_at, plan: [], steps: [], reviewer_id: 1,
   }
   let sent: unknown
   server.use(
+    http.get(`${API}/models`, () => HttpResponse.json([{ id: 1, provider_id: 1, name: 'Local', available: true }])),
     http.get(`${API}/tasks/11`, () => HttpResponse.json(draft)),
     http.get(`${API}/tasks/11/calls`, () => HttpResponse.json([])),
     http.get(`${API}/tasks/11/reviews`, () => HttpResponse.json([])),
@@ -102,4 +104,47 @@ test('the edit tip works with Space and Enter and saving still sends just the ed
   await user.type(dialog.getByLabelText('Title'), ' blue')
   await user.click(dialog.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(sent).toEqual({ title: 'Sky blue', input: draft.input }))
+})
+
+test('provider choice scopes models and changing provider clears the previous model', async () => {
+  let sent: unknown
+  server.use(
+    http.get(`${API}/workspaces/7/tasks`, () => HttpResponse.json([])),
+    http.get(`${API}/pipelines`, () => HttpResponse.json([{ id: 1, name: 'research', version_id: 1 }])),
+    http.get(`${API}/workspaces/7/pipelines/1/inputs`, () => HttpResponse.json({ format: 1, inputs: [] })),
+    http.get(`${API}/models`, ({ request }) => {
+      expect(new URL(request.url).searchParams.get('workspace_id')).toBe('7')
+      return HttpResponse.json([
+        { id: 1, provider_id: 1, provider_name: 'Ollama', name: 'Local', available: true },
+        { id: 2, provider_id: 7, provider_name: 'NVIDIA', name: 'Shared', available: true },
+        { id: 3, provider_id: 8, provider_name: 'Sybil', name: 'Shared', available: true },
+        { id: 4, provider_id: 8, provider_name: 'Sybil', name: 'Other', available: true },
+      ])
+    }),
+    http.post(`${API}/workspaces/7/tasks`, async ({ request }) => {
+      sent = await request.json()
+      return HttpResponse.json({ error: { code: 'model_unavailable', message: 'Unavailable' } }, { status: 409 })
+    }),
+  )
+  const user = userEvent.setup()
+  renderApp('/workspaces/7')
+  await user.click(await screen.findByRole('button', { name: 'New task' }))
+  const dialog = within(screen.getByRole('dialog'))
+  await user.type(dialog.getByLabelText('Title'), 'Sky')
+  await user.type(dialog.getByLabelText('Task'), 'Explain scattering')
+  const provider = dialog.getByLabelText('Model provider')
+  const model = dialog.getByLabelText('Model')
+  const submit = dialog.getByRole('button', { name: 'New task' })
+  expect(model).toBeDisabled()
+  expect(submit).toBeDisabled()
+  await user.selectOptions(provider, 'NVIDIA')
+  expect(model).toHaveValue('2')
+  expect(within(model).getAllByRole('option')).toHaveLength(1)
+  await user.selectOptions(provider, 'Sybil')
+  expect(model).toHaveValue('')
+  expect(submit).toBeDisabled()
+  expect(within(model).queryByText('Local')).not.toBeInTheDocument()
+  await user.selectOptions(model, 'Shared')
+  await user.click(submit)
+  await waitFor(() => expect(sent).toMatchObject({ provider_id: 8, model_id: 3 }))
 })

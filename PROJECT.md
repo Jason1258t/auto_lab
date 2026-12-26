@@ -19,7 +19,7 @@ static checks and creative writing.
 2. Share a copy with a workspace or publish a reviewed revision to the
    community. Neither action implies the other. The signed-in catalog
    is separate from the feed of finished works.
-3. Choose a runnable pipeline, provider/model, reviewer and optional
+3. Choose a runnable pipeline, provider, one of its models, reviewer and optional
    workspace resources when creating a task. A skill supplies instructions.
    Context supplies reference material. Modules supply external services.
 4. Workers run versioned steps and record attempts, results and usage.

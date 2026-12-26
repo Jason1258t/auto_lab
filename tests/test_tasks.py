@@ -38,6 +38,7 @@ async def new_task(
         "title": "Why is the sky blue?",
         "input": "Explain Rayleigh scattering with sources.",
         "pipeline_id": catalog.pipeline_id,
+        "provider_id": 1,
         "model_id": catalog.model_id,
         **extra,
     }
@@ -241,3 +242,37 @@ async def test_failed_task(
         "task_not_cancellable"
     )
     assert (await client.delete(f"{API}/tasks/{task_id}", headers=ann.headers)).status_code == 204
+
+
+async def test_workspace_provider_and_model_must_match(client, make_user, catalog, db):
+    from autolab.db.models import Model, ModelProvider
+
+    owner = await make_user("owner")
+    ws = await workspace(client, owner)
+    provider = ModelProvider(name="Alternate", adapter="openai_compatible")
+    db.add(provider)
+    await db.flush()
+    model = Model(provider_id=provider.id, name="test-model", context_length=4096)
+    db.add(model)
+    await db.commit()
+    pair = {"provider_id": provider.id, "model_id": model.id}
+    result = await client.get(
+        f"{API}/models",
+        params={"workspace_id": ws, "provider_id": provider.id},
+        headers=owner.headers,
+    )
+    assert [row["id"] for row in result.json()] == [model.id]
+    mismatch = await new_task(client, ws, owner, catalog, provider_id=provider.id)
+    assert mismatch.status_code == 422 and code(mismatch) == "model_provider_mismatch"
+    created = await new_task(client, ws, owner, catalog, **pair)
+    assert created.json()["provider_id"] == provider.id
+    url = f"{API}/tasks/{created.json()['id']}"
+    for invalid in [{"provider_id": 1}, {"model_id": catalog.model_id}, pair | {"provider_id": 1}]:
+        bad = await client.patch(url, json=invalid, headers=owner.headers)
+        assert bad.status_code == 422 and code(bad) == "model_provider_mismatch"
+    updated = await client.patch(
+        url, json={"provider_id": 1, "model_id": catalog.model_id}, headers=owner.headers
+    )
+    assert updated.json()["provider_id"] == 1
+    assert (await client.post(f"{url}/queue", headers=owner.headers)).json()["provider_id"] == 1
+    assert (await client.patch(url, json=pair, headers=owner.headers)).status_code == 409

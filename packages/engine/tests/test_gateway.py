@@ -84,3 +84,21 @@ def test_timeout_follows_the_learned_speed() -> None:
     # (1000 / 100 + 900 / 5) x 2 + 120 s to load the model
     assert speed.timeout(1000, 900) == 500.0
     assert speed.timeout(10, 10) == 124.2
+
+
+async def test_gateway_protocol_selection_and_rate_limit():
+    import pytest
+
+    from autolab_engine.gateway import RateLimited, make_adapters
+
+    assert not make_adapters(1, protocols=set())
+    assert set(make_adapters(1, protocols={"openai_compatible"})) == {"openai_compatible"}
+    with pytest.raises(ValueError):
+        make_adapters(1, protocols={"unknown"})
+    adapter = OllamaAdapter(
+        1,
+        transport=httpx.MockTransport(lambda _: httpx.Response(429, headers={"Retry-After": "11"})),
+    )
+    with pytest.raises(RateLimited) as caught:
+        await adapter.generate(GenerateRequest(model="test", base_url=None, messages=[]))
+    assert caught.value.retry_after == 11

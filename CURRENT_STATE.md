@@ -2,7 +2,33 @@
 
 Last updated 2026-12-26.
 
-## Registered workers and private control · local branch, no deployment
+## Workspace provider selection · local branch, no deployment
+
+- The workspace task form selects a provider first. The model list uses
+  that provider ID and includes only available models. The same controls
+  work on draft edits. Only task editors see the current provider and
+  model names on the task page while the workspace has access.
+- Task creation now requires `provider_id` and `model_id`. Send both to
+  change the selection on a draft. The API checks workspace grants and
+  rejects mismatched IDs. The model FK still determines the provider.
+  There is no schema change after 0015.
+- Control handles all provider protocols by default. A worker can run
+  with no provider endpoint, GPU or provider key. Explicit worker-side
+  placement matches provider ID, protocol and model. This replaces the
+  previous Ollama-specific message and single model list. Personal keys
+  stay behind control. Deploy API, web, control and worker protocol v2
+  together. See [settings and upgrade notes](docs/DISPATCH.md#provider-selection-and-placement).
+- Passed 230 Python tests including quality and 120 UI tests. Typecheck,
+  lint and build passed with existing Fast Refresh and bundle warnings.
+  A worker without provider endpoints or GPU telemetry completed all
+  three search_plan steps through a simulated remote Ollama API with a
+  catalog requirement of 99,999 MiB VRAM. Separate tests used simulated
+  NVIDIA and Sybil responses and a worker-side compatible chat adapter.
+  No live model traffic, image build, CI or deployment.
+- Next, verify the provider catalog, limits and worker telemetry on a
+  private multi-host installation with the intended endpoints.
+
+## Earlier registered workers and private control · protocol v1
 
 - This replaces the direct worker storage access in the earlier delivery
   entry below. Keep migration 0015. Start API, one `autolab-control`

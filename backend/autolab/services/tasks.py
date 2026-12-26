@@ -7,7 +7,7 @@ The coordinator and reviews move a task further (later steps).
 """
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -50,6 +50,7 @@ class TaskView:
     task: Task
     pipeline_name: str
     version_name: str
+    provider_id: int
 
 
 def task_not_found(task_id: int) -> AppError:
@@ -58,7 +59,8 @@ def task_not_found(task_id: int) -> AppError:
 
 def _view_query():
     return (
-        select(Task, Pipeline.name, PipelineVersion.version_name)
+        select(Task, Pipeline.name, PipelineVersion.version_name, Model.provider_id)
+        .join(Model, Model.id == Task.model_id)
         .join(PipelineVersion, PipelineVersion.id == Task.pipeline_version_id)
         .join(Pipeline, Pipeline.id == PipelineVersion.pipeline_id)
     )
@@ -73,14 +75,14 @@ async def load_task(
     row = (await db.execute(_view_query().where(Task.id == task_id))).first()
     if row is None:
         raise task_not_found(task_id)
-    task, pipeline_name, version_name = row
+    task = row.Task
     try:
         access = await load_access(db, task.workspace_id, user)
     except AppError:
         raise task_not_found(task_id) from None
     if not access.can_see_inside:
         raise task_not_found(task_id)
-    return TaskView(task, pipeline_name, version_name), access
+    return TaskView(*row), access
 
 
 async def list_tasks(
@@ -198,14 +200,19 @@ async def preview_inputs(
     return pipeline, options
 
 
-async def check_model(db: AsyncSession, model_id: int, workspace_id: int) -> None:
+async def check_model(
+    db: AsyncSession, model_id: int, workspace_id: int, provider_id: int | None = None
+) -> int:
     model = await db.scalar(
         select(Model).where(Model.id == model_id, visible_provider(workspace_id))
     )
     if model is None:
         raise AppError(404, "model_not_found", f"Model {model_id} not found")
+    if provider_id is not None and model.provider_id != provider_id:
+        raise AppError(422, "model_provider_mismatch", "Choose a model from the selected provider")
     if not model.available:
         raise AppError(409, "model_unavailable", f"Model {model.name} is not available")
+    return model.provider_id
 
 
 async def _check_reviewer(db: AsyncSession, access: WorkspaceAccess, user_id: int | None) -> None:
@@ -228,6 +235,7 @@ async def create_task(
     title: str,
     input: str,
     pipeline_id: int,
+    provider_id: int,
     model_id: int,
     reviewer_id: int | None,
     reviewer_given: bool,
@@ -240,7 +248,7 @@ async def create_task(
     user = access.user
     assert user is not None  # require_task_editor needs a logged-in user
     version = await _newest_version(db, pipeline_id)
-    await check_model(db, model_id, access.workspace.id)
+    await check_model(db, model_id, access.workspace.id, provider_id)
     if not reviewer_given:
         reviewer_id = user.id
     await _check_reviewer(db, access, reviewer_id)
@@ -262,7 +270,7 @@ async def create_task(
     await db.commit()
     await db.refresh(task)
     pipeline = await db.get(Pipeline, pipeline_id)
-    return TaskView(task, pipeline.name, version.version_name)
+    return TaskView(task, pipeline.name, version.version_name, provider_id)
 
 
 async def update_task(
@@ -273,6 +281,8 @@ async def update_task(
     require_task_editor(access)
     require_not_archived(access)
     task = await lock_task(db, view.task.id)
+    if ("provider_id" in changes) != ("model_id" in changes):
+        raise AppError(422, "model_provider_mismatch", "Send both provider_id and model_id")
     content = {"title", "input", "model_id"} & changes.keys()
     if content and task.status != TaskStatus.DRAFT:
         raise AppError(409, "task_not_draft", "Only a draft can be edited")
@@ -281,7 +291,11 @@ async def update_task(
             raise AppError(409, "task_finished", "The task is finished")
         await _check_reviewer(db, access, changes["reviewer_id"])
     if "model_id" in changes:
-        await check_model(db, changes["model_id"], task.workspace_id)
+        provider = await check_model(
+            db, changes["model_id"], task.workspace_id, changes["provider_id"]
+        )
+        view = replace(view, provider_id=provider)
+        changes = {key: value for key, value in changes.items() if key != "provider_id"}
     for field, value in changes.items():
         setattr(task, field, value)
     await db.commit()
@@ -302,7 +316,8 @@ async def queue(db: AsyncSession, view: TaskView, access: WorkspaceAccess) -> Ta
     await lock_task(db, view.task.id)
     if view.task.status != TaskStatus.DRAFT:
         raise AppError(409, "task_not_draft", "Only a draft can be queued")
-    await check_model(db, view.task.model_id, view.task.workspace_id)
+    provider = await check_model(db, view.task.model_id, view.task.workspace_id)
+    view = replace(view, provider_id=provider)
     view.task.status = TaskStatus.QUEUED
     await db.commit()
     return view

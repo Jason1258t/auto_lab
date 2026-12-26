@@ -76,7 +76,7 @@ export function TaskGuide({ heading, context, hasTitle, hasInput }: {
     }
     if (context.previewError) return t('task.unavailable')
     if (context.attached) return t('taskGuide.attached')
-    if (!context.model) return t('task.beforeQueue')
+    if (!context.model) return t('task.chooseProviderModel')
     return t('taskGuide.ready', { model: context.model })
   }
 

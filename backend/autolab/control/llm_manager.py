@@ -27,8 +27,14 @@ from autolab.gateway_store import GatewayStore, StoreError
 from autolab.logstore import LogStore
 from autolab.services.gateways import endpoints
 from autolab_engine.budget import Speed, add_model_budget, estimate_tokens, fit_to_window
-from autolab_engine.gateway import Adapter, GatewayError, GenerateRequest, Message
-from autolab_engine.gateway.chat import ChatAdapter, RateLimited
+from autolab_engine.gateway import (
+    Adapter,
+    ChatAdapter,
+    GatewayError,
+    GenerateRequest,
+    Message,
+    RateLimited,
+)
 from autolab_engine.llm import CallResult, LlmCallFailed, PromptTooLong, parse_answer
 
 log = logging.getLogger(__name__)
@@ -147,7 +153,16 @@ class LlmManager:
 
         key = None
         adapter = self.adapters.get(provider.adapter)
-        if job.lease and provider.adapter == "ollama":
+        if job.lease and job.lease.worker_api:
+            if (
+                account
+                or provider.secret_id
+                or provider.adapter != job.lease.worker_api
+                or not job.lease.peer.supports(provider.id, provider.adapter, model.name)
+            ):
+                message = "Provider configuration changed during this task"
+                await self._set_status(job.call_id, LlmCallStatus.FAILED, error=message)
+                raise LlmCallFailed(message)
             adapter = job.lease.peer
         if account:
             # Resolve each call again. A key may have changed since the previous step.
@@ -199,8 +214,7 @@ class LlmManager:
             secret_id=provider.secret_id,
             messages=job.messages,
             schema=job.schema,
-            # The context window from the catalog. Without it Ollama uses
-            # its own default and silently cuts longer prompts.
+            # Adapters can use the catalog window to avoid silent truncation.
             params={**params, "context_length": model.context_length},
             timeout_seconds=self.speeds.setdefault(model_id, Speed()).timeout(
                 prompt_tokens, params.get("max_tokens")

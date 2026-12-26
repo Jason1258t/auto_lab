@@ -5,6 +5,8 @@ GenerateRequest; the adapter of the model's provider answers.
 """
 
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from typing import Any, Protocol
 
 from autolab_engine.enums import FinishReason
@@ -54,6 +56,20 @@ class GenerateResult:
 
 class GatewayError(Exception):
     """The provider could not answer (down, timeout, bad model name)."""
+
+
+class RateLimited(GatewayError):
+    def __init__(self, header: str):
+        super().__init__("provider HTTP 429")
+        try:
+            delay = (
+                int(header)
+                if header.isdecimal()
+                else (parsedate_to_datetime(header) - datetime.now(UTC)).total_seconds()
+            )
+        except (ValueError, TypeError, OverflowError):
+            delay = 60
+        self.retry_after = max(1, min(86400, delay))
 
 
 class Adapter(Protocol):

@@ -52,11 +52,11 @@ flowchart TD
   routes -->|Write and revoke keys| vault["OpenBao"]
   manager -->|Resolve personal key| vault
   runner <-->|Private WebSocket| engine["Worker / autolab_engine"]
-  engine --> ollama["Local Ollama"]
   engine -->|Model request over WebSocket| manager["Control / LlmManager"]
   manager --> sql
   manager --> logs["LogStore / Mongo or files"]
-  manager -->|Adapter| model["Compatible chat / Anthropic"]
+  manager -->|Model gateway| model["Selected provider / Ollama, NVIDIA, Sybil or another API"]
+  engine -.->|Optional registered endpoint| model
   runner -->|selected resources| modules["Skills / context / approved MCP"]
   engine -->|Services| web["HTTP client and DNS resolver"]
   runner --> assembly["assemble_work / DB and files"]
@@ -81,7 +81,7 @@ sequenceDiagram
   participant W as Control
   participant E as Registered worker
   participant R as Reviewer
-  U->>A: Create and queue task
+  U->>A: Choose provider, then model, create and queue task
   A->>D: Save model and pipeline version
   A->>J: Publish queued task to provider pool
   E->>W: Register and send telemetry
@@ -134,7 +134,7 @@ review. Treat fetched text as data. Keep model steps small and structured.
    `compose.server.yaml` to match it. Set DATABASE_URL, JWT_SECRET,
    COOKIE_SECURE and CORS_ORIGINS for the actual origin and transport.
    Use container DNS for MONGO_URL and SEARXNG_URL. Check the provider
-   base URL from the worker. Loopback inside a container is that container.
+   base URL from control or the assigned worker for worker endpoints. Loopback inside a container is that container.
 3. Keep the same mounted paths and ownership (UID 1000). Restore PostgreSQL,
    data including uploaded YAML, and the selected log store together.
    A PostgreSQL 17 dump needs a restore test before targeting 16.

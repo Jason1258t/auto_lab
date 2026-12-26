@@ -17,7 +17,7 @@ from autolab.control.remote import Peer
 from autolab.control.scheduler import Registry, Window
 from autolab.db.models import Model
 from autolab.wire import TTL, Registration, Stats
-from autolab_engine.gateway.chat import RateLimited
+from autolab_engine.gateway import RateLimited
 
 
 def test_worker_imports_without_storage_or_backend_settings(tmp_path):
@@ -42,11 +42,11 @@ for name in ('sqlalchemy', 'psycopg', 'pymongo', 'autolab.db', 'autolab.config',
 
 def registration(name, cpu=5, ram=8000, vram=4000):
     return dict(
-        version=1,
+        version=2,
         worker_id=name,
         pool="default",
         token="x" * 32,
-        models=["local"],
+        providers={1: {"api": "openai_compatible", "models": ["local"]}},
         stats=dict(ram_mb=ram, vram_mb=vram, cpu_percent=cpu),
     )
 
@@ -86,6 +86,7 @@ async def test_auth_duplicate_stale_turn_and_telemetry(settings, tmp_path):
 
 def test_capacity_telemetry_and_shared_gateway(settings):
     settings.pool_limits = {"default": 2}
+    settings.worker_provider_ids = {1}
     settings.gateway_limits = {1: GatewayLimit(concurrent=1, rpm=1)}
     registry = Registry(settings)
     for node in [
@@ -102,7 +103,7 @@ def test_capacity_telemetry_and_shared_gateway(settings):
     cloud = Model(provider_id=2, ram_mb=99999, name="cloud")
 
     def reserve(task, m=model):
-        return registry.reserve("default", task, m, "ollama" if m == model else "anthropic")
+        return registry.reserve("default", task, m, "openai_compatible" if m == model else "ollama")
 
     model.name = "missing"
     assert not reserve(1)
@@ -145,3 +146,33 @@ async def test_cancel_wakes_only_affected_rate_wait(settings):
     await registry.on_cancel(SimpleNamespace(data=b'{"task_id": 9}'))
     await asyncio.wait_for(lease.wait_for_quota(), 1)
     assert not lease.window.try_start()
+
+
+def test_provider_identity_is_independent_of_api_and_gpu(settings):
+    settings.worker_provider_ids = {1, 2}
+    registry = Registry(settings)
+    registry.peers["cpu"] = Peer(Registration.model_validate(registration("cpu", vram=None)), None)
+    model = Model(provider_id=1, name="local", vram_mb=0)
+    assert not registry.reserve("default", 1, model, "ollama")
+    model.provider_id = 2
+    assert not registry.reserve("default", 1, model, "openai_compatible")
+    model.provider_id = 1
+    lease = registry.reserve("default", 1, model, "openai_compatible")
+    assert lease.worker_api == "openai_compatible"
+    registry.release(lease)
+    model.vram_mb = 8000
+    assert not registry.reserve("default", 1, model, "openai_compatible")
+    # Keyed requests always use the backend, even if an endpoint is advertised.
+    lease = registry.reserve("default", 1, model, "openai_compatible", keyed=True)
+    assert lease.worker_api is None
+    registry.release(lease)
+    # A remote Ollama server does not need worker VRAM or an installed model.
+    model.provider_id = 3
+    assert registry.reserve("default", 1, model, "ollama").worker_api is None
+
+
+def test_generic_worker_does_not_probe_gpu(monkeypatch):
+    from autolab.worker import telemetry
+
+    monkeypatch.setattr(telemetry, "free_vram", lambda: pytest.fail("unexpected GPU probe"))
+    assert telemetry.sample().vram_mb is None

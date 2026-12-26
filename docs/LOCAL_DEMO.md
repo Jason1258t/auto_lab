@@ -216,7 +216,8 @@ without downloads. This rehearsal is still required.
 ```text
 Browser -> FastAPI API -> PostgreSQL <- control
                +---- JetStream ----------+
-               |                         |-> worker -> engine -> Ollama
+               |                         |-> worker -> engine
+               |                         |-> model gateway -> provider
                |                         |-> SearxNG -> public web
                +---- MongoDB logs -------+
                +---- data/ files --------+
@@ -256,7 +257,7 @@ Browser -> FastAPI API -> PostgreSQL <- control
 | `migrations/versions/` | Schema source of truth; current head 0014 |
 | `workbench_schema.sql`, `workbench_schema.dbml`, `er_diagram.md` | Schema snapshots and diagram |
 | `backend/autolab/control/` | Queue, runner, model manager, recovery, assembly |
-| `backend/autolab/worker/` | Registration, telemetry, step execution and Ollama |
+| `backend/autolab/worker/` | Registration, telemetry, step execution and model client |
 | `packages/engine/src/autolab_engine/` | Pipeline parser, step kinds, gateway, web fetch, budgets |
 | `pipelines/` | Versioned runnable YAML scenarios |
 | `frontend/src/` | app -> pages -> widgets -> features -> entities -> shared |

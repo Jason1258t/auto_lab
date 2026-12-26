@@ -29,6 +29,7 @@ const TASK: Task = {
   pipeline_name: 'research',
   pipeline_version: '1.0.0',
   pipeline_version_id: 1,
+  provider_id: 1,
   model_id: 1,
   created_by: 1,
   reviewer_id: null,
