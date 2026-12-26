@@ -17,15 +17,20 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   DialogTrigger,
   FormError,
   FormField,
   SelectField,
 } from '@/shared/ui'
+import { TaskGuide, type GuideContext } from './TaskGuide'
 
 type Values = { title: string; input: string }
+
+// Keep initial focus on the title without opening the keyboard on touch screens.
+function initialFocus(method: string) {
+  const title = document.getElementById('task-title')
+  return method === 'touch' ? title?.closest<HTMLElement>('[role="dialog"]') : title
+}
 
 /** Title and task text, the error, and the submit button. The form is
  *  mounted only while the dialog is open, so it starts fresh each time. */
@@ -33,6 +38,7 @@ function TaskFormBody(props: {
   title: string
   submitLabel: string
   initial: Values
+  guide: GuideContext
   save: (values: Values) => Promise<unknown>
   onDone: () => void
   extra?: ReactNode
@@ -40,18 +46,18 @@ function TaskFormBody(props: {
 }) {
   const { t } = useTranslation()
   const [values, setValues] = useState(props.initial)
+  const hasTitle = Boolean(values.title.trim())
+  const hasInput = Boolean(values.input.trim())
+  const ready = hasTitle && hasInput && props.ready !== false
   const mutation = useMutation({ mutationFn: props.save, onSuccess: props.onDone })
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    if (!values.title.trim() || !values.input.trim() || props.ready === false) return
+    if (!ready) return
     mutation.mutate({ title: values.title.trim(), input: values.input.trim() })
   }
   return (
     <form onSubmit={onSubmit} className="grid gap-4">
-      <DialogHeader>
-        <DialogTitle>{props.title}</DialogTitle>
-        <p className="text-sm text-muted-foreground">{t('task.beforeQueue')}</p>
-      </DialogHeader>
+      <TaskGuide heading={props.title} context={props.guide} hasTitle={hasTitle} hasInput={hasInput} />
       <FormField
         id="task-title"
         label={t('task.titleField')}
@@ -71,10 +77,7 @@ function TaskFormBody(props: {
       {props.extra}
       <FormError error={mutation.isError ? errorText(mutation.error) : null} />
       <DialogFooter>
-        <Button
-          type="submit"
-          disabled={mutation.isPending || props.ready === false || !values.title.trim() || !values.input.trim()}
-        >
+        <Button type="submit" disabled={mutation.isPending || !ready}>
           {props.submitLabel}
         </Button>
       </DialogFooter>
@@ -181,6 +184,7 @@ function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: (
   const [modelId, setModelId] = useState('')
   const [reviewerId, setReviewerId] = useState('')
   const pipeline = pipelineId || pipelineOptions[0]?.value || ''
+  const selectedPipeline = pipelines.data?.find((p) => String(p.id) === pipeline)
   const preview = useInputPreview(workspace.id, Number(pipeline))
   const required =
     preview.data?.inputs.filter((slot) => slot.required && !slot.choices.some((id) => ids.includes(id))) ?? []
@@ -209,6 +213,15 @@ function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: (
       title={t('task.inWorkspace', { name: workspace.name })}
       submitLabel={t('task.create')}
       initial={{ title: '', input: '' }}
+      guide={{
+        pipeline: selectedPipeline?.name,
+        loading: loading || preview.isLoading,
+        missing,
+        required: required[0],
+        previewError: preview.isError,
+        attached: ids.length > 0,
+        model: modelOptions.find((option) => option.value === model)?.label,
+      }}
       save={save}
       onDone={onDone}
       ready={!loading && !missing && !preview.isLoading && !required.length}
@@ -223,7 +236,7 @@ function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: (
               setIds([])
             }}
             options={pipelineOptions}
-            hint={pipelines.data?.find((p) => String(p.id) === pipeline)?.description ?? undefined}
+            hint={selectedPipeline?.description ?? undefined}
           />
           <div className="grid gap-4 sm:grid-cols-2">
             <SelectField
@@ -278,7 +291,7 @@ export function CreateTaskButton({ workspace }: { workspace: Workspace }) {
           </Button>
         }
       />
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
+      <DialogContent initialFocus={initialFocus} className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
         {open && <CreateTaskForm workspace={workspace} onDone={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
@@ -297,12 +310,13 @@ export function EditTaskButton({ task }: { task: TaskDetail }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button variant="outline">{t('workspace.edit')}</Button>} />
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+      <DialogContent initialFocus={initialFocus} className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
         {open && (
           <TaskFormBody
             title={t('task.editTitle')}
             submitLabel={t('workspace.save')}
             initial={{ title: task.title, input: task.input }}
+            guide={{ editing: true, pipeline: task.pipeline_name }}
             save={save}
             onDone={() => setOpen(false)}
           />
