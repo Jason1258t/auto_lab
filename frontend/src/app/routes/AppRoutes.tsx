@@ -1,7 +1,8 @@
-import { Route, Routes } from 'react-router'
+import { Navigate, Route, Routes, useSearchParams } from 'react-router'
 
 import { AdminPage } from '@/pages/admin'
 import { FeedPage } from '@/pages/feed'
+import { HomePage } from '@/pages/home'
 import { LibraryPage } from '@/pages/library'
 import { LoginPage } from '@/pages/login'
 import { NotFoundPage } from '@/pages/not-found'
@@ -15,6 +16,11 @@ import { WorkspacesPage } from '@/pages/workspaces'
 
 import { AppLayout, RequireAuth, WaitForSession } from '../layouts/AppLayout'
 
+function StartPage() {
+  const [params] = useSearchParams()
+  return params.has('scope') ? <Navigate replace to={'/workspaces?' + params} /> : <HomePage />
+}
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -27,7 +33,7 @@ export function AppRoutes() {
           </RequireAuth>
         }
       >
-        <Route index element={<WorkspacesPage />} />
+        <Route path="/workspaces" element={<WorkspacesPage />} />
         <Route path="/library" element={<LibraryPage />} />
         <Route path="/tasks/:taskId" element={<TaskPage />} />
         <Route path="/admin" element={<AdminPage />} />
@@ -40,13 +46,15 @@ export function AppRoutes() {
           </WaitForSession>
         }
       >
+        <Route index element={<StartPage />} />
+        <Route path="/labs" element={<WorkspacesPage publicOnly />} />
         <Route path="/workspaces/:workspaceId" element={<WorkspacePage />} />
         <Route path="/works/:taskId" element={<WorkPage />} />
         <Route path="/feed" element={<FeedPage />} />
         <Route path="/publications/:publicationId" element={<PublicationPage />} />
         <Route path="/publishers/:publisherId" element={<PublisherPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
-      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )
 }

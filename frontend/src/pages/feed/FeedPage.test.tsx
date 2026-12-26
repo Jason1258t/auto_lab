@@ -122,3 +122,20 @@ test('anyone reads the feed and a publisher page without login', async () => {
   expect(await screen.findByText('Notes about the sky.')).toBeInTheDocument()
   expect(asked).toEqual([null, '4'])
 })
+
+test('publication search includes newly loaded pages and supports list view', async () => {
+  const user = userEvent.setup()
+  const page = Array.from({ length: 50 }, (_, id) => ({ ...DETAIL, id, title: 'Paper ' + id }))
+  server.use(http.get(`${API}/publications`, ({ request }) =>
+    HttpResponse.json(new URL(request.url).searchParams.get('offset') === '50'
+      ? [{ ...DETAIL, id: 101, title: 'Rainfall' }] : page),
+  ))
+  renderApp('/feed')
+  await user.click(await screen.findByRole('button', { name: 'List view' }))
+  expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'true')
+  await user.type(screen.getByRole('searchbox'), 'rain')
+  expect(screen.getByRole('status')).toHaveTextContent('No matching publications')
+  await user.click(screen.getByRole('button', { name: 'Load more' }))
+  expect(await screen.findByRole('link', { name: 'Rainfall' })).toHaveAttribute('href', '/publications/101')
+  expect(screen.queryByText('Paper 1')).toBeNull()
+})

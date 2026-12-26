@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { api, call, type components } from '@/shared/api'
+import { usePagedList } from '@/shared/lib/usePagedList'
 
 export type Workspace = components['schemas']['WorkspaceOut']
 export type WorkspaceScope = 'mine' | 'public' | 'free'
@@ -16,6 +17,18 @@ export const workspaceKeys = {
   detail: (id: number) => ['workspaces', 'detail', id] as const,
 }
 
+export function useInputPreview(workspaceId: number, pipelineId: number) {
+  return useQuery({
+    queryKey: ['resources', workspaceId, 'inputs', pipelineId],
+    enabled: workspaceId > 0 && pipelineId > 0,
+    retry: false,
+    staleTime: 0,
+    queryFn: () => call(api.GET('/api/v1/workspaces/{workspace_id}/pipelines/{pipeline_id}/inputs', {
+      params: { path: { workspace_id: workspaceId, pipeline_id: pipelineId } },
+    })),
+  })
+}
+
 export function useResources(id: number) {
   return useQuery({
     queryKey: ['resources', id],
@@ -27,10 +40,9 @@ export function useResources(id: number) {
 }
 
 export function useWorkspaces(scope: WorkspaceScope) {
-  return useQuery({
-    queryKey: workspaceKeys.list(scope),
-    queryFn: () => call(api.GET('/api/v1/workspaces', { params: { query: { scope } } })),
-  })
+  return usePagedList<Workspace>(workspaceKeys.list(scope), (page) =>
+    call(api.GET('/api/v1/workspaces', { params: { query: { scope, ...page } } })),
+  )
 }
 
 export function useWorkspace(id: number) {

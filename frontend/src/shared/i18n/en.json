@@ -7,15 +7,13 @@
     "authorSearch": "Search by author",
     "starred": "Starred",
     "giveStar": "Star",
-    "star": "Star {{name}}",
-    "unstar": "Unstar {{name}}",
     "sort": "Sort packages",
     "recent": "Recently published",
     "mostStars": "Most stars",
     "noMatch": "No packages match these filters.",
     "editPackage": "Edit package",
     "packageTitle": "Public title",
-    "description": "Description",
+    "description": "Save instructions, reference material and workflows for your team.",
     "savePackage": "Save package details",
     "updateHint": "To update the content, publish a higher personal revision with the same type and original name “{{name}}”. The package keeps its stars.",
     "publisher": "Published by {{displayName}} (@{{author}})",
@@ -63,21 +61,44 @@
     "selectHint": "Skills and context go to the selected model. A search module receives queries. Choose up to 12 items and one search module.",
     "manage": "Open library",
     "see": "Workspace",
-    "available": "Installed resources"
+    "available": "Installed resources",
+    "search": "Search loaded items",
+    "all": "All types",
+    "filter": "Filter by type",
+    "noResults": "No matches in the loaded items.",
+    "go": "Open workspace",
+    "guides": {
+      "skill": "Give the model instructions for a specific task.",
+      "context": "Add background information for the model to use.",
+      "pipeline": "Define the steps of a workflow. An admin must import it before it can run.",
+      "mcp_context": "Describe a tool that supplies reference material.",
+      "mcp_search": "Describe a tool that finds sources."
+    },
+    "versionShort": "v{{version}}",
+    "removeStar": "Unstar",
+    "match": "Match a pipeline input (optional)",
+    "input": "Use this input name for the workspace copy",
+    "original": "Keep the original name",
+    "legacy": "This version accepts resources without matching names.",
+    "copyName": "Workspace copy · {{name}}"
   },
   "common": {
     "retry": "Try again",
     "loading": "Loading…",
     "cancel": "Cancel",
     "close": "Close",
-    "done": "Done"
+    "done": "Done",
+    "loaded": "Filters apply to loaded items."
   },
   "nav": {
     "workspaces": "Workspaces",
     "library": "Library",
     "logout": "Log out",
-    "feed": "Feed",
-    "admin": "Admin"
+    "feed": "Publications",
+    "admin": "Admin",
+    "home": "Home",
+    "skip": "Skip to content",
+    "labs": "Public labs"
   },
   "theme": {
     "light": "Light theme",
@@ -120,7 +141,9 @@
     "private": "Private",
     "archived": "Archived",
     "owner": "Owner",
-    "free": "Free to take"
+    "free": "Free to take",
+    "description": "Manage your projects and discover labs that share their work.",
+    "publicHint": "Explore open projects and read the work their teams have accepted."
   },
   "workspace": {
     "name": "Name",
@@ -192,7 +215,11 @@
   },
   "tasks": {
     "title": "Tasks",
-    "empty": "No tasks yet."
+    "empty": "No tasks yet.",
+    "search": "Search by title or pipeline",
+    "all": "All statuses",
+    "status": "Filter by status",
+    "noMatch": "No matching tasks. Change the status or search text."
   },
   "taskStatus": {
     "draft": "Draft",
@@ -231,7 +258,23 @@
     "stepNumber": "Step {{n}}",
     "notFound": "This task does not exist, or you have no access to it.",
     "nobody": "nobody",
-    "userNumber": "user {{id}}"
+    "userNumber": "user {{id}}",
+    "beforeQueue": "Save a draft first. You can check the steps before you queue it.",
+    "inWorkspace": "New task in {{name}}",
+    "jumpReview": "Go to review",
+    "jumpSteps": "View steps",
+    "jumpResult": "Read result",
+    "expand": "Expand step logs",
+    "compact": "Show steps alongside the result",
+    "inputs": "Accepted inputs and steps",
+    "noInputs": "No matching inputs in this pipeline.",
+    "any": "Any name",
+    "required": "(required)",
+    "used": "Used in {{steps}}",
+    "limit": "Up to {{limit}} characters",
+    "mismatch": "Not compatible with this pipeline. Check the type, name and length.",
+    "missing": "Choose the required workspace resources · {{names}}",
+    "unavailable": "Input preview unavailable. Resources will be checked when you save."
   },
   "duration": {
     "seconds": "{{n}} s",
@@ -285,7 +328,10 @@
     "unsourced_one": "{{count}} sentence has no source. Check it before you accept the work.",
     "unsourced_other": "{{count}} sentences have no source. Check them before you accept the work.",
     "notFound": "This work does not exist, or you have no access to it.",
-    "backToWorkspace": "Workspace"
+    "backToWorkspace": "Workspace",
+    "large": "Large text",
+    "readTime": "{{minutes}} min read",
+    "contents": "In this article"
   },
   "review": {
     "title": "Review",
@@ -308,11 +354,15 @@
     "submit": "Publish"
   },
   "feed": {
-    "title": "Feed",
-    "text": "Published works. Every claim has a source and an exact quote.",
+    "title": "Publications",
+    "text": "Research, articles and code shared by the AutoLab community.",
     "empty": "Nothing is published yet.",
     "notFound": "This publication does not exist (or was removed).",
-    "publisherNotFound": "This publisher does not exist."
+    "publisherNotFound": "This publisher does not exist.",
+    "search": "Search by title, description or publisher",
+    "grid": "Grid view",
+    "list": "List view",
+    "noMatch": "No matching publications. Try another title or publisher."
   },
   "activity": {
     "title": "Activity",
@@ -344,7 +394,7 @@
   },
   "errors": {
     "resource_exists": "This name and revision are already in use.",
-    "invalid_resources": "Check the selected resources and choose only one search module.",
+    "invalid_resources": "Check the accepted names and lengths. Choose one revision per input and at most one search module.",
     "network": "The server cannot be reached. Try again in a moment.",
     "invalid_credentials": "Wrong email or password.",
     "email_taken": "This email is already registered.",
@@ -458,7 +508,8 @@
     "revoked": "User {{id}} is not an admin any more.",
     "removePublication": "Remove from the feed",
     "removePublicationTitle": "Remove “{{title}}” from the feed?",
-    "removePublicationText": "The publication is deleted. The work stays in its workspace."
+    "removePublicationText": "The publication is deleted. The work stays in its workspace.",
+    "description": "Manage the models, providers and pipelines available to this installation."
   },
   "pipelines": {
     "text": "A pipeline is a YAML file with the steps of a task type (guide: docs/PIPELINES.md). Built-in versions come from the repository; uploaded ones from here. Versions never change: upload a new one instead.",
@@ -484,5 +535,32 @@
     "tasks_one": "{{count}} task",
     "tasks_other": "{{count}} tasks",
     "noVersions": "No version file yet."
+  },
+  "home": {
+    "title": "A shared lab for AI research",
+    "description": "Build workflows with your team, review model outputs and publish your findings with sources and quotes.",
+    "welcome": "Welcome back, {{name}}",
+    "active": "Active workspace",
+    "first": "Create a workspace to draft your first task.",
+    "recent": "Recent tasks",
+    "allTasks": "All tasks",
+    "start": "Create a task to choose a model and a pipeline. You can check every step before you run it.",
+    "explore": "Explore AutoLab",
+    "spaces": "Open a lab or explore public projects",
+    "resources": "Find skills, context and workflows",
+    "private": "Manage your private library",
+    "latest": "Latest publications",
+    "all": "View all"
+  },
+  "guide": {
+    "title": "How a research project works",
+    "draft": "Draft",
+    "draftHint": "Start in a workspace. Write your question and choose a pipeline, a model and a reviewer. Save a draft to see the plan before you run it.",
+    "run": "Run",
+    "runHint": "Queue the task and follow each step. For a research task, the model can search for sources, pull out quotes and draft a report.",
+    "review": "Review",
+    "reviewHint": "Read the report alongside the original quotes. Reviewers can accept the work or send it back with a comment for another run.",
+    "publish": "Publish",
+    "publishHint": "The workspace owner can publish an accepted work under a publisher name. The article and its sources become public. The task and its logs stay inside the workspace."
   }
 }

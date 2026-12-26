@@ -13,7 +13,7 @@ function SwitchLink({ question, to, label }: { question: string; to: string; lab
   return (
     <p className="text-center text-sm text-muted-foreground">
       {question}{' '}
-      <Link to={to} state={location.state} className="text-primary underline-offset-4 hover:underline">
+      <Link to={to} state={location.state} className="font-bold text-primary underline underline-offset-4">
         {label}
       </Link>
     </p>

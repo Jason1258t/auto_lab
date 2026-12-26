@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet, useLocation } from 'react-router'
 
@@ -25,10 +25,14 @@ export function WaitForSession({ children }: { children: ReactNode }) {
 }
 
 export function AppLayout() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    document.documentElement.scrollTop = 0
+  }, [pathname])
   return (
     <div className="min-h-svh bg-background">
       <AppHeader />
-      <main className="mx-auto max-w-5xl px-4 py-8">
+      <main id="main" tabIndex={-1} className="shell pt-6 pb-16 outline-none sm:pt-9">
         <Outlet />
       </main>
     </div>

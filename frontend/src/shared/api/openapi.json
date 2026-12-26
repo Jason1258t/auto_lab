@@ -447,6 +447,27 @@
     "title": "HTTPValidationError",
     "type": "object"
    },
+   "InputPreviewOut": {
+    "properties": {
+     "format": {
+      "title": "Format",
+      "type": "integer"
+     },
+     "inputs": {
+      "items": {
+       "$ref": "#/components/schemas/PipelineInputOut"
+      },
+      "title": "Inputs",
+      "type": "array"
+     }
+    },
+    "required": [
+     "format",
+     "inputs"
+    ],
+    "title": "InputPreviewOut",
+    "type": "object"
+   },
    "ItemIn": {
     "properties": {
      "content": {
@@ -1214,6 +1235,70 @@
      "description"
     ],
     "title": "PackageEdit",
+    "type": "object"
+   },
+   "PipelineInputOut": {
+    "properties": {
+     "choices": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Choices",
+      "type": "array"
+     },
+     "kind": {
+      "enum": [
+       "skill",
+       "context",
+       "mcp_search",
+       "mcp_context"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "max_chars": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Chars"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "required": {
+      "title": "Required",
+      "type": "boolean"
+     },
+     "steps": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Steps",
+      "type": "array"
+     }
+    },
+    "required": [
+     "kind",
+     "name",
+     "required",
+     "max_chars",
+     "steps",
+     "choices"
+    ],
+    "title": "PipelineInputOut",
     "type": "object"
    },
    "PipelineOut": {
@@ -5900,6 +5985,62 @@
     "summary": "Grant Role",
     "tags": [
      "workspaces"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/pipelines/{pipeline_id}/inputs": {
+   "get": {
+    "operationId": "preview_inputs_api_v1_workspaces__workspace_id__pipelines__pipeline_id__inputs_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "pipeline_id",
+      "required": true,
+      "schema": {
+       "title": "Pipeline Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InputPreviewOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Preview Inputs",
+    "tags": [
+     "tasks"
     ]
    }
   },

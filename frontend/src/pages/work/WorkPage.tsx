@@ -12,7 +12,7 @@ export function WorkPage() {
   const taskId = Number(useParams().taskId)
   const work = useWork(taskId)
   return (
-    <section className="grid gap-6">
+    <section className="mx-auto grid max-w-4xl gap-6">
       {work.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
       {work.isError && <FormError error={errorText(work.error)} onRetry={() => void work.refetch()} />}
       {work.data === null && <p className="text-muted-foreground">{t('work.notFound')}</p>}
@@ -22,10 +22,10 @@ export function WorkPage() {
             ← {t('work.backToWorkspace')}
           </Link>
           <header className="grid gap-1">
-            <h1 className="font-heading text-3xl font-semibold">{work.data.title}</h1>
+            <h1 className="font-serif text-3xl leading-tight font-semibold sm:text-5xl">{work.data.title}</h1>
             {work.data.summary && <p className="text-muted-foreground">{work.data.summary}</p>}
           </header>
-          <WorkView work={work.data} />
+          <WorkView title={work.data.title} work={work.data} />
         </>
       )}
     </section>

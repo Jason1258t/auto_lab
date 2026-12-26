@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Boxes, Star } from 'lucide-react'
+import { Star } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, call, errorText, type components } from '@/shared/api'
 import { Button, FormError, FormField, Input } from '@/shared/ui'
+
+import { ResourceKind } from './ResourceKind'
 
 type Release = components['schemas']['ReleaseOut']
 export type Filters = { author: string; starred: boolean; sort: 'recent' | 'stars' }
@@ -12,26 +14,45 @@ export type Filters = { author: string; starred: boolean; sort: 'recent' | 'star
 export function Search({ filters, change }: { filters: Filters; change: (filters: Filters) => void }) {
   const { t } = useTranslation()
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Input type="search" className="h-10 min-w-0 basis-60 bg-card sm:flex-1" maxLength={100}
-        value={filters.author} placeholder={t('library.authorSearch')} aria-label={t('library.authorSearch')}
-        onChange={(e) => change({ ...filters, author: e.target.value })} />
-      <Button variant="outline" aria-pressed={filters.starred}
-        onClick={() => change({ ...filters, starred: !filters.starred })}>
+    <>
+      <Input
+        type="search"
+        className="h-10 min-w-0 basis-60 bg-card sm:flex-1"
+        maxLength={100}
+        value={filters.author}
+        placeholder={t('library.authorSearch')}
+        aria-label={t('library.authorSearch')}
+        onChange={(e) => change({ ...filters, author: e.target.value })}
+      />
+      <Button
+        variant="outline"
+        aria-pressed={filters.starred}
+        onClick={() => change({ ...filters, starred: !filters.starred })}
+      >
         <Star className={filters.starred ? 'fill-primary text-primary' : ''} />
         {t('library.starred')}
       </Button>
-      <select className="h-8 rounded-lg border bg-card px-2 text-sm" aria-label={t('library.sort')}
-        value={filters.sort} onChange={(e) => change({ ...filters, sort: e.target.value as Filters['sort'] })}>
+      <select
+        className="h-10 rounded-lg border bg-card px-2 text-sm"
+        aria-label={t('library.sort')}
+        value={filters.sort}
+        onChange={(e) => change({ ...filters, sort: e.target.value as Filters['sort'] })}
+      >
         <option value="recent">{t('library.recent')}</option>
         <option value="stars">{t('library.mostStars')}</option>
       </select>
-    </div>
+    </>
   )
 }
 
-export function PackageCard({ item, open, onAuthor }: {
-  item: Release; open: () => void; onAuthor: (author: string) => void
+export function PackageCard({
+  item,
+  open,
+  onAuthor,
+}: {
+  item: Release
+  open: () => void
+  onAuthor: (author: string) => void
 }) {
   const { t } = useTranslation()
   const cache = useQueryClient()
@@ -47,23 +68,37 @@ export function PackageCard({ item, open, onAuthor }: {
     },
   })
   return (
-    <article className="flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-5">
-      <button onClick={open} className="grid flex-1 content-start gap-2 rounded-sm text-left wrap-anywhere hover:text-primary">
-        <span className="flex items-center gap-2 text-sm text-primary">
-          <Boxes size={16} />{t('library.' + item.kind)} · v{item.version}
-        </span>
+    <article className="tile flex min-w-0 flex-col gap-4 p-5">
+      <button
+        onClick={open}
+        className="grid flex-1 content-start gap-2 rounded-sm text-left wrap-anywhere hover:text-primary"
+      >
+        <ResourceKind kind={item.kind} version={item.version} />
         <span className="font-heading text-xl font-semibold">{item.title}</span>
-        {item.description && <span className="line-clamp-3 text-sm text-muted-foreground">{item.description}</span>}
+        <span className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+          {item.description ||
+            (item.kind === 'skill' || item.kind === 'context' ? item.content : t('library.guides.' + item.kind))}
+        </span>
       </button>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-        <button className="truncate text-sm text-muted-foreground hover:underline"
-          title={item.author_display_name} onClick={() => onAuthor(item.author)}>@{item.author}</button>
-        <Button size="sm" variant="outline" aria-pressed={item.starred} disabled={toggle.isPending}
-          aria-label={t(item.starred ? 'library.unstar' : 'library.star', { name: item.title })}
-          onClick={() => toggle.mutate()}>
+        <button
+          className="truncate text-sm text-muted-foreground hover:underline"
+          title={item.author_display_name}
+          onClick={() => onAuthor(item.author)}
+        >
+          @{item.author}
+        </button>
+        <Button
+          size="sm"
+          variant="outline"
+          aria-pressed={item.starred}
+          disabled={toggle.isPending}
+          onClick={() => toggle.mutate()}
+        >
           <Star className={item.starred ? 'fill-primary text-primary' : ''} />
-          {t(item.starred ? 'library.starred' : 'library.giveStar')}
-          <span className="border-l pl-2 tabular-nums">{item.star_count}</span>
+          {t(item.starred ? 'library.removeStar' : 'library.giveStar')}{' '}
+          <span className="border-l pl-2 tabular-nums">{item.star_count}</span>{' '}
+          <span className="sr-only">{item.title}</span>
         </Button>
       </div>
       {toggle.isError && <FormError error={errorText(toggle.error)} />}
@@ -77,9 +112,13 @@ export function PackageEditor({ item, close }: { item: Release; close: () => voi
   const [title, setTitle] = useState(item.title)
   const [description, setDescription] = useState(item.description)
   const save = useMutation({
-    mutationFn: () => call(api.PATCH('/api/v1/community/packages/{package_id}', {
-      params: { path: { package_id: item.package_id } }, body: { title, description },
-    })),
+    mutationFn: () =>
+      call(
+        api.PATCH('/api/v1/community/packages/{package_id}', {
+          params: { path: { package_id: item.package_id } },
+          body: { title, description },
+        }),
+      ),
     onSuccess: async () => {
       cache.removeQueries({ queryKey: ['library'], type: 'inactive' })
       await cache.invalidateQueries({ queryKey: ['library'] })
@@ -87,13 +126,34 @@ export function PackageEditor({ item, close }: { item: Release; close: () => voi
     },
   })
   return (
-    <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
-      <FormField id="package-title" label={t('library.packageTitle')} value={title} onChange={setTitle} maxLength={100} />
-      <FormField id="package-description" label={t('library.description')} value={description}
-        onChange={setDescription} maxLength={1000} required={false} multiline />
+    <form
+      className="grid gap-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        save.mutate()
+      }}
+    >
+      <FormField
+        id="package-title"
+        label={t('library.packageTitle')}
+        value={title}
+        onChange={setTitle}
+        maxLength={100}
+      />
+      <FormField
+        id="package-description"
+        label={t('library.description')}
+        value={description}
+        onChange={setDescription}
+        maxLength={1000}
+        required={false}
+        multiline
+      />
       <p className="text-sm text-muted-foreground">{t('library.updateHint', { name: item.name })}</p>
       {save.isError && <FormError error={errorText(save.error)} />}
-      <Button disabled={!title.trim() || save.isPending} type="submit">{t('library.savePackage')}</Button>
+      <Button disabled={!title.trim() || save.isPending} type="submit">
+        {t('library.savePackage')}
+      </Button>
     </form>
   )
 }

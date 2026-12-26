@@ -1,5 +1,6 @@
 // Create a workspace, or edit its name and description. Both open a dialog
 // with the same two fields.
+import { FolderPlus } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -85,7 +86,7 @@ function body(values: Values) {
   return { name: values.name.trim(), description: values.description.trim() }
 }
 
-export function CreateWorkspaceButton() {
+export function CreateWorkspaceButton({ secondary = false }: { secondary?: boolean }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -99,7 +100,7 @@ export function CreateWorkspaceButton() {
     <WorkspaceDialog
       title={t('workspace.createTitle')}
       submitLabel={t('workspace.create')}
-      trigger={<Button>{t('workspace.create')}</Button>}
+      trigger={<Button variant={secondary ? 'outline' : 'default'}><FolderPlus />{t('workspace.create')}</Button>}
       initial={{ name: '', description: '' }}
       save={save}
     />

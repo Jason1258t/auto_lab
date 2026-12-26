@@ -1,5 +1,6 @@
 // Create a task (a draft), or edit a draft. A draft runs only after
 // "Queue" on the task page, so it can be checked first.
+import { Plus } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,8 +10,8 @@ import { useModels, usePipelines } from '@/entities/catalog'
 import { useMembers } from '@/entities/member'
 import { useSession } from '@/entities/session'
 import { taskKeys, type TaskDetail } from '@/entities/task'
-import { useResources, type Workspace } from '@/entities/workspace'
-import { api, call, errorText } from '@/shared/api'
+import { useInputPreview, useResources, type Workspace } from '@/entities/workspace'
+import { api, call, errorText, type components } from '@/shared/api'
 import {
   Button,
   Dialog,
@@ -42,12 +43,14 @@ function TaskFormBody(props: {
   const mutation = useMutation({ mutationFn: props.save, onSuccess: props.onDone })
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
+    if (!values.title.trim() || !values.input.trim() || props.ready === false) return
     mutation.mutate({ title: values.title.trim(), input: values.input.trim() })
   }
   return (
     <form onSubmit={onSubmit} className="grid gap-4">
       <DialogHeader>
         <DialogTitle>{props.title}</DialogTitle>
+        <p className="text-sm text-muted-foreground">{t('task.beforeQueue')}</p>
       </DialogHeader>
       <FormField
         id="task-title"
@@ -68,7 +71,10 @@ function TaskFormBody(props: {
       {props.extra}
       <FormError error={mutation.isError ? errorText(mutation.error) : null} />
       <DialogFooter>
-        <Button type="submit" disabled={mutation.isPending || props.ready === false}>
+        <Button
+          type="submit"
+          disabled={mutation.isPending || props.ready === false || !values.title.trim() || !values.input.trim()}
+        >
           {props.submitLabel}
         </Button>
       </DialogFooter>
@@ -76,27 +82,68 @@ function TaskFormBody(props: {
   )
 }
 
-function ResourcePicker({ id, selected, change }: { id: number; selected: number[]; change: (ids: number[]) => void }) {
+function ResourcePicker({
+  id,
+  selected,
+  change,
+  preview,
+}: {
+  id: number
+  selected: number[]
+  change: (ids: number[]) => void
+  preview?: components['schemas']['InputPreviewOut']
+}) {
   const { t } = useTranslation()
   const resources = useResources(id)
   const search = resources.data?.some((r) => r.kind === 'mcp_search' && selected.includes(r.id))
   return (
     <div className="mt-3 grid gap-2 text-sm">
       <p className="text-muted-foreground">{t('library.selectHint')}</p>
+      {preview?.format === 2 && (
+        <details className="rounded-md bg-card p-3">
+          <summary className="font-semibold text-primary">{t('task.inputs')}</summary>
+          {preview.inputs.length === 0 && <p>{t('task.noInputs')}</p>}
+          <ul className="divide-y">
+            {preview.inputs.map((slot, index) => (
+              <li key={index} className="grid gap-1 py-2">
+                <strong>
+                  {slot.name ?? t('task.any')} · {t('library.' + slot.kind)} {slot.required && t('task.required')}
+                </strong>
+                {slot.max_chars && <span>{t('task.limit', { limit: slot.max_chars })}</span>}
+                <span>{t('task.used', { steps: slot.steps.join(', ') })}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {resources.isPending && <p>{t('common.loading')}</p>}
       {resources.isError && <FormError error={errorText(resources.error)} onRetry={() => void resources.refetch()} />}
       {resources.data?.length === 0 && <p>{t('library.none')}</p>}
-      {resources.data?.map((r) => (
-        <div key={r.id} className="min-w-0 rounded-lg border p-3 wrap-anywhere">
-          <label className="flex items-center gap-2">
-            <input type="checkbox" className="accent-primary" checked={selected.includes(r.id)}
-              disabled={!selected.includes(r.id) && (selected.length >= 12 || (search && r.kind === 'mcp_search'))}
-              onChange={(e) => change(e.target.checked ? [...selected, r.id] : selected.filter((n) => n !== r.id))} />
-            {r.name} · {t('library.' + r.kind)}
-          </label>
-          <p className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap text-muted-foreground">{r.content}</p>
-        </div>
-      ))}
+      {resources.data?.map((r) => {
+        const input = preview?.inputs.find((slot) => slot.choices.includes(r.id))
+        const mismatch = preview?.format === 2 && !input
+        const occupied = input?.choices.some((id) => selected.includes(id))
+        return (
+          <div key={r.id} className="min-w-0 rounded-lg border p-3 wrap-anywhere">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="accent-primary"
+                checked={selected.includes(r.id)}
+                disabled={
+                  !selected.includes(r.id) &&
+                  (mismatch || occupied || selected.length >= 12 || (search && r.kind === 'mcp_search'))
+                }
+                onChange={(e) => change(e.target.checked ? [...selected, r.id] : selected.filter((n) => n !== r.id))}
+              />
+              {r.name} · {t('library.' + r.kind)}
+            </label>
+            {mismatch && <p className="mt-1 text-chart-4">{t('task.mismatch')}</p>}
+            {input && <p className="mt-1 text-primary">{t('task.used', { steps: input.steps.join(', ') })}</p>}
+            <p className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap text-muted-foreground">{r.content}</p>
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -134,6 +181,9 @@ function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: (
   const [modelId, setModelId] = useState('')
   const [reviewerId, setReviewerId] = useState('')
   const pipeline = pipelineId || pipelineOptions[0]?.value || ''
+  const preview = useInputPreview(workspace.id, Number(pipeline))
+  const required =
+    preview.data?.inputs.filter((slot) => slot.required && !slot.choices.some((id) => ids.includes(id))) ?? []
   const model = modelId || modelOptions[0]?.value || ''
 
   const save = async (values: Values) => {
@@ -156,21 +206,58 @@ function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: (
   const missing = !pipelineOptions.length ? 'task.noPipelines' : !modelOptions.length ? 'task.noModels' : null
   return (
     <TaskFormBody
-      title={t('task.createTitle')}
+      title={t('task.inWorkspace', { name: workspace.name })}
       submitLabel={t('task.create')}
       initial={{ title: '', input: '' }}
       save={save}
       onDone={onDone}
-      ready={!loading && !missing}
+      ready={!loading && !missing && !preview.isLoading && !required.length}
       extra={
         <>
-          <SelectField id="task-pipeline" label={t('task.pipeline')} value={pipeline} onChange={setPipelineId} options={pipelineOptions} />
-          <SelectField id="task-model" label={t('task.model')} value={model} onChange={setModelId} options={modelOptions} />
-          <SelectField id="task-reviewer" label={t('task.reviewer')} value={reviewerId} onChange={setReviewerId} options={reviewerOptions} />
-          <details onToggle={(e) => setExpanded(e.currentTarget.open)}>
-            <summary className="cursor-pointer font-medium">{t('library.attached')} ({ids.length})</summary>
-            {expanded && <ResourcePicker id={workspace.id} selected={ids} change={setIds} />}
+          <SelectField
+            id="task-pipeline"
+            label={t('task.pipeline')}
+            value={pipeline}
+            onChange={(value) => {
+              setPipelineId(value)
+              setIds([])
+            }}
+            options={pipelineOptions}
+            hint={pipelines.data?.find((p) => String(p.id) === pipeline)?.description ?? undefined}
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <SelectField
+              id="task-model"
+              label={t('task.model')}
+              value={model}
+              onChange={setModelId}
+              options={modelOptions}
+            />
+            <SelectField
+              id="task-reviewer"
+              label={t('task.reviewer')}
+              value={reviewerId}
+              onChange={setReviewerId}
+              options={reviewerOptions}
+            />
+          </div>
+          <details className="rounded-lg border bg-muted/40 p-3" onToggle={(e) => setExpanded(e.currentTarget.open)}>
+            <summary className="cursor-pointer font-medium">
+              {t('library.attached')} ({ids.length})
+            </summary>
+            {expanded && preview.isLoading && <p>{t('common.loading')}</p>}
+            {expanded && !preview.isLoading && (
+              <ResourcePicker preview={preview.data} id={workspace.id} selected={ids} change={setIds} />
+            )}
           </details>
+          {required.length > 0 && (
+            <p role="status">
+              {t('task.missing', {
+                names: required.map((slot) => slot.name ?? t('library.' + slot.kind)).join(', '),
+              })}
+            </p>
+          )}
+          {preview.isError && <p className="text-muted-foreground">{t('task.unavailable')}</p>}
           {!loading && missing && <FormError error={t(missing)} />}
         </>
       }
@@ -183,8 +270,15 @@ export function CreateTaskButton({ workspace }: { workspace: Workspace }) {
   const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button>{t('task.create')}</Button>} />
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+      <DialogTrigger
+        render={
+          <Button>
+            <Plus />
+            {t('task.create')}
+          </Button>
+        }
+      />
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
         {open && <CreateTaskForm workspace={workspace} onDone={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>

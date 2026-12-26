@@ -1,7 +1,9 @@
+import { BookOpen, Type } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { formatDateTime } from '@/shared/lib/format'
-import { Alert, AlertDescription, Card, CardContent, CardHeader, CardTitle, Markdown } from '@/shared/ui'
+import { Alert, AlertDescription, Button, Card, CardContent, CardHeader, CardTitle, Markdown } from '@/shared/ui'
 
 import { unsourcedCount, type Source, type Work } from './model'
 
@@ -18,9 +20,9 @@ function Evidence({ sources }: { sources: Source[] }) {
         {sources.length === 0 && <p className="text-muted-foreground">{t('work.noSources')}</p>}
         <ol className="grid gap-4">
           {sources.map((source) => (
-            <li key={source.id} className="grid gap-2">
-              <div className="grid">
-                {source.kind === 'web' ? (
+            <li key={source.id} className="grid gap-3 border-t pt-4">
+              <div className="grid gap-1">
+                {source.kind === 'web' && /^https?:\/\//i.test(source.location) ? (
                   <a
                     href={source.location}
                     target="_blank"
@@ -38,9 +40,9 @@ function Evidence({ sources }: { sources: Source[] }) {
               </div>
               <ul className="grid gap-2">
                 {source.quotes.map((quote) => (
-                  <li key={quote.id} className="grid gap-1 border-l-2 border-primary/40 pl-3">
+                  <li key={quote.id} className="grid gap-2 rounded-r-lg border-l-2 border-primary bg-muted/50 p-4">
                     <span className="text-sm">{quote.claim}</span>
-                    <q className="text-sm text-muted-foreground italic">{quote.quote}</q>
+                    <q className="font-serif text-[15px] leading-relaxed text-muted-foreground italic">{quote.quote}</q>
                   </li>
                 ))}
               </ul>
@@ -57,12 +59,18 @@ function Evidence({ sources }: { sources: Source[] }) {
  *  used for publications, which carry the same text and sources. */
 export function WorkView({
   work,
+  title,
   forReview = true,
 }: {
   work: Pick<Work, 'text' | 'sources'> & { updated_at?: string }
+  title?: string
   forReview?: boolean
 }) {
   const { t } = useTranslation()
+  const [large, setLarge] = useState(false)
+  const heading = /^# ([^\n]+)\n/.exec(work.text)
+  const text = heading && heading[1].trim() === title ? work.text.slice(heading[0].length) : work.text
+  const minutes = Math.max(1, Math.ceil(text.trim().split(/\s+/).length / 220))
   const unsourced = unsourcedCount(work.text)
   return (
     <div id="work-text" tabIndex={-1} className="grid min-w-0 gap-4 scroll-mt-4">
@@ -72,16 +80,36 @@ export function WorkView({
         </Alert>
       )}
       <Card>
-        <CardContent className="grid gap-2">
-          {work.updated_at && (
-            <p className="text-xs text-muted-foreground">{t('work.updated', { date: formatDateTime(work.updated_at) })}</p>
-          )}
-          {work.sources.length > 0 && (
-            <a href="#work-evidence" className="w-fit text-sm font-medium text-primary hover:underline">
-              {t('work.jump', { count: work.sources.length })}
-            </a>
-          )}
-          <Markdown text={work.text} />
+        <CardContent>
+          <div className="mb-6 flex flex-wrap items-center gap-3 border-b pb-4 text-sm text-muted-foreground">
+            <span className="inline-flex items-center gap-2">
+              <BookOpen size={16} />
+              {t('work.readTime', { minutes })}
+            </span>
+            {work.updated_at && <span>{t('work.updated', { date: formatDateTime(work.updated_at) })}</span>}
+            {work.sources.length > 0 && (
+              <a href="#work-evidence" className="text-link">
+                {t('work.jump', { count: work.sources.length })}
+              </a>
+            )}
+            <Button
+              className="ml-auto aria-pressed:bg-accent aria-pressed:text-primary"
+              variant="outline"
+              size="sm"
+              aria-pressed={large}
+              onClick={() => setLarge(!large)}
+            >
+              <Type />
+              {t('work.large')}
+            </Button>
+          </div>
+          <div
+            className={
+              'reading mx-auto max-w-[66ch] font-serif ' + (large ? 'text-xl sm:text-[22px]' : 'text-base sm:text-lg')
+            }
+          >
+            <Markdown text={text} />
+          </div>
         </CardContent>
       </Card>
       {/* Works without sources (code pipelines) have no evidence card. */}

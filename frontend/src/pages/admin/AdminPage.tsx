@@ -13,7 +13,7 @@ import { AddModelButton, AvailableCheckbox, EditModelButton } from '@/features/a
 import { UploadPipelineButton } from '@/features/admin-pipelines'
 import { AddProviderButton } from '@/features/admin-providers'
 import { errorText } from '@/shared/api'
-import { Badge, Card, CardContent, CardHeader, CardTitle, FormError, Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui'
+import { Badge, Card, CardContent, CardHeader, CardTitle, FormError, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui'
 import { formatDateTime } from '@/shared/lib/format'
 
 const TABS = ['models', 'providers', 'pipelines', 'activity', 'admins'] as const
@@ -202,7 +202,7 @@ export function AdminPage() {
   }
   return (
     <section className="grid gap-6">
-      <h1 className="font-heading text-3xl font-semibold">{t('admin.title')}</h1>
+      <PageHeader title={t('admin.title')} description={t('admin.description')} />
       <Tabs value={tab} onValueChange={(v) => setParams(v === 'models' ? {} : { tab: String(v) }, { replace: true })} className="gap-4">
         <TabsList>
           {TABS.map((name) => (

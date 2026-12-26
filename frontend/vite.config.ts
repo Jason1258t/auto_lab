@@ -7,7 +7,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
-    alias: { '@': path.resolve(__dirname, './src') },
+    alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
   server: {
     // One origin in development: the browser talks only to Vite, and Vite
@@ -17,6 +17,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // Each worker starts jsdom and MSW. Keep parallel runs within the local memory budget.
+    maxWorkers: 4,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
   },

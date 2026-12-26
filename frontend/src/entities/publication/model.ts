@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { api, call, type components } from '@/shared/api'
+import { usePagedList } from '@/shared/lib/usePagedList'
 
 export type Publication = components['schemas']['PublicationOut']
 export type PublicationDetail = components['schemas']['PublicationDetail']
@@ -15,15 +16,11 @@ export const publicationKeys = {
 
 /** The public feed, newest first; one publisher's only if given. */
 export function usePublications(publisherId: number | null = null) {
-  return useQuery({
-    queryKey: publicationKeys.feed(publisherId),
-    queryFn: () =>
-      call(
-        api.GET('/api/v1/publications', {
-          params: { query: publisherId === null ? {} : { publisher_id: publisherId } },
-        }),
-      ),
-  })
+  return usePagedList<Publication>(publicationKeys.feed(publisherId), (page) =>
+    call(api.GET('/api/v1/publications', {
+      params: { query: { ...page, publisher_id: publisherId ?? undefined } },
+    })),
+  )
 }
 
 export function usePublication(id: number) {

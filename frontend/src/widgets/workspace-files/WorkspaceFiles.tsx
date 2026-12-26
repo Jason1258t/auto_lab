@@ -1,5 +1,6 @@
 // Workspace files: everyone inside can list and download; owner and
 // editors can upload and remove.
+import { Files, Paperclip } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { useFiles } from '@/entities/file'
@@ -8,7 +9,7 @@ import { DownloadFileButton, RemoveFileButton } from '@/features/file-actions'
 import { UploadFileButton } from '@/features/file-upload'
 import { errorText } from '@/shared/api'
 import { formatBytes, formatDateTime } from '@/shared/lib/format'
-import { Card, CardContent, CardHeader, CardTitle, FormError } from '@/shared/ui'
+import { Card, CardContent, CardHeader, CardTitle, EmptyState, FormError } from '@/shared/ui'
 
 export function WorkspaceFiles({ workspace }: { workspace: Workspace }) {
   const { t } = useTranslation()
@@ -23,12 +24,12 @@ export function WorkspaceFiles({ workspace }: { workspace: Workspace }) {
         {canEdit && <UploadFileButton workspaceId={workspace.id} />}
         {files.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
         {files.isError && <FormError error={errorText(files.error)} onRetry={() => void files.refetch()} />}
-        {files.data?.length === 0 && <p className="text-muted-foreground">{t('files.empty')}</p>}
+        {files.data?.length === 0 && <EmptyState icon={Files}>{t('files.empty')}</EmptyState>}
         <ul className="divide-y divide-border">
           {files.data?.map((file) => (
             <li key={file.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="grid min-w-0">
-                <span className="truncate font-medium">{file.original_name}</span>
+                <span className="flex items-center gap-2 font-semibold"><Paperclip className="size-4 shrink-0 text-primary" />{file.original_name}</span>
                 <span className="text-sm text-muted-foreground">
                   {formatBytes(file.size_bytes)} · {formatDateTime(file.created_at)}
                 </span>

@@ -17,7 +17,7 @@ from autolab_engine.kinds import StepFailed
 from autolab_engine.pipelines import PipelineError, load_pipeline, parse_pipeline
 from autolab_engine.run import Services, run_pipeline
 from autolab_engine.types import ModelInfo, TaskInput
-from tests.test_tasks import API, new_task, workspace
+from tests.test_tasks import API, add_member, new_task, workspace
 
 RESEARCH = Path("pipelines/research/2.0.0.yaml")
 
@@ -183,6 +183,23 @@ async def test_api_checks_workspace_bindings(client, make_user, catalog, db):
             json={"name": name, "kind": "skill", "content": "Check."},
         )
         ids.append(response.json()["id"])
+    url = f"{API}/workspaces/{ws}/pipelines/{catalog.pipeline_id}/inputs"
+    preview = (await client.get(url, headers=user.headers)).json()
+    assert preview["format"] == 2
+    inputs = {row["name"]: row for row in preview["inputs"]}
+    assert inputs["research.quote_check"]["choices"] == ids[:2]
+    assert inputs["research.quote_check"]["steps"] == ["summarize", "verify"]
+    assert inputs["style"]["choices"] == []
+    assert inputs["style"]["required"] is False
+    assert "Check." not in str(preview)
+    other = await make_user("other_v2")
+    assert (await client.get(url, headers=other.headers)).status_code == 404
+    assert (await client.get(url)).status_code == 401
+    await add_member(client, ws, user, other)
+    assert (await client.get(url, headers=other.headers)).status_code == 403
+    editor = await make_user("editor_v2")
+    await add_member(client, ws, user, editor, "editor")
+    assert (await client.get(url, headers=editor.headers)).json() == preview
     for selected, status in ((ids[:1], 201), (ids[:2], 422), (ids[2:], 422), ([], 201)):
         assert (
             await new_task(client, ws, user, catalog, resource_ids=selected)

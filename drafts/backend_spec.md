@@ -194,6 +194,7 @@ the API does not reveal that it exists.
 | Me | `GET /me`, `PATCH /me` (display name) |
 | Workspaces | `GET /workspaces` (mine + public), `POST /workspaces`, `GET /workspaces/{id}`, `PATCH /workspaces/{id}`, `POST /workspaces/{id}/archive`, `POST /workspaces/{id}/make-public`, `POST /workspaces/{id}/take` |
 | Members | `GET /workspaces/{id}/members`, `POST /workspaces/{id}/members` (by username or email, with role), `DELETE /workspaces/{id}/members/{user_id}/roles/{role}` |
+| Task preview | `GET /workspaces/{workspace_id}/pipelines/{pipeline_id}/inputs` shows editors the latest version's input names, limits, step IDs and compatible workspace resource IDs. Saving a task checks the selection again. |
 | Tasks | `GET /workspaces/{id}/tasks`, `POST /workspaces/{id}/tasks`, `GET /tasks/{id}` (with the pipeline `plan` and the steps, each named by `step_id` / `kind`), `PATCH /tasks/{id}` (only `draft`), `POST /tasks/{id}/queue`, `POST /tasks/{id}/cancel`, `DELETE /tasks/{id}` |
 | Calls | `GET /tasks/{id}/calls` (metadata + `error`), `GET /calls/{id}/log` (full prompt and output from the log store) |
 | Reviews | `GET /tasks/{id}/reviews`, `POST /tasks/{id}/reviews` |
@@ -323,6 +324,9 @@ Validate input bindings first, then test the worker and task form with fake tool
 7. Results, in two parts:
    - 7a. ~~Reviews, revise, works and calls endpoints~~ Done (PR #13).
    - 7b. ~~Publishers and publications~~ Done (PR #14).
+8. The task form can preview the inputs of the latest pipeline before
+   saving a draft. The preview shares the name and length checks used
+   when saving. It does not allocate a task or call any tools.
 
 ## Open questions
 

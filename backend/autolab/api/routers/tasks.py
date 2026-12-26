@@ -6,6 +6,8 @@ from fastapi import APIRouter, Query, status
 
 from autolab.api.deps import CurrentPrincipal, DbSession
 from autolab.api.schemas.tasks import (
+    InputPreviewOut,
+    PipelineInputOut,
     PlanStepOut,
     ResourceIn,
     ResourceOut,
@@ -43,6 +45,32 @@ def task_out(view: TaskView) -> TaskOut:
         created_at=task.created_at,
         started_at=task.started_at,
         finished_at=task.finished_at,
+    )
+
+
+@router.get("/workspaces/{workspace_id}/pipelines/{pipeline_id}/inputs")
+async def preview_inputs(
+    workspace_id: int, pipeline_id: int, principal: CurrentPrincipal, db: DbSession
+) -> InputPreviewOut:
+    access = await load_access(db, workspace_id, principal.user)
+    pipeline, options = await tasks_service.preview_inputs(db, access, pipeline_id)
+    return InputPreviewOut(
+        format=pipeline.format,
+        inputs=[
+            PipelineInputOut(
+                kind=slot.kind,
+                name=slot.resource or (None if slot.kind.startswith("mcp_") else key),
+                required=slot.required,
+                max_chars=slot.max_chars if slot.kind in ("skill", "context") else None,
+                steps=[
+                    step.id
+                    for step in pipeline.steps
+                    if key in step.skills or key in step.context or key in step.tools
+                ],
+                choices=options[key],
+            )
+            for key, slot in pipeline.inputs.items()
+        ],
     )
 
 

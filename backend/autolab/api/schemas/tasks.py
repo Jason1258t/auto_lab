@@ -21,6 +21,20 @@ class ResourceOut(ResourceIn):
     id: int
 
 
+class PipelineInputOut(BaseModel):
+    kind: Literal["skill", "context", "mcp_search", "mcp_context"]
+    name: str | None
+    required: bool
+    max_chars: int | None
+    steps: list[str]
+    choices: list[int]
+
+
+class InputPreviewOut(BaseModel):
+    format: int
+    inputs: list[PipelineInputOut]
+
+
 class TaskIn(BaseModel):
     resource_ids: list[int] = Field(default_factory=list, max_length=12)
     title: str = Field(min_length=1, max_length=300)

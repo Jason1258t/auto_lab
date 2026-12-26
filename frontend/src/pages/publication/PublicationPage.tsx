@@ -1,4 +1,4 @@
-// One publication: the published text with its sources and quotes.
+import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 
@@ -8,7 +8,7 @@ import { WorkView } from '@/entities/work'
 import { RemovePublicationButton } from '@/features/remove-publication'
 import { ApiError, errorText } from '@/shared/api'
 import { formatDateTime } from '@/shared/lib/format'
-import { FormError } from '@/shared/ui'
+import { Figure, FormError } from '@/shared/ui'
 
 export function PublicationPage() {
   const { t } = useTranslation()
@@ -17,37 +17,33 @@ export function PublicationPage() {
   const p = publication.data
   const { me } = useSession()
   return (
-    <section className="grid gap-6">
-      <Link to="/feed" className="text-sm text-muted-foreground hover:text-foreground">
-        ← {t('nav.feed')}
-      </Link>
-      {publication.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
+    <article className="mx-auto grid max-w-4xl gap-6">
+      <Link to="/feed" className="text-link w-fit"><ArrowLeft size={16} />{t('nav.feed')}</Link>
+      {publication.isPending && <p>{t('common.loading')}</p>}
       {publication.isError &&
         (publication.error instanceof ApiError && publication.error.status === 404 ? (
           <p className="text-muted-foreground">{t('feed.notFound')}</p>
         ) : (
-          <FormError error={errorText(publication.error)} />
+          <FormError error={errorText(publication.error)} onRetry={() => void publication.refetch()} />
         ))}
       {p && (
         <>
-          <header className="grid gap-1">
-            <h1 className="font-heading text-3xl font-semibold">{p.title}</h1>
-            {p.description && <p className="text-muted-foreground">{p.description}</p>}
-            <p className="text-sm text-muted-foreground">
-              <Link to={`/publishers/${p.publisher.id}`} className="hover:text-foreground hover:underline">
+          <header className="grid gap-5">
+            <Figure seed={p.id} className="h-32 rounded-xl sm:h-44" />
+            <h1 className="font-serif text-3xl leading-tight font-semibold sm:text-5xl">{p.title}</h1>
+            {p.description && <p className="max-w-3xl text-lg leading-relaxed text-muted-foreground">{p.description}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Link to={`/publishers/${p.publisher.id}`} className="flex items-center gap-2 font-bold hover:text-primary hover:underline">
+                <span aria-hidden="true" className="tone grid size-9 place-items-center rounded-full" data-tone={p.publisher.id % 5}>{p.publisher.name.slice(0, 1)}</span>
                 {p.publisher.name}
-              </Link>{' '}
-              · {formatDateTime(p.published_at)}
-            </p>
-            {me?.is_admin && (
-              <div>
-                <RemovePublicationButton id={p.id} title={p.title} />
-              </div>
-            )}
+              </Link>
+              <time className="text-sm text-muted-foreground" dateTime={p.published_at}>{formatDateTime(p.published_at)}</time>
+            </div>
           </header>
-          <WorkView work={p} forReview={false} />
+          <WorkView work={p} forReview={false} title={p.title} />
+          {me?.is_admin && <div><RemovePublicationButton id={p.id} title={p.title} /></div>}
         </>
       )}
-    </section>
+    </article>
   )
 }

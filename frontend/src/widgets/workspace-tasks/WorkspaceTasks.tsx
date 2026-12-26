@@ -1,47 +1,51 @@
-// The task list of a workspace, and "New task" for owner and editors.
+import { ListChecks } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
 
-import { TaskStatusBadge, useTasks } from '@/entities/task'
+import { TaskList, useTasks } from '@/entities/task'
 import { workspaceRights, type Workspace } from '@/entities/workspace'
 import { CreateTaskButton } from '@/features/task-form'
 import { errorText } from '@/shared/api'
-import { formatDateTime } from '@/shared/lib/format'
-import { Card, CardContent, CardHeader, CardTitle, FormError } from '@/shared/ui'
+import { EmptyState, FormError, LoadMore, NativeSelect, SearchBox } from '@/shared/ui'
 
 export function WorkspaceTasks({ workspace }: { workspace: Workspace }) {
   const { t } = useTranslation()
   const tasks = useTasks(workspace.id)
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState('')
+  const visible = tasks.data?.filter(
+    (task) =>
+      (!status || task.status === status) &&
+      [task.title, task.pipeline_name].some((text) => text.toLowerCase().includes(query.trim().toLowerCase())),
+  )
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('tasks.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        {workspaceRights(workspace).editTasks && (
-          <div>
-            <CreateTaskButton workspace={workspace} />
-          </div>
-        )}
-        {tasks.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
-        {tasks.isError && <FormError error={errorText(tasks.error)} onRetry={() => void tasks.refetch()} />}
-        {tasks.data?.length === 0 && <p className="text-muted-foreground">{t('tasks.empty')}</p>}
-        <ul className="divide-y divide-border">
-          {tasks.data?.map((task) => (
-            <li key={task.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div className="grid min-w-0">
-                <Link to={`/tasks/${task.id}`} className="truncate font-medium hover:underline">
-                  {task.title}
-                </Link>
-                <span className="text-sm text-muted-foreground">
-                  {task.pipeline_name} · {formatDateTime(task.created_at)}
-                </span>
-              </div>
-              <TaskStatusBadge status={task.status} />
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
+    <section className="panel grid gap-4 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="section-title">{t('tasks.title')}</h2>
+        {workspaceRights(workspace).editTasks && <CreateTaskButton workspace={workspace} />}
+      </div>
+      {tasks.isPending && <p>{t('common.loading')}</p>}
+      {tasks.isError && <FormError error={errorText(tasks.error)} onRetry={() => void tasks.refetch()} />}
+      {tasks.data &&
+        (tasks.data.length ? (
+          <>
+            <div className="flex flex-wrap gap-2">
+              <SearchBox label={t('tasks.search')} value={query} change={setQuery} />
+              <NativeSelect aria-label={t('tasks.status')} value={status} onChange={(e) => setStatus(e.target.value)}>
+                <option value="">{t('tasks.all')}</option>
+                {['draft', 'queued', 'running', 'in_review', 'done', 'cancelled', 'failed'].map((s) => (
+                  <option key={s} value={s}>
+                    {t('taskStatus.' + s)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            {visible?.length ? <TaskList tasks={visible} /> : <p role="status">{t('tasks.noMatch')}</p>}
+          </>
+        ) : (
+          <EmptyState icon={ListChecks}>{t('tasks.empty')}</EmptyState>
+        ))}
+      <LoadMore filters list={tasks} />
+    </section>
   )
 }

@@ -18,12 +18,17 @@ const WORKSPACE = {
   my_roles: [],
 }
 
+const homeAnswers = [
+  http.get(`${API}/publications`, () => HttpResponse.json([])),
+  http.get(`${API}/workspaces/7/tasks`, () => HttpResponse.json([])),
+]
+
 function workspacesAnswer() {
   return http.get(`${API}/workspaces`, () => HttpResponse.json([WORKSPACE]))
 }
 
 test('a signed-out user is sent to the login page', async () => {
-  renderApp('/')
+  renderApp('/workspaces')
   expect(await screen.findByRole('heading', { name: 'Log in to AutoLab' })).toBeInTheDocument()
 })
 
@@ -41,7 +46,8 @@ test('wrong password shows the error and stays on the page', async () => {
   expect(screen.getByRole('heading', { name: 'Log in to AutoLab' })).toBeInTheDocument()
 })
 
-test('login opens the workspaces with the access token', async () => {
+test('login opens the home page with the access token', async () => {
+  server.use(...homeAnswers)
   let authHeader: string | null = null
   server.use(
     http.post(`${API}/auth/login`, () => HttpResponse.json(TOKENS)),
@@ -63,7 +69,7 @@ test('login opens the workspaces with the access token', async () => {
 })
 
 test('a returning user stays logged in (silent refresh)', async () => {
-  server.use(...signedIn, workspacesAnswer())
+  server.use(...signedIn, workspacesAnswer(), ...homeAnswers)
   renderApp('/')
   expect(await screen.findByText('Sky research')).toBeInTheDocument()
 })
@@ -86,7 +92,7 @@ test('an expired access token is refreshed once and the request is repeated', as
       return HttpResponse.json([WORKSPACE])
     }),
   )
-  renderApp('/')
+  renderApp('/workspaces')
   expect(await screen.findByText('Sky research')).toBeInTheDocument()
   expect(refreshes).toBe(2) // start of the app, then once for the 401
   expect(workspaceCalls).toBe(2)
@@ -102,11 +108,12 @@ test('when the refresh fails too, the user goes back to login', async () => {
     http.get(`${API}/me`, () => HttpResponse.json(ME)),
     http.get(`${API}/workspaces`, () => apiError(401, 'not_authenticated', 'Please log in')),
   )
-  renderApp('/')
+  renderApp('/workspaces')
   expect(await screen.findByRole('heading', { name: 'Log in to AutoLab' })).toBeInTheDocument()
 })
 
 test('signup creates the account, logs in and opens the app', async () => {
+  server.use(...homeAnswers)
   let signupBody: unknown = null
   server.use(
     http.post(`${API}/auth/signup`, async ({ request }) => {
@@ -144,7 +151,7 @@ test('logout ends the session', async () => {
       return new HttpResponse(null, { status: 204 })
     }),
   )
-  renderApp('/')
+  renderApp('/workspaces')
   const user = userEvent.setup()
   await user.click(await screen.findByRole('button', { name: 'Log out' }))
   expect(await screen.findByRole('heading', { name: 'Log in to AutoLab' })).toBeInTheDocument()
@@ -212,7 +219,7 @@ test('workspace search filters descriptions and can be cleared', async () => {
   server.use(...signedIn, http.get(`${API}/workspaces`, () => HttpResponse.json([
     WORKSPACE, { ...WORKSPACE, id: 8, name: 'Lab', description: 'Rainfall' },
   ])))
-  renderApp('/')
+  renderApp('/workspaces')
   const user = userEvent.setup()
   const input = await screen.findByRole('searchbox')
   await user.type(input, 'RAIN')
@@ -226,7 +233,7 @@ test('workspace search filters descriptions and can be cleared', async () => {
 
 test('a failed workspace request can be retried without signing in again', async () => {
   server.use(...signedIn, http.get(`${API}/workspaces`, () => apiError(503, 'unavailable', 'Offline')))
-  renderApp('/')
+  renderApp('/workspaces')
   const retry = await screen.findByRole('button', { name: 'Try again' })
   server.use(workspacesAnswer())
   await userEvent.setup().click(retry)
