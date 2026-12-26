@@ -1,4 +1,3 @@
-import { BookOpen } from 'lucide-react'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -24,7 +23,7 @@ export function PublicationList({ publications }: { publications: Publication[] 
   const results = publications.filter((p) =>
     [p.title, p.description, p.publisher.name].some((text) => text?.toLowerCase().includes(term)),
   )
-  if (!publications.length) return <EmptyState icon={BookOpen}>{t('feed.empty')}</EmptyState>
+  if (!publications.length) return <EmptyState illustration="journals">{t('feed.empty')}</EmptyState>
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">

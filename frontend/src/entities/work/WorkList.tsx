@@ -1,4 +1,3 @@
-import { BookOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
@@ -9,7 +8,7 @@ import type { WorkListItem } from './model'
 
 export function WorkList({ works }: { works: WorkListItem[] }) {
   const { t } = useTranslation()
-  if (!works.length) return <EmptyState icon={BookOpen}>{t('work.empty')}</EmptyState>
+  if (!works.length) return <EmptyState illustration="reports">{t('work.empty')}</EmptyState>
   return (
     <ul className="divide-y border-y">
       {works.map((work) => (

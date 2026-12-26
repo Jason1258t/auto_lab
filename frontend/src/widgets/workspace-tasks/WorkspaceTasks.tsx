@@ -1,4 +1,3 @@
-import { ListChecks } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -44,7 +43,7 @@ export function WorkspaceTasks({ workspace }: { workspace: Workspace }) {
             {visible?.length ? <TaskList tasks={visible} /> : <NoMatches message={t('tasks.noMatch')} search={search} reset={() => { setQuery(''); setStatus('') }} />}
           </>
         ) : (
-          <EmptyState icon={ListChecks}>{t('tasks.empty')}</EmptyState>
+          <EmptyState illustration="checklist">{t('tasks.empty')}</EmptyState>
         ))}
       <LoadMore filters list={tasks} />
     </section>

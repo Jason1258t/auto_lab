@@ -1,4 +1,3 @@
-import { FlaskConical } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useSearchParams } from 'react-router'
@@ -20,7 +19,7 @@ function WorkspaceList({ scope }: { scope: WorkspaceScope }) {
   if (workspaces.isError)
     return <FormError error={errorText(workspaces.error)} onRetry={() => void workspaces.refetch()} />
   if (workspaces.data.length === 0) {
-    return <EmptyState icon={FlaskConical}>{t(`workspaces.empty.${scope}`)}</EmptyState>
+    return <EmptyState illustration="lab">{t(`workspaces.empty.${scope}`)}</EmptyState>
   }
   const term = query.trim().toLowerCase()
   const matches = workspaces.data.filter((w) =>

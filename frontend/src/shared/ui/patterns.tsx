@@ -1,8 +1,9 @@
-import { Search, type LucideIcon } from 'lucide-react'
+import { Search } from 'lucide-react'
 import type { ReactNode, Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
+import { EmptyIllustration, type Illustration } from './EmptyIllustration'
 import { Input } from './input'
 import { SectionArt } from './SectionArt'
 
@@ -60,10 +61,10 @@ export function SearchBox({ label, value, change, ref }: {
   )
 }
 
-export function EmptyState({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+export function EmptyState({ illustration, children }: { illustration: Illustration; children: ReactNode }) {
   return (
-    <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-input p-7 text-center text-sm text-muted-foreground">
-      <Icon aria-hidden="true" size={27} strokeWidth={1.6} />
+    <div className="grid place-content-center justify-items-center gap-2 px-3 py-4 text-center text-sm text-balance text-muted-foreground sm:py-6">
+      <EmptyIllustration name={illustration} />
       <div className="max-w-md">{children}</div>
     </div>
   )
