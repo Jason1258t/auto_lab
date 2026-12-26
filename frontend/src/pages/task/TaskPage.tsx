@@ -19,7 +19,9 @@ import { EditTaskButton } from '@/features/task-form'
 import { ChangeReviewer, ReviewForm } from '@/features/task-review'
 import { ApiError, errorText } from '@/shared/api'
 import { formatDateTime } from '@/shared/lib/format'
-import { Alert, AlertDescription, Button, Card, CardContent, CardHeader, CardTitle, FormError } from '@/shared/ui'
+import { Button, Card, CardContent, CardHeader, CardTitle, FormError } from '@/shared/ui'
+
+import { TaskRun } from './TaskRun'
 
 function TaskView({ task }: { task: TaskDetail }) {
   const { t } = useTranslation()
@@ -62,7 +64,7 @@ function TaskView({ task }: { task: TaskDetail }) {
       </Link>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid gap-2">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 [&_svg]:animate-none">
             <h1 className="text-3xl font-bold sm:text-4xl">{task.title}</h1>
             <TaskStatusBadge status={task.status} />
           </div>
@@ -87,31 +89,7 @@ function TaskView({ task }: { task: TaskDetail }) {
       </header>
       {workspace.isError && <FormError error={errorText(workspace.error)} onRetry={() => void workspace.refetch()} />}
       {reviews.isError && <FormError error={errorText(reviews.error)} onRetry={() => void reviews.refetch()} />}
-      {task.status === 'draft' && (
-        <Alert>
-          <AlertDescription>{t('task.draftNote')}</AlertDescription>
-        </Alert>
-      )}
-      {task.status === 'failed' && (
-        <Alert variant="destructive">
-          <AlertDescription>{t('task.failedNote')}</AlertDescription>
-        </Alert>
-      )}
-      <div className={work.data || task.status === 'in_review' ? 'flex flex-wrap gap-4' : 'lg:hidden'}>
-        {work.data && (
-          <a className="text-link" href="#work-text">
-            {t('task.jumpResult')}
-          </a>
-        )}
-        {task.status === 'in_review' && (
-          <a className="text-link" href="#review">
-            {t('task.jumpReview')}
-          </a>
-        )}
-        <a className="text-link lg:hidden" href="#steps">
-          {t('task.jumpSteps')}
-        </a>
-      </div>
+      <TaskRun task={task} calls={calls.data} hasResult={Boolean(work.data)} />
       <div className={'grid items-start gap-6 ' + (wide ? '' : 'lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]')}>
         <div className="grid gap-6">
           <Card>

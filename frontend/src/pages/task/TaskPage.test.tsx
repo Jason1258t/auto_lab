@@ -172,6 +172,8 @@ test('a draft shows the planned steps and can be queued', async () => {
   expect(screen.getAllByLabelText('Waiting')).toHaveLength(3)
   await user.click(await screen.findByRole('button', { name: 'Queue' }))
   expect(await screen.findByText('Queued')).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('Waiting for a worker')
+  expect(screen.queryByRole('link', { name: 'Step details' })).not.toBeInTheDocument()
   expect(screen.getByText('Updating…')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
 })
@@ -182,13 +184,44 @@ test('a running task shows each step, and a revision after a review', async () =
     status: 'running',
     steps: [step(0, 'plan', 'done'), step(1, 'search', 'done'), step(2, 'write', 'done'), step(3, 'write', 'running', 5)],
   }
-  server.use(...taskAnswers(() => running))
+  server.use(...taskAnswers(() => running, OWNED, [
+    { ...CALL, step_index: 3, attempt: 4, status: 'failed' },
+    { ...CALL, id: 32, step_index: 3, attempt: 2, status: 'running', finished_at: null },
+    { ...CALL, id: 33, step_index: 2, attempt: 3 },
+  ]))
   renderApp('/tasks/11')
+  await screen.findByRole('button', { name: /Model call 32/ })
+  expect(screen.getByRole('status')).toHaveTextContent('Running step 4 · write · Model attempt 2')
+  const link = screen.getByRole('link', { name: 'Step details' })
+  expect(link).toHaveAttribute('href', '#task-step-3')
+  expect(document.getElementById('task-step-3')).toContainElement(screen.getByLabelText('Running'))
   expect(await screen.findByText('search finished')).toBeInTheDocument()
   expect(screen.getByRole('progressbar', { name: '3 of 4 steps complete' })).toHaveValue(3)
   expect(screen.getAllByText('4 s')).toHaveLength(3)
   expect(screen.getByText('Revision after a rejected review')).toBeInTheDocument()
   expect(screen.getByLabelText('Running')).toBeInTheDocument()
+})
+
+test('a failed task links to the interrupted step even after the worker resets it', async () => {
+  const interrupted = { ...step(1, 'search', 'pending'), summary: 'Failed: search timed out' }
+  server.use(...taskAnswers(() => ({
+    ...DRAFT, status: 'failed', steps: [step(0, 'plan', 'done'), interrupted, step(2, 'write', 'pending')],
+  })))
+  renderApp('/tasks/11')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Task failed at step 2 · search')
+  expect(screen.getByRole('link', { name: 'Step details' })).toHaveAttribute('href', '#task-step-1')
+  expect(document.getElementById('task-step-1')).toHaveTextContent('Failed: search timed out')
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+})
+
+test('cancellation overrides a stale running step and call', async () => {
+  server.use(...taskAnswers(() => ({
+    ...DRAFT, status: 'cancelled', steps: [step(0, 'plan', 'running')],
+  }), OWNED, [{ ...CALL, status: 'running', finished_at: null }]))
+  renderApp('/tasks/11')
+  await screen.findByRole('button', { name: /Model call 31/ })
+  expect(screen.getByRole('status')).toHaveTextContent('This task was cancelled and cannot be restarted.')
+  expect(screen.queryByRole('link', { name: 'Step details' })).not.toBeInTheDocument()
 })
 
 test('a member sees the task but no buttons', async () => {
@@ -295,6 +328,8 @@ test('a member who is not the reviewer only sees who reviews', async () => {
   server.use(...taskAnswers(() => inReview, member))
   renderApp('/tasks/11')
   expect(await screen.findByText('Waiting for the review by Bob.')).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('Ready for review')
+  expect(screen.getByRole('link', { name: 'Go to review' })).toHaveAttribute('href', '#review')
   expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
   expect(screen.getByText('Reviewer: Bob')).toBeInTheDocument()
 })
@@ -312,6 +347,7 @@ test('the assigned reviewer accepts', async () => {
   renderApp('/tasks/11')
   await userEvent.setup().click(await screen.findByRole('button', { name: 'Accept' }))
   expect(await screen.findByText('Done')).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('Result accepted')
 })
 
 test('the owner gives the review to another person', async () => {

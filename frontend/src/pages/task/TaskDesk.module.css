@@ -1,0 +1,41 @@
+.desk {
+  --shell: var(--card);
+  --light: color-mix(in srgb, var(--shell) 66%, var(--chart-2));
+  color: var(--ink);
+  width: clamp(6rem, 27vw, 9.5rem);
+  flex: none;
+}
+
+:global(.dark) .desk {
+  --shell: var(--foreground);
+}
+
+.eyes {
+  filter: drop-shadow(0 0 4px var(--light));
+}
+
+.head {
+  transform-origin: 101px 76px;
+}
+
+.sheet {
+  transform-origin: 132px 103px;
+}
+
+.desk:is([data-status="running"], [data-status="in_review"]) .head {
+  transform: rotate(8deg) translateY(3px);
+}
+
+.desk:is([data-status="failed"], [data-status="cancelled"]) .head {
+  transform: rotate(-7deg) translateY(4px);
+}
+
+.desk[data-status="cancelled"] .eyes {
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .head {
+    transition: transform 280ms ease-out;
+  }
+}

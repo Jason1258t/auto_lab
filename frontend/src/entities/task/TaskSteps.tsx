@@ -15,7 +15,7 @@ function StatusIcon({ status }: { status: TaskStep['status'] }) {
   const { t } = useTranslation()
   const label = t(`stepStatus.${status}`)
   if (status === 'done') return <CircleCheck className="size-5 text-primary" aria-label={label} />
-  if (status === 'running') return <LoaderCircle className="size-5 animate-spin text-primary" aria-label={label} />
+  if (status === 'running') return <LoaderCircle className="size-5 text-primary" aria-label={label} />
   return <CircleDashed className="size-5 text-muted-foreground" aria-label={label} />
 }
 
@@ -29,7 +29,7 @@ export function TaskSteps({ steps, extra }: { steps: TaskStep[]; extra?: (step: 
         const revision = step.review_id !== null && step.review_id !== steps[i - 1]?.review_id
         const took = seconds(step)
         return (
-          <li key={step.step_index} className="grid gap-1">
+          <li key={step.step_index} id={`task-step-${step.step_index}`} tabIndex={-1} className="grid gap-1 target:bg-sky">
             {revision && (
               <p className="mt-3 border-t border-border pt-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 {t('task.revision')}
