@@ -2,7 +2,20 @@
 
 Last updated 2026-12-26.
 
-## Scientific community redesign
+## Scientific community redesign · PR #77
+
+- Deployed `82b3bcf` to home-server on 2026-12-26. CI passed on the PR
+  and main. The API and worker use the same image (`b1a6223be827`).
+  Migration 0014 stayed in place. The queue was empty. Pipeline versions
+  stayed the same. Counts still match (31 tasks, 19 works, 7 publications).
+- Backup on the server in `~/autolab-backups/20261226-003216-before-pr77`.
+  Verified checksums for PostgreSQL, MongoDB, files and settings. Kept
+  the old image as `autolab:20261226-003216-before-pr77`.
+- Live checks passed. The HTML, JS and CSS match the image. OpenAPI
+  matches the client schema. Guests get 401 on the input preview.
+  Chrome at 390 and 1366 px covered the home guide, publication list,
+  article, public labs and the sign-in redirect. Signed-in tests ran
+  locally. The deployment checks did not submit tasks.
 
 - Home now shows public research and a short interactive guide for
   guests. Members can switch workspaces and start a draft. Workspace
