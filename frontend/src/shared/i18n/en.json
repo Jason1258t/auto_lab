@@ -83,6 +83,7 @@
     "copyName": "Workspace copy · {{name}}"
   },
   "common": {
+    "reset": "Clear filters",
     "retry": "Try again",
     "loading": "Loading…",
     "cancel": "Cancel",

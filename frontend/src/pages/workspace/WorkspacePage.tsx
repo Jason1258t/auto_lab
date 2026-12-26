@@ -11,7 +11,7 @@ import { useWorkspace, useWorkspaceFacts, workspaceRights, type Workspace } from
 import { WorkspaceActions } from '@/features/workspace-actions'
 import { EditWorkspaceButton } from '@/features/workspace-form'
 import { ApiError, errorText } from '@/shared/api'
-import { Alert, AlertDescription, FormError, Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui'
+import { Alert, AlertDescription, FormError, MissingPage, Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui'
 import { WorkspaceActivity } from '@/widgets/workspace-activity'
 import { WorkspaceFiles } from '@/widgets/workspace-files'
 import { WorkspaceMembers } from '@/widgets/workspace-members'
@@ -102,18 +102,16 @@ export function WorkspacePage() {
   const { me } = useSession()
   const id = Number(useParams().workspaceId)
   const workspace = useWorkspace(id)
+  if (workspace.error instanceof ApiError && workspace.error.status === 404) {
+    return <MissingPage message={t('workspace.notFound')} to={me ? '/workspaces' : '/labs'} back={t(me ? 'nav.workspaces' : 'nav.labs')} />
+  }
   return (
     <section className="grid gap-6">
       <Link to={me ? '/workspaces' : '/labs'} className="text-link w-fit">
         ← {t(me ? 'nav.workspaces' : 'nav.labs')}
       </Link>
       {workspace.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
-      {workspace.isError &&
-        (workspace.error instanceof ApiError && workspace.error.status === 404 ? (
-          <p className="text-muted-foreground">{t('workspace.notFound')}</p>
-        ) : (
-          <FormError error={errorText(workspace.error)} onRetry={() => void workspace.refetch()} />
-        ))}
+      {workspace.isError && <FormError error={errorText(workspace.error)} onRetry={() => void workspace.refetch()} />}
       {workspace.data && (
         <>
           <WorkspaceHeader workspace={workspace.data} />

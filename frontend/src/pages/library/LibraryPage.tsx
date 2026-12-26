@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, LockKeyhole, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 
@@ -16,6 +16,7 @@ import {
   FormField,
   LoadMore,
   NativeSelect,
+  NoMatches,
   PageHeader,
   SearchBox,
   SelectField,
@@ -107,6 +108,7 @@ function Shelf({ community }: { community: boolean }) {
     },
     getNextPageParam: (last) => (last.length === 30 ? last.at(-1)?.id : undefined),
   })
+  const search = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState('')
   const items = list.data?.pages.flat() ?? []
@@ -118,6 +120,11 @@ function Shelf({ community }: { community: boolean }) {
         value.toLowerCase().includes(term),
       ),
   )
+  function resetFilters() {
+    setQuery('')
+    setKind('')
+    setFilters({ ...filters, author: '', starred: false })
+  }
   function close() {
     setSelected(undefined)
     setEditing(false)
@@ -151,7 +158,7 @@ function Shelf({ community }: { community: boolean }) {
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <SearchBox label={t('library.search')} value={query} change={setQuery} />
+        <SearchBox ref={search} label={t('library.search')} value={query} change={setQuery} />
         <NativeSelect value={kind} aria-label={t('library.filter')} onChange={(e) => setKind(e.target.value)}>
           <option value="">{t('library.all')}</option>
           {kinds.map((k) => (
@@ -163,20 +170,16 @@ function Shelf({ community }: { community: boolean }) {
         {community && <Search filters={filters} change={setFilters} />}
       </div>
       {kind && <p className="text-sm text-muted-foreground">{t('library.guides.' + kind)}</p>}
-      {items.length > 0 && !visible.length && <p role="status">{t('library.noResults')}</p>}
+      {items.length > 0 && !visible.length && <NoMatches message={t('library.noResults')} reset={resetFilters} search={search} />}
       {notice && <p role="status">{notice}</p>}
       {list.isPending && <p>{t('common.loading')}</p>}
       {list.isError && <FormError error={errorText(list.error)} onRetry={() => void list.refetch()} />}
       {list.isSuccess && !items.length && (
-        <p className="rounded-xl border border-dashed p-8 text-center">
-          {t(
-            !community
-              ? 'library.empty'
-              : filters.author || filters.starred
-                ? 'library.noMatch'
-                : 'library.emptyPublic',
-          )}
-        </p>
+        community && (filters.author || filters.starred) ? (
+          <NoMatches message={t('library.noMatch')} reset={resetFilters} search={search} />
+        ) : (
+          <p className="py-8 text-center text-sm text-muted-foreground">{t(community ? 'library.emptyPublic' : 'library.empty')}</p>
+        )
       )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {visible.map((item) =>
@@ -333,7 +336,7 @@ export function LibraryPage() {
   const tab = ['community', 'workspace'].find((name) => name === params.get('tab')) ?? 'mine'
   return (
     <section className="grid gap-6">
-      <PageHeader title={t('nav.library')} description={t('library.description')} />
+      <PageHeader scene="library" title={t('nav.library')} description={t('library.description')} />
       <Tabs value={tab} onValueChange={(v) => setParams(v === 'mine' ? {} : { tab: String(v) })}>
         <TabsList className="max-sm:w-full max-sm:[&_button]:px-1 max-sm:[&_button]:text-xs">
           <TabsTrigger value="mine">{t('library.mine')}</TabsTrigger>

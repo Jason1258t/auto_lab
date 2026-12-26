@@ -5,17 +5,19 @@ import { Link, useParams } from 'react-router'
 
 import { useWork, WorkView } from '@/entities/work'
 import { errorText } from '@/shared/api'
-import { FormError, TopicCover } from '@/shared/ui'
+import { FormError, MissingPage, TopicCover } from '@/shared/ui'
 
 export function WorkPage() {
   const { t } = useTranslation()
   const taskId = Number(useParams().taskId)
   const work = useWork(taskId)
+  if (work.data === null) {
+    return <MissingPage message={t('work.notFound')} />
+  }
   return (
     <section className="mx-auto grid max-w-4xl gap-6">
       {work.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
       {work.isError && <FormError error={errorText(work.error)} onRetry={() => void work.refetch()} />}
-      {work.data === null && <p className="text-muted-foreground">{t('work.notFound')}</p>}
       {work.data && (
         <>
           <Link to={`/workspaces/${work.data.workspace_id}`} className="text-sm text-muted-foreground hover:text-foreground">
