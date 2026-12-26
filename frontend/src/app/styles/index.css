@@ -48,6 +48,7 @@
 
 :root {
     color-scheme: light;
+    --shell-max: 73rem;
     --background: #f7f8fc;
     --foreground: #141d36;
     --card: #ffffff;
@@ -128,7 +129,7 @@
 }
 
 @layer components {
-  .shell { width: min(100% - clamp(2rem, 9vw, 8rem), 73rem); margin-inline: auto; }
+  .shell { width: min(100% - clamp(2rem, 9vw, 8rem), var(--shell-max)); margin-inline: auto; }
   .page-title { @apply font-heading text-4xl font-semibold sm:text-[2.75rem] leading-tight; }
   .section-header {
     @apply flex flex-wrap items-center gap-4 border-b;

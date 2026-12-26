@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { ThemeToggle } from '@/features/theme-toggle'
-import { Brand } from '@/shared/ui'
+import { Brand, Dust } from '@/shared/ui'
 
 import { Desk } from './Desk'
 
@@ -13,7 +13,8 @@ export function AuthLayout({ title, children }: { title: string; children: React
   return (
     <main className="grid min-h-svh grid-rows-[auto_1fr] bg-card md:grid-rows-[auto] md:grid-cols-[1fr_clamp(25rem,41%,43rem)]">
       <Desk />
-      <section className="flex flex-col gap-5 md:gap-8 px-[clamp(1.25rem,4vw,4rem)] py-4 md:py-6 lg:py-10">
+      <section className="relative isolate flex flex-col gap-5 md:gap-8 px-[clamp(1.25rem,4vw,4rem)] py-4 md:py-6 lg:py-10">
+        <Dust account />
         <div className="flex items-center justify-between gap-3">
           <Brand />
           <ThemeToggle />

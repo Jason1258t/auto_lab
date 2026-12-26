@@ -58,6 +58,28 @@ classes backed by these variables. Both themes use the same roles.
 - Use motion for opening details, changing tabs and showing active work.
   Keep the text label with a status icon. Respect reduced motion.
 
+## Particle drawings
+
+The page and account layouts share [Dust](src/shared/ui/dust/Dust.tsx).
+Each page visit has a 50% chance of no drawing, 35% of one and 15% of
+two different drawings. A new path starts a new visit. Filters, tab
+changes, theme changes and data refreshes keep the same figures.
+
+Use the side margins on wide screens and the bottom padding on narrow
+screens. Keep the account drawings beside the link below the form.
+The canvases ignore clicks and stay out of the accessibility tree.
+Particles drift slightly, scatter near the pointer and return when it
+leaves. Offscreen drawings and hidden tabs pause. Reduced motion keeps
+the drawing still.
+
+To add a shape, add an entry in [figures.ts](src/shared/ui/dust/figures.ts).
+Draw SVG paths on a 100 × 100 grid. Use `ink` for the outline, `accent`
+for details and `spark` for highlights. Add closed paths under `sand`
+with the same color names for shaded areas. Nested loops leave gaps.
+The [renderer](src/shared/ui/dust/particles.ts) samples outlines by length
+and varies grain density across each surface. Check that
+the silhouette stays clear at 48 px in both themes.
+
 ## Illustration audit, December 2026
 
 | Area | Finding | Treatment |
