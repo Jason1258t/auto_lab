@@ -33,7 +33,7 @@ function PasswordField({ value, onChange, signup = false }: {
       <FormField id="password" label={t('auth.password')} type={visible ? 'text' : 'password'}
         value={value} onChange={onChange} hint={signup ? t('auth.passwordHint') : undefined}
         autoComplete={signup ? 'new-password' : 'current-password'} />
-      <button type="button" className="absolute top-[22px] right-0 grid size-11 place-items-center rounded-lg text-muted-foreground hover:text-foreground"
+      <button type="button" className="absolute top-7 right-0 grid size-11 place-items-center rounded-lg text-muted-foreground hover:text-foreground"
         aria-label={t(visible ? 'auth.hidePassword' : 'auth.showPassword')} onClick={() => setVisible(!visible)}>
         <Icon size={18} />
       </button>

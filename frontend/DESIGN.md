@@ -26,8 +26,24 @@ classes backed by these variables. Both themes use the same roles.
   local variable fonts. The article column is at most 66ch wide.
 - Use the 4 px spacing scale. Group related controls with 8–12 px gaps,
   separate sections by 24–40 px. The shell stops at 73rem.
-  Panels use a border and a light shadow. Use a tile for a link or
-  selectable item. Do not nest links or place a button inside a link.
+  Panels have a thin border and small corners. Use a single list with
+  dividers for publications and works. Summaries show a small topic
+  illustration on the right. Compact keeps only text. Link titles and
+  publishers separately.
+- Home opens with Research in focus for guests. Members see their lab
+  first. Give the newest work a large illustration and place up to three
+  smaller stories beside it. With two works give each equal space.
+  Use the same TopicCover on Home, in the feed, in the publishing
+  preview and on the detail page.
+- Use a visible label above each input. Put short hints below the field
+  in 13 px text and connect them with `aria-describedby`.
+- The full-height account layout pairs the form with an interactive
+  Three.js desk. Drag the scene to orbit or move the pointer over a
+  sheet to nudge it. Lighting follows local time and the active theme.
+  Use the static WebP renders below 48rem or when WebGL is unavailable.
+  Refresh both renders after scene changes. Capture the canvas at
+  1200 by 800 with reduced motion, at noon in light mode and 22:00
+  in dark mode.
 - The [logo](public/science-room.svg) pairs an open book with a ringed
   planet. The lettering is drawn as paths. Keep the 352 by 56 ratio
   and give the image the localized app name. Use the simplified
@@ -64,7 +80,7 @@ just because it matches a name.
 
 ## Manual regression pass
 
-1. Open Home without an account. Browse labs, switch publication layouts,
+1. Open Home without an account. Browse labs, toggle publication summaries,
    search and open a publisher. Return with Back and check the filter.
 2. Open an article. Follow a heading and a source link. Return to the
    text and enlarge it. Check a work with code and no sources.

@@ -2,6 +2,37 @@
 
 Last updated 2026-12-26.
 
+## Research in focus · local
+
+- The guest home page leads with up to four illustrated publications.
+  Members still see their workspace first. The newest publication leads.
+  The remaining places favor different cover topics among the latest
+  twelve, then repeat topics if needed. The API has no readership data.
+- Summaries in the feed and on publisher pages include small topic
+  illustrations. Compact remains text only. No API or schema changes.
+- All 105 UI tests passed with two workers. TypeScript, lint and build
+  passed with the existing Fast Refresh and bundle size warnings.
+  Checked the production build in Chromium using sample publications,
+  both themes, 320–1366 px, long titles and one to four featured works.
+  No deployment. Next, review the selection with actual publications.
+
+## Account scene and research lists · local
+
+- Login and signup share a full-height form pane and a 3D desk with
+  an empty chair. Three.js loads separately on wide screens. The desk
+  uses local time, theme colors and reduced motion. Two local renders
+  cover phones and browsers without WebGL. No external assets or API changes.
+- Publications and workspace works use rows with dividers. The feed
+  and publisher pages offer Summaries and Compact. Existing `view=list`
+  links open Compact. Search still includes hidden descriptions.
+  Topic illustrations remain on detail pages and in the publishing preview.
+  Shared controls have smaller corners, clearer borders and field hints.
+- Local checks passed for 99 UI tests with two workers, TypeScript,
+  lint and build. Six Fast Refresh warnings remain. Vite flags the app
+  and the lazy scene chunk. Browser checks used sample publications
+  and a signed-out session. No deployment. Next, check frame rate and
+  input latency on a low-power device.
+
 ## Science Room identity and topic covers · PR #79
 
 - Deployed `cd0e601` to home-server on 2026-12-26. CI passed on the PR

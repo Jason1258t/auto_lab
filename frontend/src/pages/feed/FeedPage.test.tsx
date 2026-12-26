@@ -133,7 +133,7 @@ test('anyone reads the feed and a publisher page without login', async () => {
   expect(asked).toEqual([null, '4'])
 })
 
-test('publication search includes newly loaded pages and supports list view', async () => {
+test('publication search includes newly loaded pages and supports compact view', async () => {
   const user = userEvent.setup()
   const page = Array.from({ length: 50 }, (_, id) => ({ ...DETAIL, id, title: 'Paper ' + id }))
   server.use(http.get(`${API}/publications`, ({ request }) =>
@@ -141,8 +141,14 @@ test('publication search includes newly loaded pages and supports list view', as
       ? [{ ...DETAIL, id: 101, title: 'Rainfall' }] : page),
   ))
   renderApp('/feed')
-  await user.click(await screen.findByRole('button', { name: 'List view' }))
-  expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'true')
+  expect(await screen.findByRole('button', { name: 'Summaries' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getAllByRole('article')).toHaveLength(50)
+  expect(screen.getAllByText('A short answer.')).toHaveLength(50)
+  expect(document.querySelector('article [data-topic]')).toHaveAttribute('data-topic', 'report')
+  await user.click(await screen.findByRole('button', { name: 'Compact' }))
+  expect(screen.getByRole('button', { name: 'Compact' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.queryByText('A short answer.')).toBeNull()
+  expect(document.querySelector('article [data-topic]')).toBeNull()
   await user.type(screen.getByRole('searchbox'), 'rain')
   expect(screen.getByRole('status')).toHaveTextContent('No matching publications')
   await user.click(screen.getByRole('button', { name: 'Load more' }))

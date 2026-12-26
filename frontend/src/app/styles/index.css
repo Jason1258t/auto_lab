@@ -58,7 +58,7 @@
     --accent: #e5e9ff;
     --destructive: #b13632;
     --border: #dee2ee;
-    --input: #cad0e0;
+    --input: #a2acc0;
     --chart-2: #007566;
     --chart-3: #7840ac;
     --chart-4: #9c490b;
@@ -67,8 +67,8 @@
     --ink: #3455df;
     --sun: #ff9763;
     --scrim: #101938;
-    --radius: 0.7rem;
-    --elevation: 0 2px 4px color-mix(in srgb, var(--scrim) 4%, transparent);
+    --radius: 0.225rem;
+    --elevation: none;
 }
 
 .dark {
@@ -83,7 +83,7 @@
     --accent: #293968;
     --destructive: #ffa197;
     --border: #2c3754;
-    --input: #455575;
+    --input: #60718e;
     --chart-2: #70dfc4;
     --chart-3: #d6aff5;
     --chart-4: #ffc385;
@@ -131,10 +131,10 @@
   .shell { width: min(100% - clamp(2rem, 9vw, 8rem), 73rem); margin-inline: auto; }
   .page-title { @apply font-heading text-4xl font-semibold sm:text-[2.75rem] leading-tight; }
   .section-title { @apply text-xl font-semibold tracking-tight sm:text-[1.375rem]; }
-  .panel { @apply rounded-xl border bg-card shadow-panel; }
+  .panel { @apply rounded-lg border bg-card; }
   .text-link { @apply inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline underline-offset-4; }
-  .tile { @apply rounded-xl border bg-card shadow-panel transition-colors hover:border-primary/60 focus-within:border-primary; }
-  .hero { @apply relative isolate overflow-hidden rounded-3xl bg-sky; }
+  .tile { @apply rounded-lg border bg-card transition-colors hover:border-primary/60 focus-within:border-primary; }
+  .hero { @apply relative isolate overflow-hidden rounded-lg bg-sky; }
   .hero-art {
     position: absolute;
     z-index: -1;
@@ -184,4 +184,39 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Materials and lights for the account pages. */
+.desk {
+  background-image: url("/desk-light.webp");
+  --desk-floor: #b6a99f;
+  --desk-wood: #b28967;
+  --desk-chair: #495c78;
+  --desk-rug: #8c9fb4;
+  --desk-surface: #e8cba6;
+  --desk-fill: #e3edff;
+  --desk-noon: #fff6eb;
+  --desk-dusk: #ffc294;
+  --desk-night: #a4bdff;
+  --desk-metal: #c4cce1;
+  --desk-shell: #f9faff;
+  --desk-paper: #fffdf6;
+  --desk-ink: #202b52;
+  --desk-glass: #0c142e;
+  --desk-blue: #395cad;
+  --desk-violet: #9c8bff;
+  --desk-cyan: #62eeff;
+  --desk-coral: #ce6748;
+  --desk-gold: #daa658;
+  --desk-coffee: #723621;
+  --desk-foam: #ffe4bb;
+  --desk-leaf: #508e79;
+  --desk-pine: #176765;
+}
+.dark .desk {
+  background-image: url("/desk-dark.webp");
+  --desk-floor: #756f88;
+  --desk-rug: #435679;
+  --desk-surface: #c09e7f;
+  --desk-fill: #bbcaff;
 }

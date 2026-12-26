@@ -43,3 +43,36 @@ test('the workspace switcher changes recent tasks and respects task permissions'
   expect(screen.queryByRole('button', { name: 'New task' })).toBeNull()
   expect(screen.getByRole('link', { name: /All tasks/ })).toHaveAttribute('href', '/workspaces/3')
 })
+
+function publication(id: number, title: string) {
+  return {
+    id, title, description: null, published_at: created_at,
+    publisher: { id: 1, name: 'Open Lab', created_at, description: null },
+  }
+}
+
+test('the first publication leads and different topics from the latest twelve follow', async () => {
+  const papers = [
+    publication(1, 'Night sky'), publication(2, 'Solar system'), publication(3, 'Леса Европы'),
+    publication(4, 'Robots in the field'), publication(5, 'Ocean currents'),
+  ]
+  server.use(http.get(`${API}/publications`, () => HttpResponse.json(papers)))
+  renderApp()
+  const stories = await screen.findAllByRole('article')
+  expect(stories.map((story) => story.querySelector('[data-topic]')?.getAttribute('data-topic')))
+    .toEqual(['telescope', 'plant', 'robot', 'globe'])
+  expect(screen.getByRole('link', { name: 'Night sky' })).toHaveAttribute('href', '/publications/1')
+  expect(screen.getByRole('link', { name: 'All publications' })).toHaveAttribute('href', '/feed')
+  expect(screen.getAllByRole('link', { name: 'Open Lab' })[0]).toHaveAttribute('href', '/publishers/1')
+  expect(screen.getByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/signup')
+})
+
+test.each([1, 2, 3, 5, 12])('a single topic can fill the spotlight from %i publications', async (count) => {
+  const papers = Array.from({ length: count }, (_, i) => publication(i, 'Telescope ' + i))
+  if (count === 12) papers.push(publication(12, 'Rare plants'))
+  server.use(http.get(`${API}/publications`, () => HttpResponse.json(papers)))
+  renderApp()
+  const stories = await screen.findAllByRole('article')
+  expect(stories.map(story => story.querySelector('h2')?.textContent))
+    .toEqual(papers.slice(0, 4).map(p => p.title))
+})

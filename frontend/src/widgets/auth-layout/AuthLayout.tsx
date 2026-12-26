@@ -1,33 +1,31 @@
-import { ArrowRight } from 'lucide-react'
+import { BookOpen } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { ThemeToggle } from '@/features/theme-toggle'
-import { Brand, Landscape } from '@/shared/ui'
+import { Brand } from '@/shared/ui'
+
+import { Desk } from './Desk'
 
 export function AuthLayout({ title, children }: { title: string; children: ReactNode }) {
   const { t } = useTranslation()
   return (
-    <main className="shell grid min-h-svh content-center gap-6 py-6">
-      <div className="flex items-center justify-between">
-        <Brand />
-        <ThemeToggle />
-      </div>
-      <div className="panel grid overflow-hidden md:grid-cols-2">
-        <div className="relative isolate flex flex-col items-start gap-4 bg-sky p-6 sm:p-10 md:pb-72">
-          <h1 className="max-w-sm text-3xl leading-tight font-bold tracking-tight sm:text-4xl">{t('home.title')}</h1>
-          <p className="hidden max-w-md md:block">{t('home.description')}</p>
-          <Link to="/feed" className="text-link">
-            {t('auth.browse')} <ArrowRight size={17} />
-          </Link>
-          <Landscape className="absolute inset-x-0 bottom-0 -z-10 hidden w-full md:block" />
+    <main className="grid min-h-svh grid-rows-[auto_1fr] bg-card md:grid-rows-[auto] md:grid-cols-[1fr_clamp(25rem,41%,43rem)]">
+      <Desk />
+      <section className="flex flex-col gap-5 md:gap-8 px-[clamp(1.25rem,4vw,4rem)] py-4 md:py-6 lg:py-10">
+        <div className="flex items-center justify-between gap-3">
+          <Brand />
+          <ThemeToggle />
         </div>
-        <section className="mx-auto w-full max-w-md self-center px-5 py-10 sm:px-10 [&_input]:h-11 [&_button[type=submit]]:h-11">
-          <h2 className="mb-6 text-2xl font-bold">{title}</h2>
+        <div className="mx-auto my-auto w-full max-w-[25rem] [&_form]:gap-5 [&_input]:h-12 [&_input]:pl-4 [&_button[type=submit]]:mt-1 [&_button[type=submit]]:h-12 [&_button[type=submit]]:text-base [&_button[type=submit]]:font-bold">
+          <h1 className="mb-6 text-[clamp(1.5rem,7vw,1.875rem)] md:mb-8 font-bold tracking-[-0.04em] xl:text-[2rem]">{title}</h1>
           {children}
-        </section>
-      </div>
+        </div>
+        <Link to="/feed" className="text-link self-center py-2 text-muted-foreground hover:text-primary">
+          <BookOpen size={17} /> {t('auth.browse')}
+        </Link>
+      </section>
     </main>
   )
 }

@@ -113,9 +113,9 @@
     "email": "Email",
     "password": "Password",
     "username": "Username",
-    "usernameHint": "3–32 letters, digits or _",
+    "usernameHint": "Use 3–32 letters, digits or underscores.",
     "displayName": "Name",
-    "passwordHint": "At least 8 characters",
+    "passwordHint": "Use at least 8 characters.",
     "login": "Log in",
     "loginTitle": "Log in to Science Room",
     "signup": "Sign up",
@@ -360,9 +360,9 @@
     "empty": "Nothing is published yet.",
     "notFound": "This publication does not exist (or was removed).",
     "publisherNotFound": "This publisher does not exist.",
-    "search": "Search by title, description or publisher",
-    "grid": "Grid view",
-    "list": "List view",
+    "search": "Search publications",
+    "summaries": "Summaries",
+    "compact": "Compact",
     "noMatch": "No matching publications. Try another title or publisher."
   },
   "activity": {
@@ -550,8 +550,8 @@
     "spaces": "Open a lab or explore public projects",
     "resources": "Find skills, context and workflows",
     "private": "Manage your private library",
-    "latest": "Latest publications",
-    "all": "View all"
+    "focus": "Research in focus",
+    "all": "All publications"
   },
   "guide": {
     "title": "How a research project works",
