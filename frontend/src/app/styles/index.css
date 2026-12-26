@@ -148,8 +148,8 @@
   @media (max-width: 40rem) {
     .section-header { background: none; padding-right: 0; }
     .section-header > div:first-child { flex-basis: 100%; }
-    .section-header h1 { padding-right: 6rem; }
-    .section-art { width: 9rem; top: 0; bottom: auto; mask-image: linear-gradient(to right, transparent 24%, black 47%); }
+    .section-header h1 { padding-right: 6rem; font-size: clamp(1.875rem, 9.2vw, 2.25rem); }
+    .section-art { width: 8rem; top: 0; bottom: auto; mask-image: linear-gradient(to right, transparent 24%, black 47%); }
   }
   @media (prefers-reduced-motion: no-preference) {
     .scope-tube { transform-origin: 234px 48px; }

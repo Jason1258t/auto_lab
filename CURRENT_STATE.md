@@ -2,6 +2,21 @@
 
 Last updated 2026-12-26.
 
+## Task scenes, help and empty states
+
+- The [route audit](frontend/DESIGN.md#illustration-audit-december-2026)
+  covers the workspace, library, reading, editor and task views.
+  Task tip uses the selected pipeline and available resources. The task
+  desk follows the seven existing statuses, step history and active calls.
+  The progress bar counts completed steps. It makes no time estimate.
+- Added illustrated headers, empty sections, filter reset and missing
+  page links. No changes to the API, worker, dependencies or schema.
+- All 118 UI tests passed with two workers. Lint and the production
+  build passed with existing Fast Refresh and bundle size warnings.
+  Local Chromium used simulated API responses for all seven statuses,
+  permissions and empty lists. No model was run. Next, check a real
+  transition during an ordinary run on the test server.
+
 ## Research in focus and account desk · PR #81
 
 - Deployed `54ec784` to home-server on 2026-12-26. CI passed on the PR

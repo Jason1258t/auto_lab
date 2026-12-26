@@ -1,9 +1,35 @@
+.run {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem clamp(0.75rem, 2vw, 2rem);
+  padding: 0.625rem clamp(0.5rem, 2vw, 1.5rem);
+  border-block: 1px solid var(--border);
+  background: linear-gradient(110deg, var(--sky), var(--card) 54%);
+}
+
+@media (min-width: 48rem) {
+  .run:has(progress) { grid-template-columns: auto minmax(0, 1fr) 30%; }
+}
+
+.progress {
+  width: 100%;
+  height: 0.5rem;
+  appearance: none;
+  border: none;
+  background: var(--border);
+  accent-color: var(--primary);
+}
+.progress::-webkit-progress-bar { background: var(--border); }
+.progress::-webkit-progress-value { background: var(--primary); }
+.progress::-moz-progress-bar { background: var(--primary); }
+
 .desk {
   --shell: var(--card);
   --light: color-mix(in srgb, var(--shell) 66%, var(--chart-2));
   color: var(--ink);
   width: clamp(6rem, 27vw, 9.5rem);
-  flex: none;
+  background: radial-gradient(color-mix(in srgb, currentColor 20%, transparent) 1px, transparent 1px) center / 12px 12px;
 }
 
 :global(.dark) .desk {
@@ -35,6 +61,14 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .scan {
+    animation: scan 1.4s ease-in-out 2;
+  }
+  @keyframes scan {
+    0%, 100% { opacity: 0; transform: translateY(0); }
+    15%, 85% { opacity: 1; }
+    50% { transform: translateY(32px); }
+  }
   .head {
     transition: transform 280ms ease-out;
   }

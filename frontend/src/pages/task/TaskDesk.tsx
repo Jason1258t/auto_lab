@@ -60,6 +60,9 @@ export function TaskDesk({ status, step, callId }: Props) {
           <path d="M130 57h42l11 11v45h-53Z" />
           <path d="M172 57v12h11" fill="var(--sun)" />
           <path d="M139 70h23m-23 10h32m-32 10h19m-19 10h12" />
+          {status === 'running' && (
+            <path key={step} d="M124 66h61" stroke="var(--sun)" strokeWidth="4" opacity="0" className={styles.scan} />
+          )}
           <circle cx="178" cy="99" r="21" fill="var(--sun)" stroke="var(--scrim)" />
           <Mark x="165" y="86" size="26" color="var(--scrim)" strokeWidth="2.6" />
         </g>

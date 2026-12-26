@@ -19,7 +19,7 @@ import { EditTaskButton } from '@/features/task-form'
 import { ChangeReviewer, ReviewForm } from '@/features/task-review'
 import { ApiError, errorText } from '@/shared/api'
 import { formatDateTime } from '@/shared/lib/format'
-import { Button, Card, CardContent, CardHeader, CardTitle, FormError } from '@/shared/ui'
+import { Button, Card, CardContent, CardHeader, CardTitle, FormError, MissingPage } from '@/shared/ui'
 
 import { TaskRun } from './TaskRun'
 
@@ -44,8 +44,6 @@ function TaskView({ task }: { task: TaskDetail }) {
   const canReview = task.status === 'in_review' && (me?.id === task.reviewer_id || (rights?.reviewAny ?? false))
   const reviewerChangeable = canEdit && task.status !== 'done' && task.status !== 'cancelled'
   const rows = stepRows(task)
-  const done = rows.filter((s) => s.status === 'done').length
-  const progress = t('task.progress', { done, total: rows.length })
   const live = ACTIVE.includes(task.status)
   // Calls exist only after the worker has started the task.
   const calls = useCalls(task.id, live ? POLL_MS : false)
@@ -89,7 +87,8 @@ function TaskView({ task }: { task: TaskDetail }) {
       </header>
       {workspace.isError && <FormError error={errorText(workspace.error)} onRetry={() => void workspace.refetch()} />}
       {reviews.isError && <FormError error={errorText(reviews.error)} onRetry={() => void reviews.refetch()} />}
-      <TaskRun task={task} calls={calls.data} hasResult={Boolean(work.data)} />
+      <TaskRun task={task} calls={calls.isError ? undefined : calls.data} hasResult={Boolean(work.data)}
+        progress={live ? rows : []} />
       <div className={'grid items-start gap-6 ' + (wide ? '' : 'lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]')}>
         <div className="grid gap-6">
           <Card>
@@ -153,12 +152,6 @@ function TaskView({ task }: { task: TaskDetail }) {
           </CardHeader>
           <CardContent>
             {calls.isError && <FormError error={errorText(calls.error)} onRetry={() => void calls.refetch()} />}
-            {live && rows.length > 0 && (
-              <div className="mb-5 grid gap-2 text-sm text-muted-foreground">
-                {progress}
-                <progress aria-label={progress} value={done} max={rows.length} className="h-2 w-full accent-primary" />
-              </div>
-            )}
             {rows.length === 0 ? (
               <p className="text-muted-foreground">{t('task.noPlan')}</p>
             ) : (
@@ -180,15 +173,13 @@ export function TaskPage() {
   const { t } = useTranslation()
   const id = Number(useParams().taskId)
   const task = useTask(id)
+  if (task.error instanceof ApiError && task.error.status === 404) {
+    return <MissingPage message={t('task.notFound')} to="/workspaces" back={t('nav.workspaces')} />
+  }
   return (
     <section className="grid gap-6">
       {task.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
-      {task.isError &&
-        (task.error instanceof ApiError && task.error.status === 404 ? (
-          <p className="text-muted-foreground">{t('task.notFound')}</p>
-        ) : (
-          <FormError error={errorText(task.error)} onRetry={() => void task.refetch()} />
-        ))}
+      {task.isError && <FormError error={errorText(task.error)} onRetry={() => void task.refetch()} />}
       {task.data && <TaskView key={task.data.id} task={task.data} />}
     </section>
   )

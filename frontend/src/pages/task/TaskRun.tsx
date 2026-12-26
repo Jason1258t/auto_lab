@@ -1,15 +1,18 @@
 import { useTranslation } from 'react-i18next'
 
 import type { LlmCall } from '@/entities/call'
-import type { TaskDetail } from '@/entities/task'
+import type { TaskDetail, TaskStep } from '@/entities/task'
 
 import { TaskDesk } from './TaskDesk'
+import styles from './TaskDesk.module.css'
 
-type Props = { task: TaskDetail; calls?: LlmCall[]; hasResult: boolean }
+type Props = { task: TaskDetail; calls?: LlmCall[]; hasResult: boolean; progress: TaskStep[] }
 
-export function TaskRun({ task, calls, hasResult }: Props) {
+export function TaskRun({ task, calls, hasResult, progress }: Props) {
   const { t } = useTranslation()
   const { status, steps } = task
+  const done = progress.filter((s) => s.status === 'done').length
+  const label = t('task.progress', { done, total: progress.length })
   // On failure the worker resets the interrupted step to pending and saves the reason.
   const step = status === 'failed'
     ? steps.find((s) => s.status === 'pending' && s.summary)
@@ -31,21 +34,21 @@ export function TaskRun({ task, calls, hasResult }: Props) {
   }[status]
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2 sm:gap-5 sm:px-5">
+    <div className={styles.run}>
       <TaskDesk status={status} step={step?.step_index} callId={calls && (activeCall?.id ?? null)} />
       <div className="grid gap-1.5">
         <p
           role={status === 'failed' ? 'alert' : 'status'}
           aria-atomic="true"
-          className={'text-sm font-semibold ' + (status === 'failed' ? 'text-destructive' : '')}
+          className={'font-semibold sm:text-lg ' + (status === 'failed' ? 'text-destructive' : '')}
         >
           {step
             ? t(status === 'failed' ? 'task.failedStep' : 'task.runningStep', { n: step.step_index + 1 })
             : t('task.' + note)}
           {step?.step_id && <> · <bdi>{step.step_id}</bdi></>}
           {activeCall && (
-            <span className="block font-normal text-muted-foreground sm:inline">
-              <span className="hidden sm:inline"> · </span>
+            <span className="block text-sm font-normal text-muted-foreground lg:inline">
+              <span className="hidden lg:inline"> · </span>
               {t('task.modelAttempt', { n: activeCall.attempt })}
             </span>
           )}
@@ -57,6 +60,12 @@ export function TaskRun({ task, calls, hasResult }: Props) {
           <a className={step ? 'text-link lg:hidden' : 'text-link'} href="#steps">{t('task.jumpSteps')}</a>
         </div>
       </div>
+      {progress.length > 0 && (
+        <div className="grid gap-2 text-sm text-muted-foreground max-md:col-span-full max-md:pb-2">
+          {label}
+          <progress aria-label={label} value={done} max={progress.length} className={styles.progress} />
+        </div>
+      )}
     </div>
   )
 }
