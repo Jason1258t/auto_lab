@@ -4,7 +4,7 @@
 # - PostgreSQL: the "postgres" container (/opt/postgres), reached through
 #   its Docker network "postgres_default"; port 5432 stays localhost-only.
 # - Ollama: installed on the host, reached as host.docker.internal:11434.
-# Brings its own: api, worker, MongoDB (LLM logs), SearxNG (web search).
+# Brings its own: api, worker, NATS, MongoDB (LLM logs), SearxNG (web search).
 name: autolab
 
 x-app: &app
@@ -14,10 +14,20 @@ x-app: &app
   volumes:
     # Works, user files, step outputs. Owned by uid 1000 (= container user).
     - ./data:/app/data
-  networks: [default, postgres]
+  networks: [default, postgres, dispatch]
+  environment:
+    NATS_URL: nats://nats:4222
   restart: unless-stopped
 
 services:
+  nats:
+    image: nats:2.11-alpine
+    command: ["-js", "-sd", "/data"]
+    volumes:
+      - jetstream:/data
+    networks: [dispatch]
+    restart: unless-stopped
+
   # Runs the migrations once, then stops. api and worker wait for it.
   migrate:
     <<: *app
@@ -29,6 +39,8 @@ services:
     ports:
       - "8000:8000"  # all host interfaces, HTTP
     depends_on:
+      nats:
+        condition: service_started
       migrate:
         condition: service_completed_successfully
 
@@ -38,6 +50,8 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"  # Ollama on the host
     depends_on:
+      nats:
+        condition: service_started
       migrate:
         condition: service_completed_successfully
       mongo:
@@ -65,9 +79,12 @@ services:
     restart: unless-stopped
 
 volumes:
+  jetstream:
   mongodata:
 
 networks:
+  dispatch:
+    internal: true
   postgres:
     external: true
     name: postgres_default

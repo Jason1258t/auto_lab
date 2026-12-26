@@ -4,7 +4,7 @@ The FastAPI backend and the worker for the MVP. Based on the author's
 answers from 2026-10-06. Items marked **(proposal)** are Claude's
 suggestions and are not decided yet. Open questions are at the end.
 
-Last updated: 2026-10-06
+Delivery and gateway update 2026-12-26
 
 Not in this spec: the pipeline YAML format and what each step kind
 (`plan`, `search`, ...) does. That is a separate spec, written together
@@ -20,15 +20,10 @@ Three entry points, one Python package (`autolab`):
 | `worker` | orchestrator + LLM manager + log cleanup | in-memory queues |
 | `cli` | admin commands (`create-admin`, `migrate`, ...) | none |
 
-`api` and `worker` talk **only through the database**. The API never
-calls a model. A crash or a slow model call in the worker never blocks
-the API.
-
-```
-React ──> api (FastAPI) ──> PostgreSQL <── worker ──> LLM manager ──> gateway ──> Ollama
-                                             │
-                                             └──> log store (MongoDB or files), data/ files
-```
+The API dispatches work through NATS JetStream. Both processes use
+PostgreSQL for state and share data files. OpenBao provides the personal
+gateway secret store. The API never runs inference.
+See [delivery and gateway contracts](../docs/DISPATCH.md).
 
 ## 2. Stack and tooling
 
@@ -211,28 +206,11 @@ seconds. SSE (live push) comes later.
 
 ## 8. Worker
 
-**Start:**
-1. Mark `llm_calls` still `queued` / `running` as `failed`
-   (error: "manager restarted") (decided in Group 3).
-2. Sync pipelines: scan `pipelines/<name>/<version>.yaml`. A new file →
-   a new `pipeline_versions` row (`version_code` = MAX + 1, sha256
-   hash). A known file with a changed hash → stop with an error.
-3. Start the LLM manager, the orchestrator loop and log cleanup.
-
-**Taking a task** (one transaction):
-
-```sql
-SELECT id FROM tasks
-WHERE status = 'queued'
-ORDER BY created_at
-LIMIT 1
-FOR UPDATE SKIP LOCKED;
--- then: UPDATE tasks SET status = 'running', started_at = now() ...
-```
-
-`SKIP LOCKED` lets several workers run without taking the same task.
-It uses the partial index on `tasks (status)`. If there is no task, the
-loop sleeps a few seconds.
+The API provisions durable consumers and repairs missed dispatches.
+Workers sync pipeline versions and run one delivered task at a time.
+The task ID, pool, status and previous start must match. Recovery only
+repairs runs without a live task guard. The original SQL claim helper
+remains in database demo tests.
 
 **Running steps:** the orchestrator creates `task_steps` rows and sends
 each request to the LLM manager. What each step does: separate spec.
@@ -329,6 +307,9 @@ Validate input bindings first, then test the worker and task form with fake tool
    when saving. It does not allocate a task or call any tools.
 9. Science Room is the public name. Topic covers use existing titles
    and descriptions in the browser. The publication schema stays the same.
+
+10. JetStream pools, task events and the operator queue monitor.
+11. Account gateways, workspace grants and external key storage (0015).
 
 ## Open questions
 

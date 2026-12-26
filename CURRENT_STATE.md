@@ -2,6 +2,35 @@
 
 Last updated 2026-12-26.
 
+## Worker delivery and personal gateways · local branch, no deployment
+
+- Based on main 32d0328. [Dispatch and setup](docs/DISPATCH.md) describes
+  JetStream, shared pool limits, repair, the event stream and OpenBao.
+  Start API and workers together. The default pool has one slot.
+  `uv run autolab queues --watch` shows pool load and retained events.
+  Browser polling is unchanged. SQL claim tests remain for the course.
+- Migration 0015 adds account_gateways and workspace_gateways. The owner
+  connects a gateway to workspaces they own or edit. Task editors see
+  linked models. Each call checks the grant and reads a bound key from
+  OpenBao. Global providers still use worker configuration. The API has
+  a separate writer policy. Use HTTPS or localhost to submit keys.
+  An older API could expose private models. Never mix releases.
+- Local disposable PostgreSQL, MongoDB and JetStream checks passed 218
+  Python tests including quality. The DB demo verified SQL and seed
+  parity, 208 columns, 47 foreign keys and six tests. OpenBao reader
+  and writer checks passed. The integrated run stopped NATS, queued a
+  task via FastAPI, restarted NATS and reached review, revision and done.
+  It used real OpenBao and a simulated chat response. Public NVIDIA and
+  Sybil catalogs responded. No live inference or real provider key.
+- All 119 UI tests, typecheck, generated client, lint and web build
+  passed with existing Fast Refresh and bundle warnings. Ruff, Compose
+  config and imports with production dependencies passed. Image build
+  interrupted by low disk space. Docker Desktop recovered. No CI run.
+- Next, build the image with sufficient free space and rehearse a rollout
+  on a private HTTPS installation with separate vault policies. Check
+  lost-session fencing before multi-host use. Status events are diagnostic
+  and can be missed. Broker delivery can repeat interrupted model calls.
+
 ## Task scenes, help and empty states · PR #83
 
 - Deployed `158f1a7` on home-server on 2026-12-26. CI passed on the PR

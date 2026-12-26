@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Request, status
 
 from autolab.api.deps import CurrentPrincipal, DbSession
 from autolab.api.schemas.tasks import (
@@ -141,15 +141,23 @@ async def update_task(
 
 
 @router.post("/tasks/{task_id}/queue")
-async def queue(task_id: int, principal: CurrentPrincipal, db: DbSession) -> TaskOut:
+async def queue(
+    task_id: int, request: Request, principal: CurrentPrincipal, db: DbSession
+) -> TaskOut:
     view, access = await tasks_service.load_task(db, task_id, principal.user)
-    return task_out(await tasks_service.queue(db, view, access))
+    result = await tasks_service.queue(db, view, access)
+    request.app.state.dispatcher.committed(result.task)
+    return task_out(result)
 
 
 @router.post("/tasks/{task_id}/cancel")
-async def cancel(task_id: int, principal: CurrentPrincipal, db: DbSession) -> TaskOut:
+async def cancel(
+    task_id: int, request: Request, principal: CurrentPrincipal, db: DbSession
+) -> TaskOut:
     view, access = await tasks_service.load_task(db, task_id, principal.user)
-    return task_out(await tasks_service.cancel(db, view, access))
+    result = await tasks_service.cancel(db, view, access)
+    request.app.state.dispatcher.committed(result.task)
+    return task_out(result)
 
 
 @router.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)

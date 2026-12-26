@@ -88,7 +88,7 @@ Do not infer a production speedup from one warm-cache run.
 **What remains outside the transaction?** A Markdown file write cannot
 roll back with PostgreSQL. A possible improvement is a new immutable file
 and an atomic change of the DB pointer together with its evidence.
-Also, SKIP LOCKED protects the claim only. A separate advisory lock protects running tasks
+In this SQL exercise SKIP LOCKED protects the claim only. The runtime now pulls from [JetStream](../DISPATCH.md). A separate advisory lock protects running tasks
 from recovery by another worker. A lost session still needs fencing.
 
 ## Reproducible checks
@@ -122,8 +122,8 @@ The demo attempts an illegal cross-workspace attachment and catches 23503.
 
 ## Pipeline versions and starter resources
 
-Migrations 0013 and 0014 seed refactor and search_plan. These are rows,
-so the schema still has 34 tables. The worker registers 19 built-in YAML
+Migrations 0013 and 0014 seed refactor and search_plan. Migration 0015 adds account_gateways
+and workspace_gateways for 36 tables in total. The sample run predates 0015. The worker registers 19 built-in YAML
 files for seven runnable pipelines. Three additional catalog names have
 no built-in file. A task pins one release and zero or more workspace
 copies. The release defines which steps can receive each copy.

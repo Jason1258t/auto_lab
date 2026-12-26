@@ -43,7 +43,10 @@ def install_error_handlers(app: FastAPI) -> None:
         return error_response(exc.status_code, exc.code, exc.message)
 
     @app.exception_handler(RequestValidationError)
-    async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # Invalid inputs may contain credentials, including malformed request bodies.
+        if request.url.path.startswith("/api/v1/gateways"):
+            return error_response(422, "validation_error", "Check the gateway settings")
         return error_response(422, "validation_error", "Invalid request", exc.errors())
 
     @app.exception_handler(StarletteHTTPException)

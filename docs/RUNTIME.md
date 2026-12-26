@@ -3,7 +3,7 @@
 For the application and data-store boundaries, see the
 [C4 level 2 container diagram](C4_CONTAINERS.md).
 
-Checked on 2026-12-21. See [schema and decisions](../ARCHITECTURE.md),
+The first diagram is historical. The source diagrams include migration 0015. See [schema and decisions](../ARCHITECTURE.md),
 [image inventory](IMAGES.md) and [proposals](IMPROVEMENTS.md).
 
 ## Deployment on home-server (before the local extensions)
@@ -37,7 +37,7 @@ not enforce tailnet-only access. See [deployment](../DEPLOY.md).
 The web build and Python code ship together. This keeps the API and
 client on one origin. It also makes a UI change rebuild the shared image.
 The API accepts requests while the worker waits for a small local model.
-PostgreSQL holds the queue, so no broker is needed on the single GPU host.
+That older release used the PostgreSQL queue. See [JetStream setup](DISPATCH.md) for the new source.
 
 ## Source boundaries
 
@@ -47,6 +47,10 @@ flowchart TD
   routes --> svc["services / permissions and transactions"]
   svc --> sql["SQLAlchemy / psycopg / PostgreSQL"]
   runner["Worker / TaskRunner"] --> sql
+  routes -->|Dispatch committed tasks| bus["NATS JetStream"]
+  runner <-->|Pull jobs, publish status| bus
+  routes -->|Write and revoke keys| vault["OpenBao"]
+  manager -->|Resolve personal key| vault
   runner -->|run_step| engine["autolab_engine / YAML and step kinds"]
   engine -->|LlmClient| manager["Worker / LlmManager"]
   manager --> sql
@@ -72,12 +76,16 @@ sequenceDiagram
   participant U as Editor
   participant A as API
   participant D as PostgreSQL
+  participant J as JetStream
   participant W as Worker
   participant E as Engine
   participant R as Reviewer
   U->>A: Create and queue task
   A->>D: Save model and pipeline version
-  W->>D: Claim oldest queued row with SKIP LOCKED
+  A->>J: Publish queued task to provider pool
+  W->>J: Pull one job
+  J-->>W: Deliver task ID and run
+  W->>D: Verify run and claim this task
   D-->>W: Commit running status
   loop Steps in pinned YAML
     W->>E: Inputs and previous outputs
@@ -86,9 +94,11 @@ sequenceDiagram
   end
   W->>W: Write Markdown on shared disk
   W->>D: Save work, sources and quotes
+  W->>J: Publish status and acknowledge job
   R->>A: Review result
   alt Rejected
     A->>D: Record feedback for revision
+    A->>J: Dispatch next run
   else Accepted
     A->>D: Mark done
     U->>A: Owner may publish separately
@@ -115,7 +125,7 @@ review. Treat fetched text as data. Keep model steps small and structured.
 ## Moving to another machine
 
 1. For a local demo use [LOCAL_DEMO.md](LOCAL_DEMO.md). Local Compose
-   supplies PostgreSQL 17 on 5433, MongoDB on 27017 and search on 8888.
+   supplies PostgreSQL 17 on 5433, MongoDB on 27017, NATS on 4222 and search on 8888.
    Run the API and Vite on the host. A mock test does not start a mock
    worker for browser tasks.
 2. For a server, provision the external PostgreSQL network or change

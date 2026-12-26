@@ -69,6 +69,9 @@ The library revision is distinct from the version declared in YAML.
 
 ## Provider setup
 
+For account keys use [Library → Gateways and OpenBao](DISPATCH.md#personal-gateways).
+The following settings apply to installation-wide providers.
+
 Admin → Providers selects a protocol. The API root for chat includes its
 version path, for example `https://models.example/v1`. The client appends
 `/chat/completions` or `/messages`. Ollama uses `/api/chat`. Add a model
@@ -141,19 +144,12 @@ with the new pool. After a coordinated upgrade, an example Compose command
 is `docker compose -f compose.server.yaml up -d --scale worker=2 worker`.
 This requires the external PostgreSQL network described in DEPLOY.md.
 
-- Idle workers pull the oldest unlocked task. A faster worker becomes
-  available earlier. This is basic load distribution without a dispatcher.
-- A short transaction locks the queue row with SKIP LOCKED. A second
-  transaction takes a PostgreSQL advisory lock on the task ID before
-  committing running status. The lock spans step commits. The negative
-  key -1 serializes built-in pipeline sync.
-- Startup and periodic recovery skip live locks. Orphaned tasks, steps
-  and calls are repaired together. Cleanup also skips locked outbox rows.
+- [Configure pools and inspect events](DISPATCH.md#configure-and-inspect-a-pool).
+  JetStream routes jobs by provider and caps outstanding work across all
+  consumers of each pool. The default limit is one task, even with replicas.
+- The API rechecks queued and interrupted tasks at startup and every minute.
+  Workers check each delivered task under a row lock and hold an advisory
+  lock across runner commits. Key -1 serializes built-in pipeline sync.
 - Budget one extra DB connection per active worker. Avoid idle transaction
-  timeouts below the longest task duration. If a DB session disappears
-  during an external call, its lock can disappear first. Retries can repeat
-  remote work. This is not exactly-once execution. A fencing token checked
-  on every write is a follow-up for network partitions.
-- Scaling does not allocate GPUs or impose global provider quotas. Use a
-  single worker for a constrained GPU until the endpoint can handle more.
-  A worker pool with different capabilities needs routing before use.
+  timeouts below the longest task duration. A lost session can still cause
+  a repeated remote call. Per-write fencing remains future work.

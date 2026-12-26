@@ -30,6 +30,10 @@ erDiagram
     workspaces ||--o{ workspace_files : "stores"
     users |o--o{ workspace_files : "uploads"
 
+    users |o--o{ account_gateways : "owns"
+    model_providers ||--o| account_gateways : "private provider"
+    account_gateways ||--o{ workspace_gateways : "grants"
+    workspaces ||--o{ workspace_gateways : "connects"
     model_providers ||--o{ models : "serves"
     models ||--o{ model_capabilities : "has"
     capabilities ||--o{ model_capabilities : "describes"
@@ -129,6 +133,15 @@ erDiagram
         text adapter "ollama | openai_compatible | anthropic"
         text base_url
         text secret_id
+    }
+    account_gateways {
+        smallint provider_id PK,FK
+        bigint owner_id FK
+        text name
+    }
+    workspace_gateways {
+        bigint workspace_id PK,FK
+        smallint provider_id PK,FK
     }
     models {
         bigint id PK
@@ -361,6 +374,10 @@ erDiagram
     roles ||--o{ memberships : "grants"
     workspaces ||--o{ workspace_files : "stores"
     users |o--o{ workspace_files : "uploads"
+    users |o--o{ account_gateways : "owns"
+    model_providers ||--o| account_gateways : "private provider"
+    account_gateways ||--o{ workspace_gateways : "grants"
+    workspaces ||--o{ workspace_gateways : "connects"
     model_providers ||--o{ models : "serves"
     models ||--o{ model_capabilities : "has"
     capabilities ||--o{ model_capabilities : "describes"

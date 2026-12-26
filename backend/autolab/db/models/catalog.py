@@ -98,3 +98,32 @@ class ModelCapability(Base):
     )
     kind: Mapped[CapabilityKind] = mapped_column(pg_enum(CapabilityKind, "capability_kind"))
     note: Mapped[str | None] = mapped_column(Text)
+
+
+class AccountGateway(Base):
+    """The row stays private when the owner account disappears."""
+
+    __tablename__ = "account_gateways"
+
+    provider_id: Mapped[int] = mapped_column(
+        SmallInteger, ForeignKey("model_providers.id", ondelete="CASCADE"), primary_key=True
+    )
+    owner_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    name: Mapped[str] = mapped_column(Text)
+    __table_args__ = (UniqueConstraint("owner_id", "name"),)
+
+
+class WorkspaceGateway(Base):
+    __tablename__ = "workspace_gateways"
+
+    workspace_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    provider_id: Mapped[int] = mapped_column(
+        SmallInteger,
+        ForeignKey("account_gateways.provider_id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )

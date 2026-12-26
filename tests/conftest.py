@@ -186,3 +186,23 @@ def session_factory(db: AsyncSession):
         )
 
     return make
+
+
+@pytest.fixture
+async def broker(settings):
+    """Use a separate pair of streams. Never touch the application subjects."""
+    from uuid import uuid4
+
+    from autolab.broker import Broker, connect
+
+    if not settings.test_nats_url:
+        pytest.skip("TEST_NATS_URL is not set")
+    settings.nats_url = settings.test_nats_url
+    async with connect(settings) as connection:
+        bus = Broker(connection.js, f"test_{uuid4().hex}")
+        await bus.provision(settings.pool_limits)
+        try:
+            yield bus
+        finally:
+            await bus.js.delete_stream(bus.jobs)
+            await bus.js.delete_stream(bus.events)

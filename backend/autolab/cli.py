@@ -6,6 +6,7 @@ import mimetypes
 import sys
 from pathlib import Path
 
+from autolab.broker import connect
 from autolab.config import get_settings
 from autolab.db.engine import make_engine, make_session_factory
 from autolab.db.models import Workspace
@@ -50,6 +51,22 @@ async def add_file(workspace_id: int, path: Path, move: bool) -> int:
     return stored.id
 
 
+async def queues(watch: bool) -> None:
+    settings = get_settings()
+    async with connect(settings) as broker:
+        for pool in settings.pool_limits:
+            info = await broker.js.consumer_info(broker.jobs, pool)
+            print(
+                f"{pool} pending={info.num_pending} "
+                f"in_flight={info.num_ack_pending}/{info.config.max_ack_pending} "
+                f"waiting_pulls={info.num_waiting} redelivered={info.num_redelivered}"
+            )
+        if watch:
+            sub = await broker.js.subscribe(f"{broker.events}.*", ordered_consumer=True)
+            async for msg in sub.messages:
+                print(msg.data.decode(), flush=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="autolab")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -62,9 +79,16 @@ def main() -> None:
     add.add_argument("path", type=Path)
     add.add_argument("--move", action="store_true", help="delete the original after the copy")
 
+    monitor = commands.add_parser("queues", help="show JetStream pool load")
+    monitor.add_argument("--watch", action="store_true", help="replay retained events and follow")
     args = parser.parse_args()
     try:
-        if args.command == "create-admin":
+        if args.command == "queues":
+            try:
+                asyncio.run(queues(args.watch))
+            except KeyboardInterrupt:
+                pass
+        elif args.command == "create-admin":
             asyncio.run(create_admin(args.user_id))
             print(f"User {args.user_id} is now an admin.")
         elif args.command == "add-file":

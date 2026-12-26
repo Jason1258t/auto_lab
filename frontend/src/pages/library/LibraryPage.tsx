@@ -27,6 +27,7 @@ import {
 } from '@/shared/ui'
 
 import { PackageCard, PackageEditor, Search, type Filters } from './Community'
+import { Gateways } from './Gateways'
 import { Install } from './Install'
 import { ResourceKind } from './ResourceKind'
 
@@ -334,7 +335,7 @@ function Installed() {
 export function LibraryPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
-  const tab = ['community', 'workspace'].find((name) => name === params.get('tab')) ?? 'mine'
+  const tab = ['community', 'workspace', 'gateways'].find((name) => name === params.get('tab')) ?? 'mine'
   return (
     <section className="grid gap-6">
       <PageHeader scene="library" title={t('nav.library')} description={t('library.description')} />
@@ -342,10 +343,11 @@ export function LibraryPage() {
         <TabsList className="max-sm:w-full max-sm:[&_button]:px-1 max-sm:[&_button]:text-xs">
           <TabsTrigger value="mine">{t('library.mine')}</TabsTrigger>
           <TabsTrigger value="workspace">{t('library.see')}</TabsTrigger>
+          <TabsTrigger value="gateways">{t('gateway.title')}</TabsTrigger>
           <TabsTrigger value="community">{t('library.community')}</TabsTrigger>
         </TabsList>
       </Tabs>
-      {tab === 'workspace' ? <Installed /> : <Shelf key={tab} community={tab === 'community'} />}
+      {tab === 'gateways' ? <Gateways /> : tab === 'workspace' ? <Installed /> : <Shelf key={tab} community={tab === 'community'} />}
     </section>
   )
 }

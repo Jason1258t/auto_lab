@@ -1,7 +1,7 @@
 -- AutoLab database schema (PostgreSQL 14+).
 -- Snapshot for the course and the ER diagram. The source of truth for the
 -- DDL is the Alembic migrations (migrations/versions/). This file matches
--- migrations 0001-0014 (see scripts/db-demo.sh). After
+-- migrations 0001-0015 (see scripts/db-demo.sh). After
 -- each new migration, update it and check it the same way.
 -- Design notes and reasons: drafts/schema_design.md and drafts/.
 --
@@ -123,6 +123,20 @@ CREATE TABLE model_providers (
     base_url  text,
     secret_id text     -- key id in the external secret store, no FK
 );
+
+-- An account gateway is always private, even if its owner is deleted.
+CREATE TABLE account_gateways (
+    provider_id smallint PRIMARY KEY REFERENCES model_providers ON DELETE CASCADE,
+    owner_id bigint REFERENCES users ON DELETE SET NULL,
+    name text NOT NULL,
+    UNIQUE (owner_id, name)
+);
+CREATE TABLE workspace_gateways (
+    workspace_id bigint REFERENCES workspaces ON DELETE CASCADE,
+    provider_id smallint REFERENCES account_gateways ON DELETE CASCADE,
+    PRIMARY KEY (workspace_id, provider_id)
+);
+CREATE INDEX workspace_gateways_provider_id_idx ON workspace_gateways (provider_id);
 
 -- One model from one provider = one row. Models are never deleted,
 -- only marked unavailable.

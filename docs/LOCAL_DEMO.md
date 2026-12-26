@@ -75,8 +75,8 @@ worker must use the same database, data directory and log store.
 uv sync --locked
 npm --prefix frontend ci
 npm --prefix frontend run build
-docker compose pull postgres mongo searxng
-docker compose up -d --wait postgres mongo
+docker compose pull postgres mongo nats searxng
+docker compose up -d --wait postgres mongo nats
 uv run alembic upgrade head
 ```
 
@@ -143,7 +143,7 @@ Model speed and memory use on this laptop are not yet measured.
 Start Docker Desktop, then:
 
 ```bash
-docker compose up -d --wait --pull never postgres mongo
+docker compose up -d --wait --pull never postgres mongo nats
 uv run --offline alembic upgrade head
 uv run --offline uvicorn autolab.api.app:app --host 127.0.0.1 --port 8000
 ```
@@ -213,6 +213,7 @@ without downloads. This rehearsal is still required.
 
 ```text
 Browser -> FastAPI API -> PostgreSQL <- worker
+               +---- JetStream ----------+
                |                         |-> engine -> Ollama
                |                         |-> SearxNG -> public web
                +---- MongoDB logs -------+
@@ -227,9 +228,9 @@ Browser -> FastAPI API -> PostgreSQL <- worker
 - React 19, TypeScript 5.9 and Vite provide the frontend. React Router,
   TanStack Query, i18next, Tailwind and shadcn/ui support it. Fonts ship in
   the built assets and do not require a font CDN.
-- API and worker communicate through Postgres, without a separate queue
-  broker. The worker claims tasks with `FOR UPDATE SKIP LOCKED` and runs
-  tasks sequentially. The engine package has no database dependency.
+- The API publishes to local JetStream. Workers pull one task at a time
+  and verify it against PostgreSQL. Personal gateways also need OpenBao.
+  The engine package has no database dependency.
 - Pipeline YAML files are immutable versions, checked by SHA-256. Each
   LLM step is a small structured request. Review can queue revision steps.
 - Research evidence is stored as `works -> work_sources -> quotes`.

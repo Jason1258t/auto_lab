@@ -350,6 +350,59 @@
     "title": "CallOut",
     "type": "object"
    },
+   "CatalogEntry": {
+    "properties": {
+     "context_length": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Context Length"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "context_length"
+    ],
+    "title": "CatalogEntry",
+    "type": "object"
+   },
+   "EndpointOut": {
+    "properties": {
+     "adapter": {
+      "title": "Adapter",
+      "type": "string"
+     },
+     "base_url": {
+      "title": "Base Url",
+      "type": "string"
+     },
+     "discover": {
+      "title": "Discover",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "adapter",
+     "base_url",
+     "discover"
+    ],
+    "title": "EndpointOut",
+    "type": "object"
+   },
    "FileOut": {
     "properties": {
      "content_type": {
@@ -433,6 +486,108 @@
     ],
     "title": "FinishReason",
     "type": "string"
+   },
+   "GatewayIn": {
+    "additionalProperties": false,
+    "properties": {
+     "api_key": {
+      "format": "password",
+      "title": "Api Key",
+      "type": "string",
+      "writeOnly": true
+     },
+     "endpoint": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Endpoint",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "api_key",
+     "name",
+     "endpoint"
+    ],
+    "title": "GatewayIn",
+    "type": "object"
+   },
+   "GatewayModelIn": {
+    "additionalProperties": false,
+    "properties": {
+     "context_length": {
+      "exclusiveMaximum": 2147483648.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Context Length",
+      "type": "integer"
+     },
+     "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "context_length"
+    ],
+    "title": "GatewayModelIn",
+    "type": "object"
+   },
+   "GatewayOut": {
+    "properties": {
+     "adapter": {
+      "title": "Adapter",
+      "type": "string"
+     },
+     "base_url": {
+      "title": "Base Url",
+      "type": "string"
+     },
+     "has_key": {
+      "title": "Has Key",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "models": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Models",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "workspace_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Workspace Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "adapter",
+     "base_url",
+     "has_key",
+     "models",
+     "workspace_ids"
+    ],
+    "title": "GatewayOut",
+    "type": "object"
    },
    "HTTPValidationError": {
     "properties": {
@@ -553,6 +708,22 @@
      "id"
     ],
     "title": "ItemOut",
+    "type": "object"
+   },
+   "KeyIn": {
+    "additionalProperties": false,
+    "properties": {
+     "api_key": {
+      "format": "password",
+      "title": "Api Key",
+      "type": "string",
+      "writeOnly": true
+     }
+    },
+    "required": [
+     "api_key"
+    ],
+    "title": "KeyIn",
     "type": "object"
    },
    "LlmCallStatus": {
@@ -4036,6 +4207,404 @@
     ]
    }
   },
+  "/api/v1/gateways": {
+   "get": {
+    "operationId": "mine_api_v1_gateways_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/GatewayOut"
+         },
+         "title": "Response Mine Api V1 Gateways Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Mine",
+    "tags": [
+     "gateways"
+    ]
+   },
+   "post": {
+    "operationId": "create_api_v1_gateways_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GatewayIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "title": "Response Create Api V1 Gateways Post",
+         "type": "integer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create",
+    "tags": [
+     "gateways"
+    ]
+   }
+  },
+  "/api/v1/gateways/catalog": {
+   "get": {
+    "operationId": "discover_api_v1_gateways_catalog_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "endpoint",
+      "required": true,
+      "schema": {
+       "title": "Endpoint",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/CatalogEntry"
+         },
+         "title": "Response Discover Api V1 Gateways Catalog Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Discover",
+    "tags": [
+     "gateways"
+    ]
+   }
+  },
+  "/api/v1/gateways/endpoints": {
+   "get": {
+    "operationId": "endpoints_api_v1_gateways_endpoints_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/EndpointOut"
+         },
+         "title": "Response Endpoints Api V1 Gateways Endpoints Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Endpoints",
+    "tags": [
+     "gateways"
+    ]
+   }
+  },
+  "/api/v1/gateways/{provider_id}/key": {
+   "delete": {
+    "operationId": "erase_key_api_v1_gateways__provider_id__key_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "provider_id",
+      "required": true,
+      "schema": {
+       "title": "Provider Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Erase Key",
+    "tags": [
+     "gateways"
+    ]
+   },
+   "put": {
+    "operationId": "replace_key_api_v1_gateways__provider_id__key_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "provider_id",
+      "required": true,
+      "schema": {
+       "title": "Provider Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KeyIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Replace Key",
+    "tags": [
+     "gateways"
+    ]
+   }
+  },
+  "/api/v1/gateways/{provider_id}/models": {
+   "post": {
+    "operationId": "add_model_api_v1_gateways__provider_id__models_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "provider_id",
+      "required": true,
+      "schema": {
+       "title": "Provider Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GatewayModelIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "title": "Response Add Model Api V1 Gateways  Provider Id  Models Post",
+         "type": "integer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Add Model",
+    "tags": [
+     "gateways"
+    ]
+   }
+  },
+  "/api/v1/gateways/{provider_id}/workspaces/{workspace_id}": {
+   "delete": {
+    "operationId": "detach_api_v1_gateways__provider_id__workspaces__workspace_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "provider_id",
+      "required": true,
+      "schema": {
+       "title": "Provider Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Detach",
+    "tags": [
+     "gateways"
+    ]
+   },
+   "put": {
+    "operationId": "attach_api_v1_gateways__provider_id__workspaces__workspace_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "provider_id",
+      "required": true,
+      "schema": {
+       "title": "Provider Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Attach",
+    "tags": [
+     "gateways"
+    ]
+   }
+  },
   "/api/v1/library": {
    "get": {
     "operationId": "mine_api_v1_library_get",
@@ -4259,6 +4828,24 @@
    "get": {
     "description": "Models a new task can use.",
     "operationId": "list_models_api_v1_models_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "workspace_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Workspace Id"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {
@@ -4273,8 +4860,23 @@
        }
       },
       "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
      }
     },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
     "summary": "List Models",
     "tags": [
      "catalog"

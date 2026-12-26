@@ -1,9 +1,17 @@
 """App settings, read from environment variables and `.env`."""
 
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, HttpUrl, SecretStr, field_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    HttpUrl,
+    PositiveInt,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +34,9 @@ class ModuleSettings(BaseModel):
         ):
             raise ValueError("use an HTTPS endpoint without embedded credentials")
         return value
+
+
+PoolName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
 
 
 class Settings(BaseSettings):
@@ -57,8 +68,17 @@ class Settings(BaseSettings):
     fetch_user_agent: str = "ScienceRoom/0.1 (research assistant)"
 
     # Worker
+    gateway_store_url: str | None = None
+    gateway_token_file: str | None = None
+    # Extra operator-approved roots, keyed by label.
+    gateway_endpoints: dict[str, tuple[Literal["openai_compatible", "anthropic"], str]] = {}
     provider_credentials: dict[str, tuple[str, SecretStr]] = {}
-    worker_poll_seconds: float = 3.0  # wait between checks for queued tasks
+    nats_url: SecretStr = SecretStr("nats://127.0.0.1:4222")
+    test_nats_url: SecretStr | None = None
+    pool_limits: dict[PoolName, PositiveInt] = {"default": 1}
+    provider_pools: dict[PositiveInt, PoolName] = {}
+    worker_pool: PoolName = "default"
+
     log_cleanup_seconds: float = 300.0
     # The first call of a model (speed unknown) and the upper bound; later
     # calls get a timeout from the model's measured speed (llm_manager).
@@ -72,6 +92,13 @@ class Settings(BaseSettings):
     # The built React app; served by the API when it exists (Docker image).
     frontend_dir: str = "frontend/dist"
     cors_origins: list[str] = ["http://localhost:5173"]
+
+    @model_validator(mode="after")
+    def check_pools(self):
+        required = {"default", self.worker_pool, *self.provider_pools.values()}
+        if missing := required - self.pool_limits.keys():
+            raise ValueError(f"Missing pool limits for {sorted(missing)}")
+        return self
 
 
 @lru_cache

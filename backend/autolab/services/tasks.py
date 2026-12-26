@@ -1,7 +1,6 @@
 """Tasks: create, list, edit, queue, cancel, delete.
 
-No worker yet: `queue` only sets the status. Status changes allowed
-here:
+The API dispatches after commit. Status changes allowed here:
     draft -> queued (queue)
     queued / running / in_review -> cancelled (cancel)
 The worker and reviews move a task further (later steps).
@@ -28,6 +27,7 @@ from autolab.db.models import (
 from autolab.db.models.enums import TaskStatus
 from autolab.errors import AppError
 from autolab.services import activity, resources
+from autolab.services.gateways import visible_provider
 from autolab.services.permissions import (
     WorkspaceAccess,
     load_access,
@@ -198,8 +198,10 @@ async def preview_inputs(
     return pipeline, options
 
 
-async def _check_model(db: AsyncSession, model_id: int) -> None:
-    model = await db.get(Model, model_id)
+async def check_model(db: AsyncSession, model_id: int, workspace_id: int) -> None:
+    model = await db.scalar(
+        select(Model).where(Model.id == model_id, visible_provider(workspace_id))
+    )
     if model is None:
         raise AppError(404, "model_not_found", f"Model {model_id} not found")
     if not model.available:
@@ -238,7 +240,7 @@ async def create_task(
     user = access.user
     assert user is not None  # require_task_editor needs a logged-in user
     version = await _newest_version(db, pipeline_id)
-    await _check_model(db, model_id)
+    await check_model(db, model_id, access.workspace.id)
     if not reviewer_given:
         reviewer_id = user.id
     await _check_reviewer(db, access, reviewer_id)
@@ -270,7 +272,7 @@ async def update_task(
     reviewer until the task is done or cancelled."""
     require_task_editor(access)
     require_not_archived(access)
-    task = view.task
+    task = await lock_task(db, view.task.id)
     content = {"title", "input", "model_id"} & changes.keys()
     if content and task.status != TaskStatus.DRAFT:
         raise AppError(409, "task_not_draft", "Only a draft can be edited")
@@ -279,18 +281,28 @@ async def update_task(
             raise AppError(409, "task_finished", "The task is finished")
         await _check_reviewer(db, access, changes["reviewer_id"])
     if "model_id" in changes:
-        await _check_model(db, changes["model_id"])
+        await check_model(db, changes["model_id"], task.workspace_id)
     for field, value in changes.items():
         setattr(task, field, value)
     await db.commit()
     return view
 
 
+async def lock_task(db: AsyncSession, task_id: int) -> Task:
+    """Reload under lock before deciding on a transition from a request snapshot."""
+    task = await db.get(Task, task_id, populate_existing=True, with_for_update=True)
+    if task is None:
+        raise task_not_found(task_id)
+    return task
+
+
 async def queue(db: AsyncSession, view: TaskView, access: WorkspaceAccess) -> TaskView:
     require_task_editor(access)
     require_not_archived(access)
+    await lock_task(db, view.task.id)
     if view.task.status != TaskStatus.DRAFT:
         raise AppError(409, "task_not_draft", "Only a draft can be queued")
+    await check_model(db, view.task.model_id, view.task.workspace_id)
     view.task.status = TaskStatus.QUEUED
     await db.commit()
     return view
@@ -299,6 +311,7 @@ async def queue(db: AsyncSession, view: TaskView, access: WorkspaceAccess) -> Ta
 async def cancel(db: AsyncSession, view: TaskView, access: WorkspaceAccess) -> TaskView:
     """The worker sees the new status before its next step and stops."""
     require_task_editor(access)
+    await lock_task(db, view.task.id)
     if view.task.status not in CANCELLABLE:
         raise AppError(
             409, "task_not_cancellable", f"A {view.task.status} task cannot be cancelled"

@@ -4,12 +4,15 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from autolab.db.models import Model, ModelProvider, Pipeline, PipelineVersion
+from autolab.db.models import AccountGateway, Model, ModelProvider, Pipeline, PipelineVersion
 from autolab.errors import AppError
+from autolab.services.gateways import visible_provider
 
 
-async def list_models(db: AsyncSession, include_unavailable: bool) -> list[Model]:
-    query = select(Model).order_by(Model.name)
+async def list_models(
+    db: AsyncSession, include_unavailable: bool, workspace_id: int | None = None
+) -> list[Model]:
+    query = select(Model).where(visible_provider(workspace_id)).order_by(Model.name)
     if not include_unavailable:
         query = query.where(Model.available.is_(True))
     return list(await db.scalars(query))
@@ -56,7 +59,7 @@ async def create_provider(db: AsyncSession, **fields) -> ModelProvider:
 
 async def update_provider(db: AsyncSession, provider_id: int, changes: dict) -> ModelProvider:
     provider = await db.get(ModelProvider, provider_id)
-    if provider is None:
+    if provider is None or await db.get(AccountGateway, provider_id):
         raise AppError(404, "provider_not_found", f"Provider {provider_id} not found")
     for field, value in changes.items():
         setattr(provider, field, value)
@@ -64,17 +67,23 @@ async def update_provider(db: AsyncSession, provider_id: int, changes: dict) -> 
 
 
 async def create_model(db: AsyncSession, **fields) -> Model:
-    if await db.get(ModelProvider, fields["provider_id"]) is None:
+    if await db.get(ModelProvider, fields["provider_id"]) is None or await db.get(
+        AccountGateway, fields["provider_id"]
+    ):
         raise AppError(404, "provider_not_found", f"Provider {fields['provider_id']} not found")
     model = Model(**fields)
     db.add(model)
+    return await save_model(db, model)
+
+
+async def save_model(db: AsyncSession, model: Model) -> Model:
     return await _save(db, model, "model_exists", "This provider already has this model")
 
 
 async def update_model(db: AsyncSession, model_id: int, changes: dict) -> Model:
     """Models are never deleted; set available = false instead."""
     model = await db.get(Model, model_id)
-    if model is None:
+    if model is None or await db.get(AccountGateway, model.provider_id):
         raise AppError(404, "model_not_found", f"Model {model_id} not found")
     for field, value in changes.items():
         setattr(model, field, value)

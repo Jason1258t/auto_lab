@@ -7,6 +7,7 @@ answer go to the log store under the same id.
 """
 
 import asyncio
+import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -16,11 +17,23 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from autolab.db.models import LlmCall, LlmResponse, Model, ModelProvider, Task
+from autolab.config import Settings
+from autolab.db.models import (
+    AccountGateway,
+    LlmCall,
+    LlmResponse,
+    Model,
+    ModelProvider,
+    Task,
+    WorkspaceGateway,
+)
 from autolab.db.models.enums import LlmCallStatus, TaskStatus
+from autolab.gateway_store import GatewayStore, StoreError
 from autolab.logstore import LogStore
+from autolab.services.gateways import endpoints
 from autolab_engine.budget import Speed, add_model_budget, estimate_tokens, fit_to_window
 from autolab_engine.gateway import Adapter, GatewayError, GenerateRequest, Message
+from autolab_engine.gateway.chat import ChatAdapter
 from autolab_engine.llm import CallResult, LlmCallFailed, PromptTooLong, parse_answer
 
 log = logging.getLogger(__name__)
@@ -44,11 +57,17 @@ class _Job:
 
 class LlmManager:
     def __init__(
-        self, session_factory: SessionFactory, log_store: LogStore, adapters: dict[str, Adapter]
+        self,
+        session_factory: SessionFactory,
+        log_store: LogStore,
+        adapters: dict[str, Adapter],
+        *,
+        settings: Settings | None = None,
     ) -> None:
         self.session_factory = session_factory
         self.log_store = log_store
         self.adapters = adapters
+        self.settings = settings
         self.queues: dict[int, asyncio.Queue[_Job]] = {}
         self.consumers: dict[int, asyncio.Task] = {}
         self.speeds: dict[int, Speed] = {}  # by model id
@@ -115,7 +134,7 @@ class LlmManager:
 
     async def _run(self, model_id: int, job: _Job) -> None:
         async with self.session_factory() as db:
-            task_status = await db.scalar(select(Task.status).where(Task.id == job.task_id))
+            task = await db.get(Task, job.task_id)
             row = (
                 await db.execute(
                     select(Model, ModelProvider)
@@ -123,15 +142,51 @@ class LlmManager:
                     .where(Model.id == model_id)
                 )
             ).one()
-        model, provider = row
+            model, provider = row
+            account = await db.get(AccountGateway, provider.id)
+            grant = None
+            if account and task:
+                grant = await db.get(WorkspaceGateway, (task.workspace_id, provider.id))
 
         # Cancelled while waiting in the queue: do not run it.
-        if task_status == TaskStatus.CANCELLED:
+        if task is None or task.status == TaskStatus.CANCELLED:
             await self._set_status(job.call_id, LlmCallStatus.CANCELLED)
             job.future.set_exception(TaskCancelled())
             return
 
+        key = None
         adapter = self.adapters.get(provider.adapter)
+        if account:
+            # Resolve each call again. A key may have changed since the previous step.
+            if (
+                not self.settings
+                or not grant
+                or not account.owner_id
+                or not provider.secret_id
+                or task.model_id != model.id
+                or task.status != TaskStatus.RUNNING
+                or model.base_url is not None
+                or not model.available
+                or (provider.adapter, provider.base_url) not in endpoints(self.settings).values()
+            ):
+                adapter = None
+            else:
+                try:
+                    key = await GatewayStore(self.settings).read(provider, account.owner_id)
+                    adapter = ChatAdapter(
+                        self.settings.llm_timeout_seconds,
+                        {provider.secret_id: (provider.base_url, key)},
+                        anthropic=provider.adapter == "anthropic",
+                    )
+                except StoreError:
+                    adapter = None
+            if adapter is None:
+                message = "Gateway access or key unavailable"
+                await self._set_status(
+                    job.call_id, LlmCallStatus.FAILED, error=message, finished_at=datetime.now(UTC)
+                )
+                job.future.set_exception(LlmCallFailed(message))
+                return
         if adapter is None:
             message = f"no adapter for provider '{provider.name}' ({provider.adapter}) yet"
             await self._set_status(job.call_id, LlmCallStatus.FAILED, error=message)
@@ -169,6 +224,9 @@ class LlmManager:
 
         try:
             result = await adapter.generate(request)
+            # Never persist an upstream response that echoes a personal credential.
+            if key and (key in result.text or json.dumps(key)[1:-1] in json.dumps(result.raw)):
+                raise GatewayError("unsafe gateway response")
         except GatewayError as exc:
             # Full error in the system log, a short safe one in the DB.
             log.warning("LLM call %s (task %s) failed: %s", job.call_id, job.task_id, exc)

@@ -11,6 +11,7 @@ publish selected revisions to the community. Research, code and creative
 writing are examples. Agent steps are a future extension.
 
 [Library, worker pool and connection guide](docs/EXTENSIONS.md) ·
+[JetStream and personal gateways](docs/DISPATCH.md) ·
 [Current implementation and limits](CURRENT_STATE.md)
 
 ## Use it

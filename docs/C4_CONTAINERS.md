@@ -1,6 +1,6 @@
 # C4 Level 2: Container diagram
 
-This diagram describes the source tree at migration 0014.
+This diagram describes the source tree at migration 0015.
 For the running release, see [deployment checks](../DEPLOY.md),
 [current state](../CURRENT_STATE.md) and
 [runtime and deployment diagrams](RUNTIME.md).
@@ -17,7 +17,9 @@ flowchart TB
         ui["Web application<br/>[Container: React 19, TypeScript]<br/>Workspaces, library, tasks, results and review<br/>Runs in the browser"]
         api["Backend API<br/>[Container: Python, FastAPI]<br/>Authentication, permissions, task queueing,<br/>review, publication and file delivery"]
         worker["Pipeline worker · 1..N processes<br/>[Container: Python, autolab_engine]<br/>Claims queued tasks, runs versioned steps,<br/>calls models and saves results"]
-        pg[("Core database<br/>[Data store: PostgreSQL]<br/>Users, resources, task queue, step states,<br/>call metadata, works, sources and quotes")]
+        broker["NATS JetStream<br/>Queues per pool and status events"]
+        vault["OpenBao KV v2<br/>Personal API credentials"]
+        pg[("Core database<br/>[Data store: PostgreSQL]<br/>Users, resources, task state, step states,<br/>call metadata, works, sources and quotes")]
         files[("Shared file storage<br/>[Data store: filesystem / data directory]<br/>Uploads, pipeline YAML, Markdown works,<br/>step outputs and MCP context snapshots")]
         logs[("Model log store<br/>[Data store: MongoDB]<br/>Full prompts and responses<br/>File store is an alternative")]
         search["Search service<br/>[Container: SearxNG]<br/>Default web search via JSON API"]
@@ -32,7 +34,11 @@ flowchart TB
     ui -->|Requests and status polling · HTTP / JSON| api
     api -->|Delivers built HTML, JS and CSS · HTTP| ui
     api -->|Reads and writes · SQL| pg
-    worker -->|Claims tasks with SKIP LOCKED; saves progress · SQL| pg
+    api -->|Dispatch and status| broker
+    worker <-->|Pull one job, report status and ACK| broker
+    api -.->|Write or erase| vault
+    worker -.->|Read bound key| vault
+    worker -->|Verify run and save progress · SQL| pg
     api -->|Reads and writes files| files
     worker -->|Reads pipelines and uploads; writes outputs| files
     api -->|Reads call logs · MongoDB protocol| logs
@@ -45,7 +51,7 @@ flowchart TB
 
     classDef internal fill:#e8f1fb,stroke:#2463a0,color:#132f4c
     classDef external fill:#f2f2f2,stroke:#777,color:#222
-    class ui,api,worker,pg,files,logs,search internal
+    class ui,api,worker,broker,vault,pg,files,logs,search internal
     class user,models,mcp,engines,pages external
 ```
 
@@ -54,8 +60,8 @@ flowchart TB
 - The frontend is a C4 container because it is a browser application.
   The server API delivers its static build; there is no separate production
   frontend server. Vite serves it during development.
-- API and worker have no direct task-control connection. PostgreSQL holds
-  the queue and execution state. Each worker runs one task at a time.
+- The API and workers exchange delivery messages through JetStream.
+  PostgreSQL holds execution state. Each worker runs one task at a time.
   Workers also share the same data directory and selected log store.
 - `autolab_engine`, `LlmManager`, model adapters and resource bindings are
   libraries inside the worker. They belong in a level 3 component diagram.
@@ -72,14 +78,6 @@ flowchart TB
   process, omitted from the main runtime view. Docker networks, host ports
   and GPU placement belong in the deployment view in [RUNTIME.md](RUNTIME.md).
 
-## Source references and known documentation drift
-
-The boundaries were checked against `compose.server.yaml`,
-`backend/autolab/api/frontend.py`, `backend/autolab/api/routers/results.py`,
-`backend/autolab/logstore.py`, `backend/autolab/worker/modules.py`,
-`PROJECT.md`, `ARCHITECTURE.md` and `CURRENT_STATE.md`.
-
-The overview ASCII diagram in `ARCHITECTURE.md` still labels cloud APIs
-as future work. Its model-layer list and the current source already include
-OpenAI-compatible and Anthropic adapters. The diagram above follows the
-current implementation while preserving the live-verification limit.
+See [task delivery and gateway configuration](DISPATCH.md). Public catalog
+lookups go from the API to the NVIDIA and Sybil model lists. Only the
+worker sends inference requests.

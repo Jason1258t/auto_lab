@@ -25,6 +25,9 @@ docker compose down           # stop (data stays in the pgdata volume)
 docker compose down -v        # stop and DELETE all data
 ```
 
+NATS JetStream uses port 4222 on loopback. Start the API to provision
+worker pools. See [delivery and OpenBao setup](docs/DISPATCH.md).
+
 Two databases: `autolab` (dev) and `autolab_test` (pytest only).
 MongoDB (LLM log store, `LOG_STORE=mongo`) runs on port 27017.
 SearxNG (web search for the worker, JSON API) runs on port 8888:
@@ -54,7 +57,8 @@ write those by hand.
 uv run uvicorn autolab.api.app:app --reload   # http://localhost:8000/docs
 uv run autolab create-admin <user_id>          # give a user admin rights
 uv run autolab add-file <workspace_id> <path>  # copy a server file into a workspace (--move: delete the original)
-uv run autolab-worker                          # runs queued tasks; needs Ollama on localhost:11434
+uv run autolab-worker                          # one process per slot
+uv run autolab queues --watch                  # load and task events
 ```
 
 The worker syncs `pipelines/` at start. A changed or broken pipeline file

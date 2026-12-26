@@ -157,11 +157,11 @@ function CreateTaskForm({ workspace, onDone }: { workspace: Workspace; onDone: (
   const navigate = useNavigate()
   const { me } = useSession()
   const pipelines = usePipelines()
-  const models = useModels()
+  const models = useModels(workspace.id)
   const members = useMembers(workspace.id)
 
   // Only pipelines the worker has synced (they have a version) and
-  // models an admin marked available.
+  // global and linked personal models available to this workspace.
   const pipelineOptions = (pipelines.data ?? [])
     .filter((p) => p.version_id !== null)
     .map((p) => ({ value: String(p.id), label: `${p.name} ${p.version_name ?? ''}`.trim() }))

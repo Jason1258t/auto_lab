@@ -16,7 +16,7 @@ from autolab.db.models import TaskReview
 from autolab.db.models.enums import ReviewResult, TaskStatus
 from autolab.errors import AppError
 from autolab.services.permissions import WorkspaceAccess, can_review, forbidden, require_inside
-from autolab.services.tasks import TaskView
+from autolab.services.tasks import TaskView, check_model, lock_task
 from autolab.worker.runner import task_dir
 
 
@@ -36,7 +36,7 @@ async def add_review(
     result: ReviewResult,
     comment: str | None,
 ) -> TaskReview:
-    task = view.task
+    task = await lock_task(db, view.task.id)
     if not can_review(access, task.reviewer_id):
         raise forbidden("Only the reviewer, the owner, editors and reviewers can review")
     if task.status != TaskStatus.IN_REVIEW:
@@ -53,6 +53,7 @@ async def add_review(
         task.status = TaskStatus.DONE
         task.finished_at = func.now()
     else:
+        await check_model(db, task.model_id, task.workspace_id)
         task.status = TaskStatus.QUEUED
         task.finished_at = None
     await db.commit()

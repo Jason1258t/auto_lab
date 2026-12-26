@@ -141,10 +141,16 @@ async def list_reviews(task_id: int, principal: CurrentPrincipal, db: DbSession)
 
 @router.post("/tasks/{task_id}/reviews", status_code=status.HTTP_201_CREATED)
 async def add_review(
-    task_id: int, body: ReviewIn, principal: CurrentPrincipal, db: DbSession, settings: SettingsDep
+    task_id: int,
+    body: ReviewIn,
+    request: Request,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    settings: SettingsDep,
 ) -> ReviewOut:
     view, access = await load_task(db, task_id, principal.user)
     review = await reviews_service.add_review(db, settings, view, access, body.result, body.comment)
+    request.app.state.dispatcher.committed(view.task)
     return ReviewOut.model_validate(review)
 
 

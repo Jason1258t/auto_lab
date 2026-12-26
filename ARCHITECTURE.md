@@ -8,8 +8,8 @@ now versus what is only designed.
 ## System overview
 
 Science Room orchestrates model workflows in workspaces. Users define the
-steps. A worker executes one task at a time. Multiple workers can pull
-from the same PostgreSQL queue. Agents are a possible future kind of
+steps. A worker executes one task at a time. Free workers pull one job
+from their NATS JetStream pool. Agents are a possible future kind of
 step. See [extensions and permissions](docs/EXTENSIONS.md).
 
 1. **Model layer** — adapters for Ollama, OpenAI-compatible Chat
@@ -21,14 +21,16 @@ step. See [extensions and permissions](docs/EXTENSIONS.md).
    correct finished work.
 
 ```
-React (Vite) ──> api (FastAPI) ──> PostgreSQL <── worker ──> LLM manager ──> gateway ──> Ollama / (future) cloud APIs
-                                                    │
-                                                    ├──> SearxNG (web search), fetched pages
-                                                    └──> MongoDB (LLM logs), data/ files
+React -> FastAPI -> NATS JetStream <- workers -> LLM manager -> model APIs
+            |                            |--> search and shared data files
+            +------ PostgreSQL ----------+--> MongoDB or file logs
+            +-----> OpenBao <------------+
 ```
 
-`api` and `worker` are separate processes that talk only through the
-database (`drafts/backend_spec.md`). The pipeline engine (file format,
+The API dispatches committed tasks and publishes events. Workers use
+PostgreSQL for ownership, progress and results. A separate secret store
+holds personal gateway credentials. See [delivery and gateway contracts](docs/DISPATCH.md).
+The pipeline engine (file format,
 step kinds, model gateway, web search and download) is its own package,
 `packages/engine` (`autolab_engine`), without a database; the worker is
 a layer over it. Local Compose runs dependencies. On the server, Compose
@@ -55,6 +57,7 @@ A link to another table is `<entity>_id` (`user_id`, `workspace_id`).
 | 6 | Auth | `password_credentials`, `user_identities`, `auth_providers`, `admins`, `sessions` | done |
 | 7 | Workspace resources | `workspace_resources`, `task_resources` | 0010 |
 | 8 | Sharing | `library_items`, `community_packages`, `community_releases`, `package_stars` | 0011–0012 |
+| 9 | Personal gateways | `account_gateways`, `workspace_gateways` | 0015 |
 
 ### Key design decisions
 
@@ -89,9 +92,10 @@ A link to another table is `<entity>_id` (`user_id`, `workspace_id`).
   Ollama and on a cloud provider are two rows. `(provider_id, name)` is
   unique. Providers are rows in `model_providers` (an admin can add one
   if its adapter exists in code).
-- **No secrets in the database.** `model_providers.secret_id` points to an
-  endpoint-bound credential in the worker environment. The API key
-  itself is never stored in the database.
+- **No secrets in the database.** `model_providers.secret_id` references
+  OpenBao for personal gateways and worker configuration for global
+  providers. An account gateway stays private if its owner is deleted.
+  A workspace grant authorizes use without exposing the key.
 - **Local models cost nothing per token.** `models.cost_per_1m_input` /
   `cost_per_1m_output` are nullable for exactly this reason. Don't make
   them `NOT NULL` when adding cloud providers later.
@@ -162,8 +166,8 @@ The step summary records the reason.
 The current test server has a small GPU. Operator capacity determines
 worker count. Local hardware does not limit the choice of provider.
 
-- **Parallel tasks, ordered steps.** Workers pull from PostgreSQL using
-  SKIP LOCKED. A transaction-scoped advisory lock protects the running
+- **Parallel tasks, ordered steps.** JetStream limits outstanding jobs
+  per pool. Workers check the delivered task ID and run before starting. A transaction-scoped advisory lock protects the running
   task during recovery. See [pool limits](docs/EXTENSIONS.md#worker-pool).
 - **Every step is a small, structured request.** E.g. "summarize this one
   source into bullet points, return JSON matching this schema" — not
@@ -188,7 +192,7 @@ generate(model_name, messages, schema=None) -> result
 
 The adapter is selected by `model_providers.adapter`. The catalog can
 hold many endpoints using the same protocol. The worker resolves secrets
-by reference. New protocols need an adapter and a schema constraint update.
+by reference after checking access to the selected gateway. New protocols need an adapter and a schema constraint update.
 The default search service is SearxNG. Selected workspace MCP modules
 replace search or supply reference context. The engine receives a search
 callable and text. It has no dependency on the MCP SDK.

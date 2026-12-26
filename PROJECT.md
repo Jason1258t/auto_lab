@@ -34,6 +34,7 @@ static checks and creative writing.
   Workspace-only execution of personal YAML is future work.
 - One primary model per task. Ollama, OpenAI-compatible Chat Completions
   and Anthropic Messages have adapters. Other protocols require an adapter.
+  Accounts can connect [personal gateways](docs/DISPATCH.md) to workspaces.
   Per-step model selection and agent delegation are design goals.
 - SearxNG is the default search service. A workspace can bind approved
   MCP search or context tools. Operators can run a service beside Science Room
@@ -48,7 +49,8 @@ static checks and creative writing.
 
 PostgreSQL and Alembic own the core schema. The web client uses React,
 TypeScript and Vite. FastAPI and SQLAlchemy serve the API. Python workers
-use the independent autolab_engine package. Markdown, uploaded files and
+use the independent autolab_engine package. NATS JetStream distributes tasks.
+OpenBao stores personal provider keys. Markdown, uploaded files and
 step outputs live on disk. Full model logs use MongoDB or files.
 
 Science Room is also a university database project. See the [database demo](docs/database/README.md),

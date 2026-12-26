@@ -9,7 +9,7 @@ What runs where:
 |---|---|
 | PostgreSQL 16 | existing container `postgres` (`/opt/postgres`), database `autolab`, role `autolab_app` |
 | Ollama | on the host (systemd), port 11434 |
-| api, worker, MongoDB, SearxNG | `~/autolab`, `docker compose -f compose.server.yaml` |
+| api, worker, NATS JetStream, MongoDB, SearxNG | `~/autolab`, `docker compose -f compose.server.yaml` |
 
 Open **`http://home-server:8000`** in a browser: the API also serves the
 web app (built into the image), so the app and the API share one address.
@@ -58,6 +58,13 @@ Check firewall rules separately. The app still uses HTTP.
    `ollama pull qwen2.5:3b`.
 
 ## Update
+
+For migration 0015, drain the previous queue, back up PostgreSQL and
+shared files and stop both old processes first. Check the [pool settings
+and OpenBao overlay](docs/DISPATCH.md) before enabling personal gateways.
+Verify `docker compose -f compose.server.yaml exec api autolab queues`.
+The original HTTP URL cannot receive keys. Use HTTPS or a localhost
+SSH tunnel. Do not start older code once personal providers exist.
 
 For the update from 0009 to 0014, back up PostgreSQL, the model logs,
 the data directory and the environment file first. Keep the old image.

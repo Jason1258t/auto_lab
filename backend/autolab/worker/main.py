@@ -1,19 +1,25 @@
-"""Pull one task per free worker. PostgreSQL owns the queue and execution locks."""
+"""Pull one JetStream delivery per free worker. PostgreSQL owns task state."""
 
 import asyncio
 import logging
+import os
 import signal
+import socket
 from pathlib import Path
 
 import httpx
+import nats
+from nats.aio.msg import Msg
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from autolab.broker import Broker, connect, generation
 from autolab.config import Settings, get_settings
 from autolab.db.engine import make_engine, make_session_factory
-from autolab.db.models import LlmCall, LogDeletion, Task, TaskStep
-from autolab.db.models.enums import LlmCallStatus, TaskStatus, TaskStepStatus
+from autolab.db.models import LogDeletion, Model, Task
+from autolab.db.models.enums import TaskStatus
 from autolab.logstore import LogStore, make_log_store
+from autolab.recovery import recover_tasks
 from autolab.worker.llm_manager import LlmManager, SessionFactory
 from autolab.worker.runner import TaskRunner, now
 from autolab.worker.sync import sync_pipelines
@@ -55,40 +61,6 @@ async def claim_next_task(db: AsyncSession, guard: AsyncSession | None = None) -
     return task_id
 
 
-async def recover_tasks(db: AsyncSession) -> int:
-    """Repair only abandoned tasks. Never fail another worker's calls."""
-    candidates = await db.scalars(
-        select(Task.id)
-        .where(Task.status == TaskStatus.RUNNING)
-        .order_by(Task.id)
-        .with_for_update(skip_locked=True)
-    )
-    abandoned = [
-        task_id
-        for task_id in candidates
-        if await db.scalar(select(func.pg_try_advisory_xact_lock(task_id)))
-    ]
-    if abandoned:
-        await db.execute(
-            update(LlmCall)
-            .where(
-                LlmCall.task_id.in_(abandoned),
-                LlmCall.status.in_([LlmCallStatus.QUEUED, LlmCallStatus.RUNNING]),
-            )
-            .values(status=LlmCallStatus.FAILED, error="worker disconnected", finished_at=now())
-        )
-        await db.execute(
-            update(TaskStep)
-            .where(TaskStep.task_id.in_(abandoned), TaskStep.status == TaskStepStatus.RUNNING)
-            .values(status=TaskStepStatus.PENDING)
-        )
-        await db.execute(
-            update(Task).where(Task.id.in_(abandoned)).values(status=TaskStatus.QUEUED)
-        )
-    await db.commit()
-    return len(abandoned)
-
-
 async def clean_up_logs(db: AsyncSession, log_store: LogStore, batch: int = 500) -> int:
     """Delete logs of deleted LLM calls (the log_deletions outbox, filled
     by a DB trigger). A row is removed only after its log is gone."""
@@ -115,8 +87,9 @@ class Worker:
     ) -> None:
         self.session_factory = session_factory
         self.settings = settings
+        self.worker_id = f"{socket.gethostname()}-{os.getpid()}"
         self.log_store = log_store
-        self.llm = LlmManager(session_factory, log_store, adapters)
+        self.llm = LlmManager(session_factory, log_store, adapters, settings=settings)
         # One HTTP client for search and page downloads.
         self.http = http or httpx.AsyncClient(
             timeout=httpx.Timeout(15.0), headers={"User-Agent": settings.fetch_user_agent}
@@ -137,7 +110,7 @@ class Worker:
         )
 
     async def run_once(self) -> bool:
-        """Take and run one task. False if the queue was empty."""
+        """Direct single step for offline tests and the database demo only."""
         async with self.session_factory() as guard, guard.begin():
             # Establish the outer transaction before using short-lived sessions.
             await guard.execute(select(1))
@@ -150,14 +123,93 @@ class Worker:
             log.info("task %s: %s", task_id, status)
             return True
 
+    async def _claim_delivery(self, task_id: int, previous: str) -> bool:
+        """The caller holds the execution lock. Never substitute another task."""
+        async with self.session_factory() as db:
+            row = (
+                await db.execute(
+                    select(Task, Model.provider_id)
+                    .join(Model, Model.id == Task.model_id)
+                    .where(Task.id == task_id, Task.status == TaskStatus.QUEUED)
+                    .with_for_update(of=Task)
+                )
+            ).first()
+            if row is None:
+                return False
+            task, provider = row
+            if generation(task.started_at) != previous:
+                return False
+            if self.settings.provider_pools.get(provider, "default") != self.settings.worker_pool:
+                log.warning("task %s: stale pool routing", task_id)
+                return False
+            task.status = TaskStatus.RUNNING
+            task.started_at = now()
+            await db.commit()
+            return True
+
+    async def handle(self, broker: Broker, msg: Msg) -> None:
+        pool = self.settings.worker_pool
+        parts = msg.subject.split(".")
+        if (
+            len(parts) != 4
+            or parts[:2] != [broker.jobs, pool]
+            or not parts[2].isascii()
+            or not parts[2].isdigit()
+            or len(parts[2]) > 19
+            or not 0 < int(parts[2]) < 2**63
+        ):
+            log.warning("invalid delivery subject")
+            await msg.term()
+            return
+        task_id, previous = int(parts[2]), parts[3]
+        async with broker.heartbeat(msg):
+            async with self.session_factory() as guard, guard.begin():
+                if not await guard.scalar(select(func.pg_try_advisory_xact_lock(task_id))):
+                    await msg.nak(delay=2)
+                    return
+                if await self._claim_delivery(task_id, previous):
+                    log.info("worker %s pool %s: task %s started", self.worker_id, pool, task_id)
+                    await broker.event(
+                        task_id, TaskStatus.RUNNING, pool=pool, worker=self.worker_id, run=previous
+                    )
+                    await self.runner.run(task_id)
+                    # Cancellation may have won the last conditional update.
+                    async with self.session_factory() as db:
+                        status = await db.scalar(select(Task.status).where(Task.id == task_id))
+                    if status in {TaskStatus.IN_REVIEW, TaskStatus.FAILED, TaskStatus.CANCELLED}:
+                        await broker.event(
+                            task_id, status, pool=pool, worker=self.worker_id, run=previous
+                        )
+                    log.info("task %s: %s", task_id, status)
+        # Deleted, cancelled and old generations are safe to acknowledge too.
+        await msg.ack_sync()
+
+    async def consume(self, broker: Broker) -> None:
+        pool = self.settings.worker_pool
+        info = await broker.js.consumer_info(broker.jobs, pool)
+        if info.config.max_ack_pending != self.settings.pool_limits[pool]:
+            raise RuntimeError(f"Pool {pool} capacity differs from the API")
+        sub = await broker.js.pull_subscribe_bind(stream=broker.jobs, consumer=pool)
+        while True:
+            try:
+                (msg,) = await sub.fetch(1, timeout=5)
+            except nats.errors.TimeoutError:
+                continue
+            await self.handle(broker, msg)
+
     async def run_forever(self) -> None:
         cleanup = asyncio.create_task(self._cleanup_forever())
         try:
             while True:
-                if not await self.run_once():
-                    await asyncio.sleep(self.settings.worker_poll_seconds)
+                try:
+                    async with connect(self.settings) as broker:
+                        await self.consume(broker)
+                except Exception:
+                    log.exception("delivery interrupted, retrying in 3 seconds")
+                    await asyncio.sleep(3)
         finally:
             cleanup.cancel()
+            await asyncio.gather(cleanup, return_exceptions=True)
             await self.llm.close()
             await self.http.aclose()
 
@@ -165,7 +217,6 @@ class Worker:
         while True:
             try:
                 async with self.session_factory() as db:
-                    await recover_tasks(db)
                     removed = await clean_up_logs(db, self.log_store)
                 if removed:
                     log.info("removed %s deleted LLM logs", removed)

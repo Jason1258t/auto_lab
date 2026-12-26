@@ -16,10 +16,10 @@ export function usePipelines() {
   })
 }
 
-export function useModels() {
+export function useModels(workspaceId: number) {
   return useQuery({
-    queryKey: ['catalog', 'models'],
-    queryFn: () => call(api.GET('/api/v1/models')),
-    staleTime: FIVE_MINUTES,
+    queryKey: ['catalog', 'models', workspaceId],
+    queryFn: () => call(api.GET('/api/v1/models', { params: { query: { workspace_id: workspaceId } } })),
+    staleTime: 0,
   })
 }
