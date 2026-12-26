@@ -2,7 +2,20 @@
 
 Last updated 2026-12-26.
 
-## Particle drawings
+## Particle drawings · PR #85
+
+- Deployed `d9fe685` on home-server on 2026-12-26. CI passed on the PR
+  and main. Only the API container changed. Image `5b5960398d0b` adds
+  the new web files to `33e7db917fd9`. The running worker kept that
+  earlier image and its start time. Task 48 was running during the update.
+- Rollback image `autolab:20261226-before-pr85` and previous HTML in
+  `~/autolab-backups/20261226-1719-particles-pr85`. No migrations.
+  Revision 0014, 48 tasks, 30 works, 15 publications, 19 pipeline
+  versions and the pipeline list checksum stayed the same.
+- The host had high disk wait and HTTP timeouts before the update.
+  After startup, live HTML, JS and CSS matched the release checksums.
+  Chromium checked the robot on Home, pointer scatter and return,
+  both themes at 1600 px and page width at 390 px.
 
 - Both layouts share [seven particle drawings](frontend/DESIGN.md#particle-drawings).
   Half of page visits show one or two drawings. Canvas 2D handles shaded
