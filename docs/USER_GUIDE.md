@@ -37,11 +37,15 @@ comment, and the model tries again. An accepted result can be
   a password of at least 8 characters.
 - You stay logged in on this browser for 30 days after your last visit.
   **Log out** is at the top right.
-- The header shows **Workspaces**, **Feed**, and **Admin** (admins only).
+- Guests can read **Publications** and browse **Public labs**.
+- After login, choose a workspace on **Home**. Its recent tasks and the
+  **New task** button use that workspace. Use **All tasks** to see more.
+- **Library** separates private items, workspace copies and community
+  releases. **Admin** is visible only to admins.
 
 ## Workspaces
 
-The start page lists workspaces in three tabs:
+Open **Workspaces** to browse three tabs.
 
 - **Mine**: where you are the owner or a member.
 - **Public**: public workspaces of other people.
@@ -125,6 +129,14 @@ model to write in it. Quotes stay in the language of their source (they
 must be exact), so a Russian report can quote English pages. If a
 section still comes back in another language, its step summary says so.
 
+Under **Workspace resources**, expand **Accepted inputs and steps** to
+see which skills, context and tools the chosen Format 2 pipeline uses.
+To add a skill or context, open it in **Library**. Choose a workspace.
+You can match a pipeline input and check the new copy's name before
+installing it. Only the copy gets that name. Return to the workspace
+and select the resource in **New task**. Changing the pipeline clears
+the selection. Check it again before saving.
+
 A new task is a **draft**: nothing runs yet. Check it, **Edit** it if
 needed, then press **Queue**.
 
@@ -200,9 +212,12 @@ On a **done** task the workspace owner sees **Publish**:
 2. Title (default: the task title) and an optional description.
 3. **Publish**. A work is published only once.
 
-The **Feed** (header) lists all publications, newest first, also for
-people without an account. A publication page shows the text with its
-sources and quotes. A publisher page shows everything it published.
+**Publications** lists public works, newest first. Search loaded titles,
+descriptions and publishers. Use **Load more** for older works. Change
+between grid and list views. The address keeps your search and layout.
+Open a work to read the text and any sources and quotes. Use **Large
+text** to zoom the article. **In this article** lists sections when at
+least three main headings are present. Click the publisher for more works.
 
 ## For admins
 

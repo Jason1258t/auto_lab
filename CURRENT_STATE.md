@@ -1,6 +1,33 @@
 # Current state
 
-Last updated 2026-12-25.
+Last updated 2026-12-26.
+
+## Scientific community redesign
+
+- Home now shows public research and a short interactive guide for
+  guests. Members can switch workspaces and start a draft. Workspace
+  lists moved to `/workspaces`. Old scope links still work. Guests
+  can use `/labs` to browse public workspaces.
+- See the [design system](frontend/DESIGN.md) and [tour](docs/TRY_IT.md).
+  The reader supports larger text and an outline. Publications have
+  grid and list views. Search runs on loaded pages. Workspace tasks have
+  status filters, live refresh and a separate step log on large screens.
+- New read-only input preview for task editors. A library copy can use
+  a pipeline input name. The task form shows compatible resources and
+  the steps that read them. Saving checks the latest version again.
+  Updated OpenAPI and client types. No schema or access rule changes.
+- Local tests passed on disposable PostgreSQL 17 and MongoDB 8.2.
+  201 backend and engine tests, 8 quality checks and 68 UI tests passed.
+  Ruff, TypeScript, lint and build passed. Vitest uses up to four workers
+  locally and two in CI to avoid jsdom startup timeouts. Six Fast Refresh
+  warnings and the Vite chunk size warning remain.
+- Chrome used the production build and FastAPI with synthetic records.
+  Checked guest reading, library install, draft, queue and cancel,
+  acceptance of a prepared result, publication and anonymous access.
+  Checked widths from 320 to 1366 px, both themes, keyboard actions
+  and 13 axe scans. Local checks used no live model or web search.
+- Next, test a complete worker run with a reviewer in staging. Collect
+  feedback from a first-time user. The API and frontend ship together.
 
 ## Demo data on home-server
 

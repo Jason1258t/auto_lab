@@ -1,3 +1,4 @@
+export { TaskList } from './TaskList'
 export { TaskStatusBadge } from './TaskStatusBadge'
 export { TaskSteps } from './TaskSteps'
 export {

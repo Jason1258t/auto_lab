@@ -1,22 +1,27 @@
+import { ArrowUpRight, BookOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
-import { formatDateTime } from '@/shared/lib/format'
+import { formatDate } from '@/shared/lib/format'
+import { EmptyState } from '@/shared/ui'
 
 import type { WorkListItem } from './model'
 
 export function WorkList({ works }: { works: WorkListItem[] }) {
   const { t } = useTranslation()
-  if (!works.length) return <p className="text-muted-foreground">{t('work.empty')}</p>
+  if (!works.length) return <EmptyState icon={BookOpen}>{t('work.empty')}</EmptyState>
   return (
-    <ul className="divide-y divide-border">
+    <ul className="grid gap-4 md:grid-cols-2">
       {works.map((work) => (
-        <li key={work.task_id} className="grid gap-1 py-3">
-          <Link to={`/works/${work.task_id}`} className="font-medium hover:underline">
-            {work.title}
+        <li key={work.task_id} className="tile relative grid content-start gap-3 p-5">
+          <div className="flex items-center justify-between gap-3 text-xs font-semibold text-muted-foreground">
+            <span className="inline-flex items-center gap-2"><BookOpen size={16} />{t('taskStatus.' + work.task_status)}</span>
+            <time dateTime={work.updated_at}>{formatDate(work.updated_at)}</time>
+          </div>
+          <Link to={`/works/${work.task_id}`} className="flex justify-between gap-3 font-serif text-lg font-semibold after:absolute after:inset-0 hover:text-primary">
+            {work.title}<ArrowUpRight size={18} className="shrink-0 text-muted-foreground" />
           </Link>
-          {work.summary && <p className="line-clamp-2 text-sm text-muted-foreground">{work.summary}</p>}
-          <span className="text-xs text-muted-foreground">{formatDateTime(work.updated_at)}</span>
+          {work.summary && <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">{work.summary}</p>}
         </li>
       ))}
     </ul>

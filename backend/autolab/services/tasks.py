@@ -173,6 +173,31 @@ async def _newest_version(db: AsyncSession, pipeline_id: int) -> PipelineVersion
     return version
 
 
+def task_definition(version: PipelineVersion) -> PipelineFile:
+    try:
+        return _definition(version.file_path, version.file_hash)
+    except PipelineError as exc:
+        raise AppError(409, "pipeline_unavailable", "Cannot load pipeline definition") from exc
+
+
+async def preview_inputs(
+    db: AsyncSession, access: WorkspaceAccess, pipeline_id: int
+) -> tuple[PipelineFile, dict[str, list[int]]]:
+    """Read only. Show compatible choices without running steps or calling tools."""
+    require_task_editor(access)
+    require_not_archived(access)
+    pipeline = task_definition(await _newest_version(db, pipeline_id))
+    options: dict[str, list[int]] = {key: [] for key in pipeline.inputs}
+    if pipeline.format == 2:
+        for row in await resources.available(db, access):
+            try:
+                key = resources.match_input(pipeline, row)
+            except ValueError:
+                continue
+            options[key].append(row.id)
+    return pipeline, options
+
+
 async def _check_model(db: AsyncSession, model_id: int) -> None:
     model = await db.get(Model, model_id)
     if model is None:
@@ -228,10 +253,7 @@ async def create_task(
         reviewer_id=reviewer_id,
     )
     db.add(task)
-    try:
-        definition = _definition(version.file_path, version.file_hash)
-    except PipelineError as exc:
-        raise AppError(409, "pipeline_unavailable", "Cannot load pipeline definition") from exc
+    definition = task_definition(version)
     if resource_ids or definition.inputs:
         await db.flush()
         await resources.attach(db, task.workspace_id, task.id, resource_ids or [], definition)

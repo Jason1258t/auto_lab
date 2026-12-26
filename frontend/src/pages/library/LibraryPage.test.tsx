@@ -42,7 +42,7 @@ test('viewing a community module never supplies a private endpoint', async () =>
   renderApp('/library')
   const user = userEvent.setup()
   await user.click(await screen.findByRole('tab', { name: 'Community' }))
-  await user.click(await screen.findByText('Style'))
+  await user.click(await screen.findByRole('button', { name: /MCP search.*Style/ }))
   expect(screen.getByLabelText('Connection alias')).toHaveValue('')
   expect(screen.getByText('Add to workspace')).toBeDisabled()
   expect(screen.queryByText('Withdraw release')).toBeNull()
@@ -71,10 +71,36 @@ test('stars belong to the package and author clicks filter the catalog', async (
   renderApp('/library')
   const user = userEvent.setup()
   await user.click(await screen.findByRole('tab', { name: 'Community' }))
-  await user.click(await screen.findByRole('button', { name: 'Star Editorial' }))
-  expect(await screen.findByRole('button', { name: 'Unstar Editorial' })).toHaveTextContent('4')
+  await user.click(await screen.findByRole('button', { name: 'Star 3 Editorial' }))
+  expect(await screen.findByRole('button', { name: 'Unstar 4 Editorial' })).toHaveTextContent('4')
   await user.click(screen.getByText('@bob'))
-  await user.click(await screen.findByRole('button', { name: 'Unstar Editorial' }))
+  await user.click(await screen.findByRole('button', { name: 'Unstar 4 Editorial' }))
   expect(author).toBe('@bob')
-  expect(await screen.findByRole('button', { name: 'Star Editorial' })).toHaveTextContent('3')
+  expect(await screen.findByRole('button', { name: 'Star 3 Editorial' })).toHaveTextContent('3')
+})
+
+test('a workspace copy can match a named pipeline input without changing the source', async () => {
+  let body: unknown
+  server.use(...signedIn,
+    http.get(`${API}/library`, () => HttpResponse.json([item])),
+    http.get(`${API}/workspaces`, () => HttpResponse.json([{ id: 7, name: 'Lab', is_owner: true, my_roles: [], archived_at: null }])),
+    http.get(`${API}/pipelines`, () => HttpResponse.json([{ id: 1, name: 'research', version_id: 3 }])),
+    http.get(`${API}/workspaces/7/pipelines/1/inputs`, () => HttpResponse.json({
+      format: 2, inputs: [{ name: 'style', kind: 'skill', required: false, choices: [], steps: ['write'], max_chars: 100 }],
+    })),
+    http.post(`${API}/workspaces/7/resources`, async ({ request }) => {
+      body = await request.json()
+      return HttpResponse.json({ id: 10 })
+    }),
+  )
+  renderApp('/library')
+  const user = userEvent.setup()
+  await user.click(await screen.findByText('Style'))
+  const dialog = within(screen.getByRole('dialog'))
+  await user.selectOptions(dialog.getByLabelText('Workspace'), '7')
+  await user.selectOptions(await dialog.findByLabelText(/Match a pipeline/), '1')
+  await user.selectOptions(await dialog.findByLabelText(/Use this input/), 'style')
+  await user.click(dialog.getByText('Add to workspace'))
+  expect(await dialog.findByRole('link', { name: 'Open workspace' })).toHaveAttribute('href', '/workspaces/7')
+  expect(body).toEqual({ name: 'style v1', kind: 'skill', content: 'Keep it brief.' })
 })

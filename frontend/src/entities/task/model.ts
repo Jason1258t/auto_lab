@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { api, call, type components } from '@/shared/api'
+import { usePagedList } from '@/shared/lib/usePagedList'
 
 export type Task = components['schemas']['TaskOut']
 export type TaskDetail = components['schemas']['TaskDetailOut']
@@ -20,15 +21,13 @@ export const ACTIVE: TaskStatus[] = ['queued', 'running']
 export const CANCELLABLE: TaskStatus[] = ['queued', 'running', 'in_review']
 
 export function useTasks(workspaceId: number) {
-  return useQuery({
-    queryKey: taskKeys.list(workspaceId),
-    queryFn: () =>
-      call(
-        api.GET('/api/v1/workspaces/{workspace_id}/tasks', {
-          params: { path: { workspace_id: workspaceId } },
-        }),
-      ),
-  })
+  return usePagedList<Task>(
+    taskKeys.list(workspaceId),
+    (query) => call(api.GET('/api/v1/workspaces/{workspace_id}/tasks', {
+      params: { path: { workspace_id: workspaceId }, query },
+    })),
+    (rows) => rows.some((task) => ACTIVE.includes(task.status)) ? POLL_MS : false,
+  )
 }
 
 export function useTask(id: number) {

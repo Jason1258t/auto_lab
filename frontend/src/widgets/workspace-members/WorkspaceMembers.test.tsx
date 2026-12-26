@@ -117,7 +117,11 @@ test('the owner removes a person after confirming', async () => {
 
 test('a visitor of a public workspace does not see the members', async () => {
   const visitor: Workspace = { ...OWNED, visibility: 'public', owner_id: 9, is_owner: false }
-  server.use(...signedIn, http.get(`${API}/workspaces/7`, () => HttpResponse.json(visitor)))
+  server.use(
+    ...signedIn,
+    http.get(`${API}/workspaces/7`, () => HttpResponse.json(visitor)),
+    http.get(`${API}/workspaces/7/works`, () => HttpResponse.json([])),
+  )
   renderApp('/workspaces/7?tab=members')
   expect(await screen.findByRole('heading', { name: 'Sky research' })).toBeInTheDocument()
   expect(screen.queryByText('Members')).not.toBeInTheDocument()

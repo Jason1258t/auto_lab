@@ -1,5 +1,9 @@
 import i18n from '@/shared/i18n'
 
+export function formatDate(iso: string): string {
+  return new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(iso))
+}
+
 /** "7 Oct 2026, 13:40" in the current language. */
 export function formatDateTime(iso: string): string {
   return new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(

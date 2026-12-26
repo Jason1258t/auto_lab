@@ -24,7 +24,7 @@ function StatusIcon({ status }: { status: TaskStep['status'] }) {
 export function TaskSteps({ steps, extra }: { steps: TaskStep[]; extra?: (step: TaskStep) => ReactNode }) {
   const { t } = useTranslation()
   return (
-    <ol className="grid">
+    <ol className="grid divide-y">
       {steps.map((step, i) => {
         const revision = step.review_id !== null && step.review_id !== steps[i - 1]?.review_id
         const took = seconds(step)
@@ -35,11 +35,11 @@ export function TaskSteps({ steps, extra }: { steps: TaskStep[]; extra?: (step: 
                 {t('task.revision')}
               </p>
             )}
-            <div className="flex items-start gap-3 py-2">
+            <div className="flex items-start gap-3 py-3 [&>svg]:shrink-0">
               <StatusIcon status={step.status} />
               <div className="grid min-w-0 flex-1 gap-0.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-medium">
+                  <span className="font-bold">
                     {step.step_id ?? t('task.stepNumber', { n: step.step_index + 1 })}
                     {step.kind && step.kind !== step.step_id && (
                       <span className="ml-2 text-sm font-normal text-muted-foreground">{step.kind}</span>

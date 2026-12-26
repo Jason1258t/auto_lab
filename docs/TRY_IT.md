@@ -19,9 +19,9 @@ Write down anything that is wrong, unclear or slow, with the step number
 
 ## 1. Account
 
-1. Open the app. You see **Log in**.
-2. **Sign up** with a new account. → You are logged in and see
-   *Workspaces* with "No workspaces yet".
+1. Open the app. Explore **Publications** and **Public labs** without logging in.
+2. Return to **Home** and click **Create an account**. Sign up.
+   You see your home page with **New workspace**.
 3. Reload the page. → You are still logged in.
 
 ## 2. Workspace
@@ -74,7 +74,7 @@ Write down anything that is wrong, unclear or slow, with the step number
 
 18. As the owner: **Publish** → *New publisher…*, name "Sky Lab",
     keep the title, **Publish**. → The publication page opens.
-19. Log out (or use the private window logged out): **Feed**. → The
+19. Log out (or use the private window logged out): **Publications**. → The
     publication is listed. The publication and publisher pages open
     without an account.
 

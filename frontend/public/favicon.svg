@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#B5532F"/><text x="16" y="23" font-family="Georgia, serif" font-size="20" font-weight="600" text-anchor="middle" fill="#FAF9F5">A</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <rect width="40" height="40" rx="11" fill="#354dde"/>
+  <g fill="none" stroke="white" stroke-width="2.2">
+    <ellipse cx="20" cy="20" rx="7" ry="15" transform="rotate(39 20 20)"/>
+    <ellipse cx="20" cy="20" rx="7" ry="15" transform="rotate(-39 20 20)"/>
+  </g>
+  <circle cx="20" cy="20" r="2.5" fill="white"/>
+</svg>

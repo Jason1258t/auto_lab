@@ -11,6 +11,9 @@ npm run build
 npm run api:types  # after a backend API change (needs uv in the repo root)
 ```
 
+[Design system and interaction rules](DESIGN.md) cover the theme tokens,
+reading layout, task controls and browser checks.
+
 The signed-in `/library` page separates Personal, Workspace and Community.
 See [resources and privacy](../docs/EXTENSIONS.md). The task form only
 sends explicitly selected workspace resource IDs.
@@ -31,13 +34,13 @@ What is where (2026-10-07):
 
 | Layer | Slices |
 |---|---|
-| pages | `login`, `signup`, `workspaces`, `workspace`, `task`, `work`, `feed`, `publication`, `publisher`, `admin`, `not-found` |
+| pages | `home`, `library`, `login`, `signup`, `workspaces`, `workspace`, `task`, `work`, `feed`, `publication`, `publisher`, `admin`, `not-found` |
 | widgets | `app-header`, `auth-layout`, `workspace-tasks`, `workspace-works`, `workspace-files`, `workspace-members`, `workspace-activity` |
 | features | `auth`, `theme-toggle`, `workspace-form`, `workspace-actions`, `member-add`, `member-manage`, `file-upload`, `file-actions`, `task-form`, `task-actions`, `task-review`, `publish-work`, `remove-publication`, `admin-models`, `admin-providers`, `admin-admins` |
 | entities | `session`, `workspace`, `member`, `file`, `task`, `call`, `work`, `review`, `publication`, `catalog`, `activity`, `admin` |
 
-Routes (`app/routes/AppRoutes.tsx`): login needed for `/`, `/tasks/:id`,
-`/admin`; open to everyone for `/workspaces/:id`, `/works/:id`, `/feed`,
+Routes (`app/routes/AppRoutes.tsx`): login needed for `/workspaces`, `/library`, `/tasks/:id`,
+`/admin`; open to everyone for `/`, `/labs`, `/workspaces/:id`, `/works/:id`, `/feed`,
 `/publications/:id`, `/publishers/:id` (the backend decides what a
 visitor may see).
 

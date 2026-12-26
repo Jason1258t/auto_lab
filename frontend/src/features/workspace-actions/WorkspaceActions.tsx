@@ -57,7 +57,7 @@ function ConfirmAction({ action, workspace }: { action: Action; workspace: Works
       const gone = action === 'leave' || action === 'delete'
       if (gone) {
         queryClient.removeQueries({ queryKey: workspaceKeys.detail(workspace.id) })
-        void navigate('/')
+        void navigate('/workspaces')
       }
       await queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
     },

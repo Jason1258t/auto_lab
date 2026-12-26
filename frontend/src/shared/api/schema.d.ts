@@ -853,6 +853,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/pipelines/{pipeline_id}/inputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Inputs */
+        get: operations["preview_inputs_api_v1_workspaces__workspace_id__pipelines__pipeline_id__inputs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/resources": {
         parameters: {
             query?: never;
@@ -1077,6 +1094,13 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** InputPreviewOut */
+        InputPreviewOut: {
+            /** Format */
+            format: number;
+            /** Inputs */
+            inputs: components["schemas"]["PipelineInputOut"][];
         };
         /** ItemIn */
         ItemIn: {
@@ -1305,6 +1329,24 @@ export interface components {
             description: string;
             /** Title */
             title: string;
+        };
+        /** PipelineInputOut */
+        PipelineInputOut: {
+            /** Choices */
+            choices: number[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "skill" | "context" | "mcp_search" | "mcp_context";
+            /** Max Chars */
+            max_chars: number | null;
+            /** Name */
+            name: string | null;
+            /** Required */
+            required: boolean;
+            /** Steps */
+            steps: string[];
         };
         /** PipelineOut */
         PipelineOut: {
@@ -3781,6 +3823,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_inputs_api_v1_workspaces__workspace_id__pipelines__pipeline_id__inputs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: number;
+                pipeline_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InputPreviewOut"];
                 };
             };
             /** @description Validation Error */

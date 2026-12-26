@@ -113,6 +113,7 @@ test('a new task is created as a draft and opens its page', async () => {
     http.get(`${API}/workspaces/7/members`, () =>
       HttpResponse.json([{ user_id: 2, username: 'bob', display_name: 'Bob', roles: ['member'] }]),
     ),
+    http.get(`${API}/workspaces/7/pipelines/1/inputs`, () => HttpResponse.json({ format: 1, inputs: [] })),
     http.get(`${API}/pipelines`, () =>
       HttpResponse.json([
         { id: 1, name: 'research', description: null, version_id: 1, version_name: '1.0.0' },
@@ -330,4 +331,31 @@ test('the owner gives the review to another person', async () => {
   await screen.findByRole('option', { name: 'Bob' })
   await user.selectOptions(select, 'Bob')
   expect(sent).toEqual({ reviewer_id: 2 })
+})
+
+test('task input preview explains steps and prevents duplicate and incompatible selections', async () => {
+  server.use(...taskAnswers(() => DRAFT),
+    http.get(`${API}/workspaces/7/tasks`, () => HttpResponse.json([])),
+    http.get(`${API}/models`, () => HttpResponse.json([{ id: 1, name: 'Local', available: true }])),
+    http.get(`${API}/pipelines`, () => HttpResponse.json([{ id: 1, name: 'research', version_id: 3 }])),
+    http.get(`${API}/workspaces/7/resources`, () => HttpResponse.json(
+      ['style v1', 'style v2', 'other'].map((name, id) => ({ id, name, kind: 'skill', content: 'Keep it brief.' })),
+    )),
+    http.get(`${API}/workspaces/7/pipelines/1/inputs`, () => HttpResponse.json({
+      format: 2, inputs: [{ name: 'style', kind: 'skill', required: true, choices: [0, 1], steps: ['write'], max_chars: 100 }],
+    })),
+  )
+  renderApp('/workspaces/7')
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'New task' }))
+  const dialog = within(screen.getByRole('dialog'))
+  await user.type(dialog.getByLabelText('Title'), 'Sky')
+  await user.type(dialog.getByLabelText('Task'), 'Write')
+  await user.click(dialog.getByText(/Workspace resources/))
+  expect(await dialog.findByRole('checkbox', { name: /other/ })).toBeDisabled()
+  expect(dialog.getByRole('button', { name: 'New task' })).toBeDisabled()
+  await user.click(dialog.getByRole('checkbox', { name: /style v1/ }))
+  expect(dialog.getByRole('checkbox', { name: /style v2/ })).toBeDisabled()
+  expect(dialog.getByRole('button', { name: 'New task' })).toBeEnabled()
+  expect(dialog.getAllByText('Used in write').length).toBeGreaterThan(0)
 })

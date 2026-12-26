@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { api, ApiError, call, type components } from '@/shared/api'
+import { usePagedList } from '@/shared/lib/usePagedList'
 
 export type Work = components['schemas']['WorkOut']
 export type WorkListItem = components['schemas']['WorkListItem']
@@ -28,15 +29,11 @@ export function useWork(taskId: number, enabled = true) {
 }
 
 export function useWorks(workspaceId: number) {
-  return useQuery({
-    queryKey: workKeys.list(workspaceId),
-    queryFn: () =>
-      call(
-        api.GET('/api/v1/workspaces/{workspace_id}/works', {
-          params: { path: { workspace_id: workspaceId } },
-        }),
-      ),
-  })
+  return usePagedList<WorkListItem>(workKeys.list(workspaceId), (query) =>
+    call(api.GET('/api/v1/workspaces/{workspace_id}/works', {
+      params: { path: { workspace_id: workspaceId }, query },
+    })),
+  )
 }
 
 /** How many sentences the write step marked "no source". */

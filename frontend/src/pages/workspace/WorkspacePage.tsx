@@ -1,5 +1,6 @@
 // One workspace: name, description, facts and the actions the user may
 // use. People inside also see tabs: tasks, files, members, activity.
+import { Activity, BookOpen, Files, ListChecks, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router'
@@ -23,8 +24,8 @@ function WorkspaceHeader({ workspace }: { workspace: Workspace }) {
   return (
     <header className="grid gap-3">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="grid gap-1">
-          <h1 className="font-heading text-3xl font-semibold">{workspace.name}</h1>
+        <div className="grid gap-2">
+          <h1 className="page-title">{workspace.name}</h1>
           <p className="text-sm text-muted-foreground">{facts}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -32,7 +33,9 @@ function WorkspaceHeader({ workspace }: { workspace: Workspace }) {
           <WorkspaceActions workspace={workspace} />
         </div>
       </div>
-      {workspace.description && <p className="whitespace-pre-line">{workspace.description}</p>}
+      {workspace.description && (
+        <p className="max-w-3xl whitespace-pre-line text-muted-foreground">{workspace.description}</p>
+      )}
       {workspace.archived_at && (
         <Alert>
           <AlertDescription>{t('workspace.archivedNote')}</AlertDescription>
@@ -43,6 +46,8 @@ function WorkspaceHeader({ workspace }: { workspace: Workspace }) {
 }
 
 type Tab = 'tasks' | 'works' | 'files' | 'members' | 'activity'
+
+const icons = { tasks: ListChecks, works: BookOpen, files: Files, members: Users, activity: Activity }
 
 /** The tabs for people inside the workspace (admins too). Visitors of a
  *  public workspace see only its accepted works. */
@@ -72,12 +77,16 @@ function WorkspaceTabs({ workspace }: { workspace: Workspace }) {
       onValueChange={(value) => setParams(value === 'tasks' ? {} : { tab: String(value) }, { replace: true })}
       className="gap-4"
     >
-      <TabsList className="max-w-full flex-wrap group-data-horizontal/tabs:h-auto [&_button]:min-h-9">
-        {tabs.map((name) => (
-          <TabsTrigger key={name} value={name}>
-            {t(`workspace.tabs.${name}`)}
-          </TabsTrigger>
-        ))}
+      <TabsList className="max-w-full flex-wrap max-sm:w-full max-sm:[&_button]:px-1 max-sm:[&_button]:text-xs max-sm:[&_svg]:hidden">
+        {tabs.map((name) => {
+          const Icon = icons[name]
+          return (
+            <TabsTrigger key={name} value={name}>
+              <Icon />
+              {t(`workspace.tabs.${name}`)}
+            </TabsTrigger>
+          )
+        })}
       </TabsList>
       {tabs.map((name) => (
         <TabsContent key={name} value={name}>
@@ -90,12 +99,13 @@ function WorkspaceTabs({ workspace }: { workspace: Workspace }) {
 
 export function WorkspacePage() {
   const { t } = useTranslation()
+  const { me } = useSession()
   const id = Number(useParams().workspaceId)
   const workspace = useWorkspace(id)
   return (
     <section className="grid gap-6">
-      <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
-        ← {t('nav.workspaces')}
+      <Link to={me ? '/workspaces' : '/labs'} className="text-link w-fit">
+        ← {t(me ? 'nav.workspaces' : 'nav.labs')}
       </Link>
       {workspace.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
       {workspace.isError &&

@@ -29,6 +29,13 @@ const FREE: Workspace = {
   is_owner: false,
 }
 
+beforeEach(() => {
+  server.use(
+    http.get(`${API}/workspaces/:id/tasks`, () => HttpResponse.json([])),
+    http.get(`${API}/workspaces/9/works`, () => HttpResponse.json([])),
+  )
+})
+
 test('the tabs load my, public and free workspaces', async () => {
   const scopes: (string | null)[] = []
   server.use(
@@ -39,7 +46,7 @@ test('the tabs load my, public and free workspaces', async () => {
       return HttpResponse.json(scope === 'free' ? [FREE] : [MINE])
     }),
   )
-  renderApp('/')
+  renderApp('/workspaces')
   expect(await screen.findByText('Sky research')).toBeInTheDocument()
   await userEvent.setup().click(screen.getByRole('tab', { name: 'Free to take' }))
   expect(await screen.findByText('Old notes')).toBeInTheDocument()
@@ -57,7 +64,7 @@ test('a new workspace opens its page', async () => {
     }),
     http.get(`${API}/workspaces/8`, () => HttpResponse.json({ ...MINE, id: 8, name: 'Bees', description: null })),
   )
-  renderApp('/')
+  renderApp('/workspaces')
   const user = userEvent.setup()
   await user.click(await screen.findByRole('button', { name: 'New workspace' }))
   await user.type(screen.getByLabelText('Name'), '  Bees ')

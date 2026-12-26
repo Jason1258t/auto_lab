@@ -112,7 +112,7 @@ export function PublishButton({ task }: { task: TaskDetail }) {
   const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="outline">{t('publish.button')}</Button>} />
+      <DialogTrigger render={<Button>{t('publish.button')}</Button>} />
       <DialogContent className="sm:max-w-lg">{open && <PublishForm task={task} />}</DialogContent>
     </Dialog>
   )

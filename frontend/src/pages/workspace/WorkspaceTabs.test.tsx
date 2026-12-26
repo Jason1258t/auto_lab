@@ -63,7 +63,7 @@ test('the tasks tab is first and shows status', async () => {
   server.use(...workspace(OWNED))
   renderApp('/workspaces/7')
   expect(await screen.findByText('Why is the sky blue?')).toBeInTheDocument()
-  expect(screen.getByText('In review')).toBeInTheDocument()
+  expect(screen.getByText('In review', { selector: 'span' })).toBeInTheDocument()
   expect(screen.getByRole('tab', { name: 'Tasks', selected: true })).toBeInTheDocument()
 })
 

@@ -87,28 +87,36 @@ async def attached(db: AsyncSession, task_id: int) -> list[WorkspaceResource]:
     )
 
 
+def match_input(pipeline: PipelineFile, row: WorkspaceResource) -> str:
+    """Use the same name, version and length checks in preview and on save."""
+    matches = [
+        key
+        for key, slot in pipeline.inputs.items()
+        if slot.kind == row.kind
+        and (
+            (slot.resource is None and slot.kind.startswith("mcp_"))
+            or re.fullmatch(re.escape(slot.resource or key) + r"(?: v[1-9][0-9]*)?", row.name)
+        )
+    ]
+    if len(matches) != 1:
+        raise ValueError(f"Unmatched or duplicate workspace input '{row.name}'")
+    key = matches[0]
+    if row.kind in ("context", "skill") and (
+        not row.content.strip() or len(row.content) > pipeline.inputs[key].max_chars
+    ):
+        raise ValueError(f"Empty or oversized input '{key}'")
+    return key
+
+
 def bind_resources(
     pipeline: PipelineFile, selected: list[WorkspaceResource]
 ) -> dict[str, WorkspaceResource]:
     """Library installations have a version suffix. Never infer a text slot by kind."""
     bound = {}
     for row in selected:
-        matches = [
-            key
-            for key, slot in pipeline.inputs.items()
-            if slot.kind == row.kind
-            and (
-                (slot.resource is None and slot.kind.startswith("mcp_"))
-                or re.fullmatch(re.escape(slot.resource or key) + r"(?: v[1-9][0-9]*)?", row.name)
-            )
-        ]
-        if len(matches) != 1 or matches[0] in bound:
+        key = match_input(pipeline, row)
+        if key in bound:
             raise ValueError(f"Unmatched or duplicate workspace input '{row.name}'")
-        key = matches[0]
-        if row.kind in ("context", "skill") and (
-            not row.content.strip() or len(row.content) > pipeline.inputs[key].max_chars
-        ):
-            raise ValueError(f"Empty or oversized input '{key}'")
         bound[key] = row
     for key, slot in pipeline.inputs.items():
         if slot.required and key not in bound:

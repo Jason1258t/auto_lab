@@ -1,5 +1,6 @@
 // The work page and the Works lists, with a fake backend.
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 
 import type { Work } from '@/entities/work'
@@ -89,4 +90,16 @@ test('a missing work shows a clear message', async () => {
   server.use(...signedIn, http.get(`${API}/tasks/12/work`, () => apiError(404, 'work_not_found', 'No work')))
   renderApp('/works/12')
   expect(await screen.findByText('This work does not exist, or you have no access to it.')).toBeInTheDocument()
+})
+
+test('the reading outline uses rendered headings and skips examples in code', async () => {
+  const text = '## Methods\n\n```\n## Example\n```\n\n## Findings\n\n## Further reading'
+  server.use(http.get(`${API}/tasks/11/work`, () => HttpResponse.json({ ...WORK, text })))
+  renderApp('/works/11')
+  await userEvent.setup().click(await screen.findByText('In this article'))
+  expect(screen.getByRole('link', { name: 'Methods' })).toHaveAttribute('href', '#section-1')
+  expect(screen.queryByRole('link', { name: 'Example' })).toBeNull()
+  const large = screen.getByRole('button', { name: 'Large text' })
+  await userEvent.setup().click(large)
+  expect(large).toHaveAttribute('aria-pressed', 'true')
 })
