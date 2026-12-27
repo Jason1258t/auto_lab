@@ -3,10 +3,11 @@
 For the application and data-store boundaries, see the
 [C4 level 2 container diagram](C4_CONTAINERS.md).
 
-The first diagram is historical. The source diagrams include migration 0019. See [schema and decisions](../ARCHITECTURE.md),
+The first diagram shows the test server after PR #87 at migration 0019.
+The source diagrams also show optional services. See [schema and decisions](../ARCHITECTURE.md),
 [image inventory](IMAGES.md) and [proposals](IMPROVEMENTS.md).
 
-## Deployment on home-server (before the local extensions)
+## Deployment on home-server · 27 December 2026
 
 ```mermaid
 flowchart LR
@@ -14,21 +15,27 @@ flowchart LR
   subgraph host["home-server (Ubuntu)"]
     subgraph compose["AutoLab Compose"]
       migrate["Alembic"] -->|must finish| api["FastAPI + React build"]
-      migrate -->|must finish| worker["One Python worker"]
+      migrate -->|must finish| control["Control"]
+      api <-->|dispatch and status| nats["NATS JetStream"]
+      control <-->|jobs and events| nats
+      worker["Worker local / pool default"] <-->|outbound WebSocket| control
       api -->|read logs| mongo["MongoDB 8.2"]
-      worker -->|write and delete logs| mongo
-      worker --> search["SearxNG"]
+      control -->|write and delete logs| mongo
+      control --> search["SearxNG"]
     end
     api --> pg["PostgreSQL 16 / external network"]
-    worker -->|poll and claim| pg
-    migrate --> pg
-    worker -->|host gateway| ollama["Ollama on host"]
+    control --> pg
+    control -->|host gateway| ollama["Ollama on host"]
     api --> disk["Shared /app/data"]
-    worker --> disk
+    control --> disk
   end
   search --> engines["Search engines"]
   worker --> pages["Untrusted source pages"]
 ```
+
+The worker has one read-only registration secret and the execution network.
+Control handles Ollama requests and default search. The optional OpenBao
+and workspace container services are disabled on this installation.
 
 The previous LAN host was called test1a. Use [the app](http://home-server:8000)
 on Tailscale and `ssh master@home-server`. The current port mapping does
@@ -37,7 +44,7 @@ not enforce tailnet-only access. See [deployment](../DEPLOY.md).
 The web build and Python code ship together. This keeps the API and
 client on one origin. It also makes a UI change rebuild the shared image.
 The API accepts requests while the worker waits for a small local model.
-That older release used the PostgreSQL queue. See [JetStream setup](DISPATCH.md) for the new source.
+See [JetStream setup](DISPATCH.md) for the dispatch and recovery rules.
 
 ## Source boundaries
 

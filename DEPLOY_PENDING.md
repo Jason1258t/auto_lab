@@ -8,15 +8,15 @@ server access deploys (the agent, when it has access). How: `DEPLOY.md`,
 After a deploy: check the items below, then empty the list (keep the
 header) and write the date in `CURRENT_STATE.md`.
 
-Last deploy was PR #85 on 2026-12-26. See [CURRENT_STATE.md](CURRENT_STATE.md)
-for the backup and checks. Migration 0014 is current. A live
-`rofl_article` task from the web app still needs a check.
+Last application deploy was PR #87 on 2026-12-27. See
+[CURRENT_STATE.md](CURRENT_STATE.md) for the backup and checks.
+Migration 0019 is current. The live browser checks included
+`search_plan` and `rofl_article` with local Ollama.
 
 ## Changes
 
 | PR | What | Check after deploy |
 |---|---|---|
-| Worker broker and UX | Migrate 0014 to 0019 with stopped writers and a backup. Set up the registration token. | Verify Control, JetStream, worker isolation, provider, draft, queue, review, logs and cleanup. |
 
 ## Needs sudo (the author runs it)
 
