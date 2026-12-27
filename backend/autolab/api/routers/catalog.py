@@ -6,7 +6,7 @@ from fastapi import APIRouter, Form, Query, UploadFile, status
 from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 
-from autolab.api.deps import AdminPrincipal, DbSession, SettingsDep
+from autolab.api.deps import AdminPrincipal, DbSession, OptionalUser, SettingsDep
 from autolab.api.schemas.catalog import (
     AdminPipelineOut,
     ModelIn,
@@ -20,23 +20,30 @@ from autolab.api.schemas.catalog import (
     ProviderUpdate,
 )
 from autolab.api.schemas.workspaces import ActivityEventOut
-from autolab.db.models import ActivityEvent, ModelProvider
+from autolab.db.models import AccountGateway, ActivityEvent, ModelProvider
 from autolab.services import admins as admins_service
 from autolab.services import catalog as catalog_service
 from autolab.services import pipelines as pipelines_service
+from autolab.services.permissions import load_access, require_task_editor
 
 router = APIRouter(tags=["catalog"])
 admin_router = APIRouter(prefix="/admin", tags=["admin"])
 
 
 @router.get("/models")
-async def list_models(db: DbSession) -> list[ModelOut]:
+async def list_models(
+    db: DbSession,
+    user: OptionalUser,
+    workspace_id: int | None = None,
+    provider_id: int | None = None,
+) -> list[ModelOut]:
     """Models a new task can use."""
-    models = await catalog_service.list_models(db, include_unavailable=False)
-    names = dict((await db.execute(select(ModelProvider.id, ModelProvider.name))).all())
+    if workspace_id is not None:
+        require_task_editor(await load_access(db, workspace_id, user))
+    models = await catalog_service.task_models(db, workspace_id, provider_id=provider_id)
     return [
-        ModelOut.model_validate(m).model_copy(update={"provider_name": names[m.provider_id]})
-        for m in models
+        ModelOut.model_validate(model).model_copy(update={"provider_name": name})
+        for model, name in models
     ]
 
 
@@ -59,7 +66,7 @@ async def list_pipelines(db: DbSession) -> list[PipelineOut]:
 
 @admin_router.get("/models")
 async def admin_list_models(_: AdminPrincipal, db: DbSession) -> list[ModelOut]:
-    models = await catalog_service.list_models(db, include_unavailable=True)
+    models = await catalog_service.admin_models(db)
     names = dict((await db.execute(select(ModelProvider.id, ModelProvider.name))).all())
     return [
         ModelOut.model_validate(m).model_copy(update={"provider_name": names[m.provider_id]})
@@ -82,7 +89,11 @@ async def update_model(
 
 @admin_router.get("/model-providers")
 async def list_providers(_: AdminPrincipal, db: DbSession) -> list[ProviderOut]:
-    providers = await db.scalars(select(ModelProvider).order_by(ModelProvider.name))
+    providers = await db.scalars(
+        select(ModelProvider)
+        .where(~ModelProvider.id.in_(select(AccountGateway.provider_id)))
+        .order_by(ModelProvider.name)
+    )
     return [ProviderOut.model_validate(p) for p in providers]
 
 

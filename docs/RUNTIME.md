@@ -3,7 +3,7 @@
 For the application and data-store boundaries, see the
 [C4 level 2 container diagram](C4_CONTAINERS.md).
 
-Checked on 2026-12-21. See [schema and decisions](../ARCHITECTURE.md),
+The first diagram is historical. The source diagrams include migration 0019. See [schema and decisions](../ARCHITECTURE.md),
 [image inventory](IMAGES.md) and [proposals](IMPROVEMENTS.md).
 
 ## Deployment on home-server (before the local extensions)
@@ -37,7 +37,7 @@ not enforce tailnet-only access. See [deployment](../DEPLOY.md).
 The web build and Python code ship together. This keeps the API and
 client on one origin. It also makes a UI change rebuild the shared image.
 The API accepts requests while the worker waits for a small local model.
-PostgreSQL holds the queue, so no broker is needed on the single GPU host.
+That older release used the PostgreSQL queue. See [JetStream setup](DISPATCH.md) for the new source.
 
 ## Source boundaries
 
@@ -46,13 +46,27 @@ flowchart TD
   react["React 19 / TypeScript / Vite"] -->|OpenAPI types| routes["FastAPI routers"]
   routes --> svc["services / permissions and transactions"]
   svc --> sql["SQLAlchemy / psycopg / PostgreSQL"]
-  runner["Worker / TaskRunner"] --> sql
-  runner -->|run_step| engine["autolab_engine / YAML and step kinds"]
-  engine -->|LlmClient| manager["Worker / LlmManager"]
+  runner["Control / TaskRunner"] --> sql
+  routes -->|Dispatch committed tasks| bus["NATS JetStream"]
+  runner <-->|Pull jobs, publish status| bus
+  routes <-->|Admin and module catalog requests| bus
+  bus <-->|Worker pause and diagnostics| monitor["Control / scheduler"]
+  monitor --> runner
+  routes -->|Write and revoke keys| vault["OpenBao"]
+  manager -->|Resolve personal key| vault
+  runner <-->|Private WebSocket| engine["Worker / autolab_engine"]
+  engine -->|Model request over WebSocket| manager["Control / LlmManager"]
   manager --> sql
   manager --> logs["LogStore / Mongo or files"]
-  manager -->|Adapter| model["Ollama / compatible chat / Anthropic"]
-  runner -->|selected resources| modules["Skills / context / approved MCP"]
+  manager -->|Model gateway| model["Selected provider / Ollama, NVIDIA, Sybil or another API"]
+  engine -.->|Optional registered endpoint| model
+  runner -->|selected resources| modules["Workspace cloud / skills, context and plugins"]
+  routes -.->|Unix socket| host["Optional cloud host"]
+  modules -.->|Unix socket| host
+  host -->|Read active tools| sql
+  host -->|Docker and stdio| boxes["Workspace MCP and plugin containers"]
+  modules -->|Read bound token| vault
+  modules -->|Streamable HTTP| tools["Approved and owner-registered MCP tools"]
   engine -->|Services| web["HTTP client and DNS resolver"]
   runner --> assembly["assemble_work / DB and files"]
   assembly -->|build_work| engine
@@ -72,12 +86,17 @@ sequenceDiagram
   participant U as Editor
   participant A as API
   participant D as PostgreSQL
-  participant W as Worker
-  participant E as Engine
+  participant J as JetStream
+  participant W as Control
+  participant E as Registered worker
   participant R as Reviewer
-  U->>A: Create and queue task
+  U->>A: Choose provider, then model, create and queue task
   A->>D: Save model and pipeline version
-  W->>D: Claim oldest queued row with SKIP LOCKED
+  A->>J: Publish queued task to provider pool
+  E->>W: Register and send telemetry
+  W->>J: Pull one job
+  J-->>W: Deliver task ID and run
+  W->>D: Verify run, reserve capacity and claim
   D-->>W: Commit running status
   loop Steps in pinned YAML
     W->>E: Inputs and previous outputs
@@ -86,16 +105,18 @@ sequenceDiagram
   end
   W->>W: Write Markdown on shared disk
   W->>D: Save work, sources and quotes
+  W->>J: Publish status and acknowledge job
   R->>A: Review result
   alt Rejected
     A->>D: Record feedback for revision
+    A->>J: Dispatch next run
   else Accepted
     A->>D: Mark done
     U->>A: Owner may publish separately
   end
 ```
 
-For cited facts, follow `works → work_sources → quotes`. Each quote row
+For cited facts, follow `works → work_revisions → work_sources → quotes`. Each quote row
 contains the claim and source text. This does not prove that every
 sentence in generated prose has support. Check uncited sentences during
 review. Treat fetched text as data. Keep model steps small and structured.
@@ -106,7 +127,7 @@ review. Treat fetched text as data. Keep model steps small and structured.
 |---|---|---|---|
 | UI → API | `frontend/src/shared/api` | MSW routes in `frontend/src/test/server.ts` | Does not run the real API |
 | API → DB | `api/app.py`, `api/deps.py` | Override `get_session` as in `tests/conftest.py` | Use real PostgreSQL for triggers, enums and locking |
-| Worker → engine | `worker/runner.py` calls `run_step` | Run `packages/engine/tests` without DB | Backend still owns persistence and recovery |
+| Worker → engine | `worker/main.py` calls `run_bound_step` | Run `packages/engine/tests` without DB | Backend still owns persistence and recovery |
 | Model | `gateway/make_adapters` via LlmManager | Inject `tests/fakes.py` FakeAdapter | Ollama, compatible chat and Anthropic. A new protocol needs an adapter |
 | Search and fetch | `Services` in `autolab_engine/run.py` | Inject HTTP transport and resolver together | Default SearxNG or a workspace MCP search tool |
 | Call bodies | `make_log_store` in `backend/autolab/logstore.py` | LOG_STORE=file or mongo | Both processes need the same store. Switching does not copy old logs |
@@ -115,18 +136,18 @@ review. Treat fetched text as data. Keep model steps small and structured.
 ## Moving to another machine
 
 1. For a local demo use [LOCAL_DEMO.md](LOCAL_DEMO.md). Local Compose
-   supplies PostgreSQL 17 on 5433, MongoDB on 27017 and search on 8888.
+   supplies PostgreSQL 17 on 5433, MongoDB on 27017, NATS on 4222 and search on 8888.
    Run the API and Vite on the host. A mock test does not start a mock
    worker for browser tasks.
 2. For a server, provision the external PostgreSQL network or change
    `compose.server.yaml` to match it. Set DATABASE_URL, JWT_SECRET,
    COOKIE_SECURE and CORS_ORIGINS for the actual origin and transport.
    Use container DNS for MONGO_URL and SEARXNG_URL. Check the provider
-   base URL from the worker. Loopback inside a container is that container.
+   base URL from control or the assigned worker for worker endpoints. Loopback inside a container is that container.
 3. Keep the same mounted paths and ownership (UID 1000). Restore PostgreSQL,
    data including uploaded YAML, and the selected log store together.
    A PostgreSQL 17 dump needs a restore test before targeting 16.
-4. Run migrations before API and workers. Use the same version on every
+4. Run migrations before API, control and workers. Use the same version on every
    worker. See [pool and connection requirements](EXTENSIONS.md).
 5. Check login, task claim, search, one model response, a quote linked to
    its source, revision, acceptance and a log read. Check the public feed

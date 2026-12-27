@@ -13,14 +13,15 @@ export const workKeys = {
 }
 
 /** The work of a task, or null while there is none yet (404). */
-export function useWork(taskId: number, enabled = true) {
+export function useWork(taskId: number, enabled = true, revision?: number) {
   return useQuery({
-    queryKey: workKeys.one(taskId),
+    queryKey: [...workKeys.one(taskId), revision],
+    staleTime: revision === undefined ? 0 : 10_000,
     queryFn: async () => {
       try {
-        return await call(api.GET('/api/v1/tasks/{task_id}/work', { params: { path: { task_id: taskId } } }))
+        return await call(api.GET('/api/v1/tasks/{task_id}/work', { params: { path: { task_id: taskId }, query: { revision } } }))
       } catch (error) {
-        if (error instanceof ApiError && error.status === 404) return null
+        if (error instanceof ApiError && error.status === 404 && revision === undefined) return null
         throw error
       }
     },

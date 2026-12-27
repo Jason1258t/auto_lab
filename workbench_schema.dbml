@@ -158,6 +158,8 @@ Ref: workspace_files.uploaded_by > users.id [delete: set null]
 
 TableGroup model_catalog {
   model_providers
+  account_gateways
+  workspace_gateways
   models
   capabilities
   model_capabilities
@@ -170,6 +172,31 @@ Table model_providers {
   base_url text
   secret_id text [note: 'key id in the external secret store, no FK']
 }
+
+Table account_gateways {
+  provider_id smallint [pk]
+  owner_id bigint
+  name text [not null]
+
+  indexes {
+    (owner_id, name) [unique]
+  }
+}
+
+Table workspace_gateways {
+  workspace_id bigint [not null]
+  provider_id smallint [not null]
+
+  indexes {
+    (workspace_id, provider_id) [pk]
+    provider_id
+  }
+}
+
+Ref: account_gateways.provider_id - model_providers.id [delete: cascade]
+Ref: account_gateways.owner_id > users.id [delete: set null]
+Ref: workspace_gateways.workspace_id > workspaces.id [delete: cascade]
+Ref: workspace_gateways.provider_id > account_gateways.provider_id [delete: cascade]
 
 Table models {
   id bigint [pk, increment]
@@ -252,7 +279,16 @@ Table pipeline_versions {
 
 Ref: pipeline_versions.pipeline_id > pipelines.id [delete: restrict]
 
+Table task_file_deletions {
+  task_id bigint [pk]
+  include_work boolean [not null]
+  created_at timestamptz [not null, default: `now()`]
+}
+
 Table tasks {
+  interruptions integer [not null, default: 0]
+  failure_code text
+  failure_resource_id bigint
   id bigint [pk, increment]
   workspace_id bigint [not null]
   pipeline_version_id bigint [not null]
@@ -265,6 +301,7 @@ Table tasks {
   created_at timestamptz [not null, default: `now()`]
   started_at timestamptz
   finished_at timestamptz
+  queued_at timestamptz
 
   indexes {
     (workspace_id, id) [unique]
@@ -274,6 +311,7 @@ Table tasks {
   }
 }
 
+Ref: tasks.failure_resource_id > workspace_resources.id [delete: set null]
 Ref: tasks.workspace_id > workspaces.id [delete: restrict]
 Ref: tasks.pipeline_version_id > pipeline_versions.id [delete: restrict]
 Ref: tasks.model_id > models.id [delete: restrict]
@@ -356,15 +394,26 @@ TableGroup results_and_evidence {
 
 Table works {
   task_id bigint [pk]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Ref: work_revisions.task_id > works.task_id [delete: cascade]
+
+Table work_revisions {
+  task_id bigint [not null]
+  revision integer [not null]
   summary text
   file_path text [not null]
-  created_at timestamptz [not null, default: `now()`]
+  indexes {
+    (task_id, revision) [pk]
+  }
   updated_at timestamptz [not null, default: `now()`]
 }
 
 Ref: works.task_id - tasks.id [delete: cascade]
 
 Table work_sources {
+  revision integer [not null]
   id bigint [pk, increment]
   work_id bigint [not null]
   title text [not null]
@@ -373,11 +422,11 @@ Table work_sources {
   accessed_at timestamptz [not null]
 
   indexes {
-    (work_id, location) [unique]
+    (work_id, revision, location) [unique]
   }
 }
 
-Ref: work_sources.work_id > works.task_id [delete: cascade]
+Ref: work_sources.(work_id, revision) > work_revisions.(task_id, revision) [delete: cascade]
 
 Table quotes {
   id bigint [pk, increment]
@@ -395,6 +444,7 @@ Table quotes {
 Ref: quotes.work_source_id > work_sources.id [delete: cascade]
 
 Table task_reviews {
+  revision integer [note: "NULL for unlinked legacy reviews"]
   id bigint [pk, increment]
   task_id bigint [not null]
   reviewer_id bigint
@@ -404,9 +454,11 @@ Table task_reviews {
 
   indexes {
     task_id
+    (task_id, revision) [unique]
   }
 }
 
+Ref: task_reviews.(task_id, revision) > work_revisions.(task_id, revision) [delete: no action]
 Ref: task_reviews.task_id > tasks.id [delete: cascade]
 Ref: task_reviews.reviewer_id > users.id [delete: set null]
 
@@ -532,7 +584,7 @@ Ref: sessions.user_id > users.id [delete: cascade]
 Table workspace_resources {
   id bigint [pk, increment]
   workspace_id bigint [not null]
-  kind text [not null, note: 'skill, context, mcp_search or mcp_context']
+  kind text [not null, note: 'skill, context, plugin, mcp_search or mcp_context']
   name text [not null]
   content text [not null]
   created_at timestamptz [not null, default: `now()`]
@@ -542,6 +594,19 @@ Table workspace_resources {
     (workspace_id, name) [unique]
   }
 }
+
+Table workspace_mcp_servers {
+  resource_id bigint [pk]
+  owner_id bigint
+  endpoint text [not null]
+  tool text [not null]
+  secret_id text [unique]
+  last_attempt_at timestamptz
+  last_response_at timestamptz
+}
+
+Ref: workspace_mcp_servers.resource_id - workspace_resources.id [delete: restrict]
+Ref: workspace_mcp_servers.owner_id > users.id [delete: set null]
 
 Table task_resources {
   workspace_id bigint [not null]
@@ -614,3 +679,14 @@ Ref: community_packages.author_id > users.id [delete: cascade]
 Ref: community_releases.package_id > community_packages.id [delete: cascade]
 Ref: package_stars.package_id > community_packages.id [delete: cascade]
 Ref: package_stars.user_id > users.id [delete: cascade]
+
+Table workspace_containers {
+  resource_id bigint [pk]
+  owner_id bigint
+  image_id text [not null, note: 'Local Docker image ID, sha256']
+  source text [note: 'Owner Python source, up to 65536 characters. Null for prepared images.']
+  enabled boolean [not null, default: false]
+  generation bigint [not null, default: 0, note: 'Non-negative start number']
+}
+Ref: workspace_containers.resource_id - workspace_resources.id [delete: cascade]
+Ref: workspace_containers.owner_id > users.id [delete: set null]

@@ -1,7 +1,11 @@
 export { WorkspaceCard } from './WorkspaceCard'
 export {
   EXTRA_ROLES,
+  useAddResource,
   useInputPreview,
+  useKeyStorage,
+  useModuleCatalog,
+  useRegisterServer,
   useResources,
   useWorkspace,
   useWorkspaceFacts,

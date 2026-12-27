@@ -1,0 +1,15 @@
+# Optional overlay for compose.server.yaml. Use separate files outside the checkout.
+services:
+  api:
+    environment:
+      GATEWAY_TOKEN_FILE: /run/secrets/gateway_writer
+    secrets: [gateway_writer]
+  control:
+    environment:
+      GATEWAY_TOKEN_FILE: /run/secrets/gateway_reader
+    secrets: [gateway_reader]
+secrets:
+  gateway_writer:
+    file: ${GATEWAY_WRITER_FILE:?set GATEWAY_WRITER_FILE}
+  gateway_reader:
+    file: ${GATEWAY_READER_FILE:?set GATEWAY_READER_FILE}

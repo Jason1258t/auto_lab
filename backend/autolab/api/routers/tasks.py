@@ -2,9 +2,11 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Request, status
+from sqlalchemy import func, select
 
-from autolab.api.deps import CurrentPrincipal, DbSession
+from autolab.api.deps import CurrentPrincipal, DbSession, SettingsDep
+from autolab.api.routers.operations import request_control
 from autolab.api.schemas.tasks import (
     InputPreviewOut,
     PipelineInputOut,
@@ -17,12 +19,13 @@ from autolab.api.schemas.tasks import (
     TaskStepOut,
     TaskUpdate,
 )
-from autolab.db.models import TaskStep
+from autolab.db.models import Publication, TaskStep, WorkRevision
 from autolab.db.models.enums import TaskStatus
 from autolab.errors import AppError
-from autolab.services import resources
+from autolab.operations import ListModules, ModuleCatalog
+from autolab.services import catalog, resources
 from autolab.services import tasks as tasks_service
-from autolab.services.permissions import load_access
+from autolab.services.permissions import load_access, require_not_archived, require_owner
 from autolab.services.tasks import TaskView
 
 router = APIRouter(tags=["tasks"])
@@ -39,6 +42,7 @@ def task_out(view: TaskView) -> TaskOut:
         pipeline_name=view.pipeline_name,
         pipeline_version=view.version_name,
         pipeline_version_id=task.pipeline_version_id,
+        provider_id=view.provider_id,
         model_id=task.model_id,
         created_by=task.created_by,
         reviewer_id=task.reviewer_id,
@@ -50,10 +54,18 @@ def task_out(view: TaskView) -> TaskOut:
 
 @router.get("/workspaces/{workspace_id}/pipelines/{pipeline_id}/inputs")
 async def preview_inputs(
-    workspace_id: int, pipeline_id: int, principal: CurrentPrincipal, db: DbSession
+    workspace_id: int,
+    pipeline_id: int,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    settings: SettingsDep,
+    pipeline_version_id: int | None = None,
+    draft_id: int | None = None,
 ) -> InputPreviewOut:
     access = await load_access(db, workspace_id, principal.user)
-    pipeline, options = await tasks_service.preview_inputs(db, access, pipeline_id)
+    pipeline, options = await tasks_service.preview_inputs(
+        db, access, pipeline_id, settings, pipeline_version_id, draft_id
+    )
     return InputPreviewOut(
         format=pipeline.format,
         inputs=[
@@ -90,7 +102,11 @@ async def list_tasks(
 
 @router.post("/workspaces/{workspace_id}/tasks", status_code=status.HTTP_201_CREATED)
 async def create_task(
-    workspace_id: int, body: TaskIn, principal: CurrentPrincipal, db: DbSession
+    workspace_id: int,
+    body: TaskIn,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    settings: SettingsDep,
 ) -> TaskOut:
     access = await load_access(db, workspace_id, principal.user)
     view = await tasks_service.create_task(
@@ -99,8 +115,11 @@ async def create_task(
         title=body.title,
         input=body.input,
         pipeline_id=body.pipeline_id,
+        expected=body.pipeline_version_id,
+        provider_id=body.provider_id,
         model_id=body.model_id,
         reviewer_id=body.reviewer_id,
+        settings=settings,
         resource_ids=body.resource_ids,
         reviewer_given="reviewer_id" in body.model_fields_set,
     )
@@ -108,13 +127,52 @@ async def create_task(
 
 
 @router.get("/tasks/{task_id}")
-async def get_task(task_id: int, principal: CurrentPrincipal, db: DbSession) -> TaskDetailOut:
-    view, _ = await tasks_service.load_task(db, task_id, principal.user)
+async def get_task(
+    task_id: int, request: Request, principal: CurrentPrincipal, db: DbSession
+) -> TaskDetailOut:
+    view, access = await tasks_service.load_task(db, task_id, principal.user)
+    selection = []
+    if access.can_edit_tasks:
+        selection = await catalog.task_models(
+            db, view.task.workspace_id, model_id=view.task.model_id
+        )
     steps = await tasks_service.list_steps(db, task_id)
     plan = await tasks_service.pipeline_plan(db, view.task.pipeline_version_id)
+    revision = await db.scalar(
+        select(func.max(WorkRevision.revision)).where(WorkRevision.task_id == task_id)
+    )
+    publication_id = await db.scalar(select(Publication.id).where(Publication.work_id == task_id))
+    model_ok = True
+    if view.task.status in (TaskStatus.DRAFT, TaskStatus.IN_REVIEW):
+        try:
+            await tasks_service.check_model(db, view.task.model_id, view.task.workspace_id)
+        except AppError:
+            model_ok = False
+    attached = await resources.attached(db, task_id)
+    invalid_id = (
+        tasks_service.invalid_plugin(view.task, attached)
+        if view.task.status == TaskStatus.DRAFT
+        else None
+    )
+    allowed, blocked = tasks_service.task_actions(
+        access, view.task, publication_id, revision, model_ok, invalid_id is not None
+    )
+    wait_reason = None
+    if view.task.status in (TaskStatus.QUEUED, TaskStatus.RUNNING):
+        wait_reason = await request.app.state.dispatcher.wait_reason(task_id)
     return TaskDetailOut(
+        allowed_actions=allowed,
+        blocked_actions=blocked,
+        work_revision=revision,
+        publication_id=publication_id,
+        wait_reason=wait_reason,
+        queued_at=view.task.queued_at,
+        failure_code=view.task.failure_code,
+        failure_resource_id=invalid_id or view.task.failure_resource_id,
         **task_out(view).model_dump(),
-        resources=[ResourceOut.model_validate(r) for r in await resources.attached(db, task_id)],
+        provider_name=selection[0][1] if selection else None,
+        model_name=selection[0][0].name if selection else None,
+        resources=[ResourceOut.model_validate(r) for r in attached],
         plan=[PlanStepOut(step_id=p.step_id, kind=p.kind) for p in plan.steps],
         steps=[step_out(s, plan) for s in steps],
     )
@@ -130,26 +188,38 @@ def step_out(step: TaskStep, plan: tasks_service.Plan) -> TaskStepOut:
 
 @router.patch("/tasks/{task_id}")
 async def update_task(
-    task_id: int, body: TaskUpdate, principal: CurrentPrincipal, db: DbSession
+    task_id: int,
+    body: TaskUpdate,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    settings: SettingsDep,
 ) -> TaskOut:
     changes = body.model_dump(include=body.model_fields_set)
-    for field in ("title", "input", "model_id"):
+    for field in ("title", "input", "provider_id", "model_id", "resource_ids"):
         if field in changes and changes[field] is None:
             raise AppError(422, "validation_error", f"{field} cannot be null")
     view, access = await tasks_service.load_task(db, task_id, principal.user)
-    return task_out(await tasks_service.update_task(db, view, access, changes))
+    return task_out(await tasks_service.update_task(db, view, access, changes, settings))
 
 
 @router.post("/tasks/{task_id}/queue")
-async def queue(task_id: int, principal: CurrentPrincipal, db: DbSession) -> TaskOut:
+async def queue(
+    task_id: int, request: Request, principal: CurrentPrincipal, db: DbSession
+) -> TaskOut:
     view, access = await tasks_service.load_task(db, task_id, principal.user)
-    return task_out(await tasks_service.queue(db, view, access))
+    result = await tasks_service.queue(db, view, access)
+    request.app.state.dispatcher.committed(result.task)
+    return task_out(result)
 
 
 @router.post("/tasks/{task_id}/cancel")
-async def cancel(task_id: int, principal: CurrentPrincipal, db: DbSession) -> TaskOut:
+async def cancel(
+    task_id: int, request: Request, principal: CurrentPrincipal, db: DbSession
+) -> TaskOut:
     view, access = await tasks_service.load_task(db, task_id, principal.user)
-    return task_out(await tasks_service.cancel(db, view, access))
+    result = await tasks_service.cancel(db, view, access)
+    request.app.state.dispatcher.committed(result.task)
+    return task_out(result)
 
 
 @router.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -160,16 +230,36 @@ async def delete_task(task_id: int, principal: CurrentPrincipal, db: DbSession) 
 
 @router.get("/workspaces/{workspace_id}/resources")
 async def list_resources(
-    workspace_id: int, principal: CurrentPrincipal, db: DbSession
+    workspace_id: int, principal: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> list[ResourceOut]:
     access = await load_access(db, workspace_id, principal.user)
-    return [ResourceOut.model_validate(r) for r in await resources.available(db, access)]
+    return [ResourceOut.model_validate(r) for r in await resources.available(db, access, settings)]
 
 
 @router.post("/workspaces/{workspace_id}/resources", status_code=201)
 async def add_resource(
-    workspace_id: int, body: ResourceIn, principal: CurrentPrincipal, db: DbSession
+    workspace_id: int,
+    body: ResourceIn,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    settings: SettingsDep,
 ) -> ResourceOut:
     access = await load_access(db, workspace_id, principal.user)
+    if body.kind.startswith("mcp_"):
+        require_owner(access)
+        require_not_archived(access)
+        modules = await request_control(
+            settings, ListModules(workspace_id=workspace_id), ModuleCatalog
+        )
+        if not any(m.alias == body.content and m.kind == body.kind for m in modules.modules):
+            raise AppError(422, "unknown_module", "Select an approved tool for this workspace")
     row = await resources.create(db, access, **body.model_dump())
     return ResourceOut.model_validate(row)
+
+
+@router.delete("/workspaces/{workspace_id}/resources/{resource_id}", status_code=204)
+async def remove_resource(
+    workspace_id: int, resource_id: int, principal: CurrentPrincipal, db: DbSession
+) -> None:
+    access = await load_access(db, workspace_id, principal.user)
+    await resources.remove(db, access, resource_id)

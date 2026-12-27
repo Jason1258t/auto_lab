@@ -1,220 +1,222 @@
-"""Pull one task per free worker. PostgreSQL owns the queue and execution locks."""
+"""Outbound-only engine worker. No backend settings, database or credential store."""
 
 import asyncio
+import json
 import logging
-import signal
+from dataclasses import asdict
 from pathlib import Path
 
 import httpx
-from sqlalchemy import delete, func, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from pydantic import HttpUrl, PositiveInt, TypeAdapter, field_validator
+from pydantic_settings import BaseSettings
+from websockets.asyncio.client import connect
+from websockets.exceptions import ConnectionClosed
 
-from autolab.config import Settings, get_settings
-from autolab.db.engine import make_engine, make_session_factory
-from autolab.db.models import LlmCall, LogDeletion, Task, TaskStep
-from autolab.db.models.enums import LlmCallStatus, TaskStatus, TaskStepStatus
-from autolab.logstore import LogStore, make_log_store
-from autolab.worker.llm_manager import LlmManager, SessionFactory
-from autolab.worker.runner import TaskRunner, now
-from autolab.worker.sync import sync_pipelines
-from autolab_engine.gateway import Adapter, make_adapters
-from autolab_engine.pipelines import PipelineError
-from autolab_engine.web import Resolver, resolve
+from autolab.wire import (
+    MAX_FRAME,
+    PULSE,
+    Ask,
+    Assignment,
+    Identifier,
+    ProviderCapability,
+    Registration,
+    Search,
+)
+from autolab.worker.telemetry import sample
+from autolab_engine.gateway import (
+    Adapter,
+    GatewayError,
+    GenerateRequest,
+    RateLimited,
+    make_adapters,
+)
+from autolab_engine.kinds import StepFailed
+from autolab_engine.llm import CallResult, LlmCallFailed, PromptTooLong
+from autolab_engine.run import Services, run_bound_step
 
-log = logging.getLogger("autolab.worker")
-
-
-async def claim_next_task(db: AsyncSession, guard: AsyncSession | None = None) -> int | None:
-    """Take the oldest queued task, in one transaction.
-
-    FOR UPDATE SKIP LOCKED: a row another worker has locked is skipped,
-    so two workers never take the same task. Uses the partial index
-    tasks_active_status_idx.
-    """
-    task_id = await db.scalar(
-        select(Task.id)
-        .where(Task.status == TaskStatus.QUEUED)
-        .order_by(Task.created_at, Task.id)
-        .limit(1)
-        .with_for_update(skip_locked=True)
-    )
-    if task_id is not None:
-        # Acquire before publishing running status. The separate transaction
-        # keeps ownership across the runner's commits, without locking the row.
-        if guard is not None and not await guard.scalar(
-            select(func.pg_try_advisory_xact_lock(task_id))
-        ):
-            await db.rollback()
-            return None
-        await db.execute(
-            update(Task)
-            .where(Task.id == task_id)
-            .values(status=TaskStatus.RUNNING, started_at=now())
-        )
-    await db.commit()
-    return task_id
+log = logging.getLogger(__name__)
 
 
-async def recover_tasks(db: AsyncSession) -> int:
-    """Repair only abandoned tasks. Never fail another worker's calls."""
-    candidates = await db.scalars(
-        select(Task.id)
-        .where(Task.status == TaskStatus.RUNNING)
-        .order_by(Task.id)
-        .with_for_update(skip_locked=True)
-    )
-    abandoned = [
-        task_id
-        for task_id in candidates
-        if await db.scalar(select(func.pg_try_advisory_xact_lock(task_id)))
-    ]
-    if abandoned:
-        await db.execute(
-            update(LlmCall)
-            .where(
-                LlmCall.task_id.in_(abandoned),
-                LlmCall.status.in_([LlmCallStatus.QUEUED, LlmCallStatus.RUNNING]),
-            )
-            .values(status=LlmCallStatus.FAILED, error="worker disconnected", finished_at=now())
-        )
-        await db.execute(
-            update(TaskStep)
-            .where(TaskStep.task_id.in_(abandoned), TaskStep.status == TaskStepStatus.RUNNING)
-            .values(status=TaskStepStatus.PENDING)
-        )
-        await db.execute(
-            update(Task).where(Task.id.in_(abandoned)).values(status=TaskStatus.QUEUED)
-        )
-    await db.commit()
-    return len(abandoned)
+class WorkerEndpoint(ProviderCapability):
+    url: HttpUrl
+
+    @field_validator("url")
+    @classmethod
+    def check_root(cls, url: HttpUrl) -> HttpUrl:
+        if url.username or url.password or url.query or url.fragment:
+            raise ValueError("Provider roots cannot contain credentials, query or fragment")
+        return url
 
 
-async def clean_up_logs(db: AsyncSession, log_store: LogStore, batch: int = 500) -> int:
-    """Delete logs of deleted LLM calls (the log_deletions outbox, filled
-    by a DB trigger). A row is removed only after its log is gone."""
-    call_ids = list(
-        await db.scalars(select(LogDeletion.call_id).limit(batch).with_for_update(skip_locked=True))
-    )
-    for call_id in call_ids:
-        await log_store.delete(call_id)
-    if call_ids:
-        await db.execute(delete(LogDeletion).where(LogDeletion.call_id.in_(call_ids)))
-        await db.commit()
-    return len(call_ids)
+class WorkerSettings(BaseSettings):
+    worker_id: Identifier
+    worker_token_file: Path
+    worker_pool: Identifier = "default"
+    worker_endpoints: dict[PositiveInt, WorkerEndpoint] = {}
+    control_url: str = "ws://127.0.0.1:8765"
+    llm_timeout_seconds: float = 300
+    fetch_user_agent: str = "ScienceRoom/0.1 (research assistant)"
 
 
-class Worker:
-    def __init__(
-        self,
-        session_factory: SessionFactory,
-        settings: Settings,
-        log_store: LogStore,
-        adapters: dict[str, Adapter],
-        http: httpx.AsyncClient | None = None,
-        resolver: Resolver = resolve,
-    ) -> None:
-        self.session_factory = session_factory
+class Channel:
+    def __init__(self, socket, adapters: dict[str, Adapter], settings: WorkerSettings):
+        self.socket = socket
+        self.adapters = adapters
+        self.provider_id: int | None = None
         self.settings = settings
-        self.log_store = log_store
-        self.llm = LlmManager(session_factory, log_store, adapters)
-        # One HTTP client for search and page downloads.
-        self.http = http or httpx.AsyncClient(
-            timeout=httpx.Timeout(15.0), headers={"User-Agent": settings.fetch_user_agent}
-        )
-        self.runner = TaskRunner(session_factory, self.llm, settings, self.http, resolver)
+        self.turn = ""
 
-    async def start(self) -> None:
-        async with self.session_factory() as db:
-            requeued = await recover_tasks(db)
-        async with self.session_factory() as db:
-            # Negative keys are reserved for maintenance, positive keys for tasks.
-            await db.execute(select(func.pg_advisory_xact_lock(-1)))
-            added = await sync_pipelines(db, Path(self.settings.pipelines_dir))
-        log.info(
-            "worker started: %s tasks queued again, new versions: %s",
-            requeued,
-            ", ".join(added) or "none",
-        )
+    async def receive(self):
+        message = json.loads(await self.socket.recv())
+        self.turn = message["turn"]
+        return message["kind"], message["body"]
 
-    async def run_once(self) -> bool:
-        """Take and run one task. False if the queue was empty."""
-        async with self.session_factory() as guard, guard.begin():
-            # Establish the outer transaction before using short-lived sessions.
-            await guard.execute(select(1))
-            async with self.session_factory() as db:
-                task_id = await claim_next_task(db, guard)
-            if task_id is None:
-                return False
-            log.info("task %s: started", task_id)
-            status = await self.runner.run(task_id)
-            log.info("task %s: %s", task_id, status)
-            return True
+    async def reply(self, kind, body):
+        data = json.dumps(dict(turn=self.turn, kind=kind, body=body), ensure_ascii=False)
+        if len(data.encode()) > MAX_FRAME:
+            if kind == "generated":
+                raise GatewayError("Provider response exceeds the size limit")
+            raise StepFailed("worker message exceeds the size limit")
+        await self.socket.send(data)
 
-    async def run_forever(self) -> None:
-        cleanup = asyncio.create_task(self._cleanup_forever())
-        try:
-            while True:
-                if not await self.run_once():
-                    await asyncio.sleep(self.settings.worker_poll_seconds)
-        finally:
-            cleanup.cancel()
-            await self.llm.close()
-            await self.http.aclose()
-
-    async def _cleanup_forever(self) -> None:
-        while True:
+    async def call(self, *, step_index, messages, schema, params, attempt) -> CallResult:
+        question = Ask(messages=messages, attempt=attempt, max_tokens=params["max_tokens"])
+        await self.reply("ask", question.model_dump())
+        kind, body = await self.receive()
+        if kind == "generate":
+            endpoint = self.settings.worker_endpoints.get(self.provider_id)
+            if not endpoint or (
+                endpoint.models is not None and body["model"] not in endpoint.models
+            ):
+                raise StepFailed("Provider is not registered for this model")
+            request = TypeAdapter(GenerateRequest).validate_python(
+                body | {"base_url": str(endpoint.url), "secret_id": None}
+            )
             try:
-                async with self.session_factory() as db:
-                    await recover_tasks(db)
-                    removed = await clean_up_logs(db, self.log_store)
-                if removed:
-                    log.info("removed %s deleted LLM logs", removed)
-            except Exception:
-                log.exception("log cleanup failed")
-            await asyncio.sleep(self.settings.log_cleanup_seconds)
+                result = await self.adapters[endpoint.api].generate(request)
+                await self.reply("generated", asdict(result))
+            except RateLimited as exc:
+                await self.reply("limited", int(exc.retry_after))
+            except GatewayError:
+                await self.reply("unavailable", None)
+            kind, body = await self.receive()
+        if kind == "too_long":
+            raise PromptTooLong(body)
+        if kind == "failed":
+            raise LlmCallFailed(body)
+        if kind != "answer":
+            raise ValueError
+        return TypeAdapter(CallResult).validate_python(body)
+
+    async def search(self, query, limit):
+        await self.reply("search", Search(query=query, limit=limit).model_dump())
+        kind, body = await self.receive()
+        if kind != "results":
+            raise ValueError
+        return body
+
+    async def execute(self):
+        async with httpx.AsyncClient(
+            timeout=15, headers={"User-Agent": self.settings.fetch_user_agent}
+        ) as http:
+            while True:
+                kind, body = await self.receive()
+                if kind != "step":
+                    raise ValueError
+                job = Assignment.model_validate(body)
+                self.provider_id = job.provider_id
+                log.info(
+                    "task %s step %s provider %s", job.task.id, job.step_index, job.provider_id
+                )
+                try:
+                    result = await run_bound_step(
+                        task=job.task,
+                        pipeline=job.pipeline,
+                        step=job.pipeline.steps[job.pipeline.step_index(job.step_id)],
+                        step_index=job.step_index,
+                        outputs=job.outputs,
+                        model=job.model,
+                        llm=self,
+                        note=job.note,
+                        services=Services(
+                            http=http, search=self.search, instructions=job.instructions
+                        ),
+                    )
+                    await self.reply("done", asdict(result))
+                except StepFailed as exc:
+                    await self.reply("error", str(exc))
+                except ConnectionClosed:
+                    raise
+                except Exception:
+                    await self.reply("error", "engine step failed")
 
 
-async def _main() -> None:
-    settings = get_settings()
-    engine = make_engine(settings.database_url)
-    worker = Worker(
-        make_session_factory(engine),
-        settings,
-        make_log_store(settings),
-        make_adapters(
-            settings.llm_timeout_seconds,
-            {
-                name: (url, key.get_secret_value())
-                for name, (url, key) in settings.provider_credentials.items()
-            },
-        ),
+async def heartbeat(socket, measure_vram: bool):
+    while True:
+        await asyncio.sleep(PULSE)
+        stats = await asyncio.to_thread(sample, measure_vram)
+        await socket.send(json.dumps({"stats": stats.model_dump()}))
+
+
+async def session(settings: WorkerSettings, adapters: dict[str, Adapter]):
+    providers = {
+        pid: ProviderCapability(api=endpoint.api, models=endpoint.models)
+        for pid, endpoint in settings.worker_endpoints.items()
+    }
+    if any(p.api not in adapters for p in providers.values()):
+        raise ValueError("Unknown provider API in WORKER_ENDPOINTS")
+    measure_vram = bool(providers)
+    async with connect(
+        settings.control_url, max_size=MAX_FRAME, proxy=None, compression=None, close_timeout=2
+    ) as socket:
+        hello = Registration(
+            version=2,
+            worker_id=settings.worker_id,
+            pool=settings.worker_pool,
+            token=settings.worker_token_file.read_text().strip(),
+            providers=providers,
+            stats=await asyncio.to_thread(sample, measure_vram),
+        )
+        payload = hello.model_dump(mode="json") | {"token": hello.token.get_secret_value()}
+        await socket.send(json.dumps(payload))
+        if await socket.recv() != "registered":
+            raise ValueError
+        log.info("registered %s in %s", settings.worker_id, settings.worker_pool)
+        jobs = [
+            asyncio.create_task(coro)
+            for coro in (
+                socket.wait_closed(),
+                heartbeat(socket, measure_vram),
+                Channel(socket, adapters, settings).execute(),
+            )
+        ]
+        try:
+            done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
+            for job in done:
+                job.result()
+        finally:
+            for job in jobs:
+                job.cancel()
+            await asyncio.gather(*jobs, return_exceptions=True)
+
+
+async def run():
+    settings = WorkerSettings()
+    adapters = make_adapters(
+        settings.llm_timeout_seconds,
+        protocols={endpoint.api for endpoint in settings.worker_endpoints.values()},
     )
-    # SIGTERM (systemd, docker stop) and Ctrl+C: stop cleanly. A task that
-    # is running is queued again at the next start (recover_tasks).
-    stop = asyncio.Event()
-    loop = asyncio.get_running_loop()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(sig, stop.set)
-    try:
-        await worker.start()
-        run = asyncio.create_task(worker.run_forever())
-        await stop.wait()
-        run.cancel()
-        await asyncio.gather(run, return_exceptions=True)
-        log.info("worker stopped")
-    finally:
-        await engine.dispose()
+    while True:
+        try:
+            await session(settings, adapters)
+        except Exception as exc:
+            log.warning("control connection lost (%s)", type(exc).__name__)
+        await asyncio.sleep(3)
 
 
-def main() -> None:
-    logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
-    )
-    try:
-        asyncio.run(_main())
-    except PipelineError as exc:
-        log.error("%s", exc)
-        raise SystemExit(1) from None
+def main():
+    logging.basicConfig(level=logging.INFO)
+    asyncio.run(run())
 
 
 if __name__ == "__main__":

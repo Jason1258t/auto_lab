@@ -1,6 +1,6 @@
 # Local demonstration without the server
 
-For the current local source, migrate through 0014 before syncing 19
+For the current local source, migrate through 0019 before syncing 19
 built-in YAML files across seven runnable pipelines. Use [the database
 demo](database/README.md) for a disposable database. See [Format 2](PIPELINE_REVIEW.md)
 for resource selection. A local Ollama installation is optional if a
@@ -69,14 +69,14 @@ PIPELINES_DIR=pipelines
 ```
 
 Use `COOKIE_SECURE=false` only for this local HTTP demonstration. API and
-worker must use the same database, data directory and log store.
+control must use the same database, data directory and log store.
 
 ```bash
 uv sync --locked
 npm --prefix frontend ci
 npm --prefix frontend run build
-docker compose pull postgres mongo searxng
-docker compose up -d --wait postgres mongo
+docker compose pull postgres mongo nats searxng
+docker compose up -d --wait postgres mongo nats
 uv run alembic upgrade head
 ```
 
@@ -92,7 +92,7 @@ network and host Ollama. Use the local commands below.
 
 ### Register pipeline versions without running queued tasks
 
-Migration seed data creates pipeline names. The worker normally registers
+Migration seed data creates pipeline names. Control normally registers
 their YAML versions at startup. For a UI-only demo, sync them explicitly:
 
 ```bash
@@ -101,7 +101,7 @@ import asyncio
 from pathlib import Path
 from autolab.config import get_settings
 from autolab.db.engine import make_engine, make_session_factory
-from autolab.worker.sync import sync_pipelines
+from autolab.control.sync import sync_pipelines
 
 async def main():
     settings = get_settings()
@@ -143,7 +143,7 @@ Model speed and memory use on this laptop are not yet measured.
 Start Docker Desktop, then:
 
 ```bash
-docker compose up -d --wait --pull never postgres mongo
+docker compose up -d --wait --pull never postgres mongo nats
 uv run --offline alembic upgrade head
 uv run --offline uvicorn autolab.api.app:app --host 127.0.0.1 --port 8000
 ```
@@ -154,13 +154,15 @@ and refresh. If 8000 is busy, choose 8010 and use it consistently.
 `/openapi.json` is local; Swagger UI at `/docs` uses CDN assets by default
 and may not render offline.
 
-For real model generation, start Ollama and, in another terminal:
+For real model generation, start Ollama, [create the registration file](DISPATCH.md#configure-and-inspect-a-pool)
+and run each command in its own terminal.
 
 ```bash
-uv run --offline autolab-worker
+uv run --offline autolab-control
+WORKER_ID=local WORKER_TOKEN_FILE="$HOME/.config/autolab/workers/default/local" uv run --offline autolab-worker
 ```
 
-The worker recovers interrupted tasks and takes queued tasks. Check the
+Control recovers interrupted tasks and takes queued tasks. Check the
 local queue before starting it. SearxNG is unnecessary for `code`; start
 it with `docker compose up -d --pull never searxng` only for web research.
 
@@ -200,7 +202,7 @@ Logs use temporary files; these tests do not require MongoDB or SearxNG.
 4. With local Ollama, create a `code` task: “Write one Python file using
    only the standard library. Convert Celsius to Fahrenheit from one CLI
    argument. Include short usage notes.” Queue it and show its steps.
-   Generated code is checked statically and is never executed by Science Room.
+   The code pipeline checks generated files statically. Owner-managed containers run separately.
 5. Review the result; accept it or reject it with a short comment.
 6. If there is no local model, run the four mock tests and explain which
    boundaries are simulated. Use the UI for saved content.
@@ -212,11 +214,11 @@ without downloads. This rehearsal is still required.
 ## Stack and architecture
 
 ```text
-Browser -> FastAPI API -> PostgreSQL <- worker
-               |                         |-> engine -> Ollama
-               |                         |-> SearxNG -> public web
-               +---- MongoDB logs -------+
-               +---- data/ files --------+
+Browser -> API -> PostgreSQL <- Control <- outbound WebSocket from worker (engine)
+           API -> JetStream  -> Control -> model gateway -> provider
+           API -> MongoDB    <- Control -> SearxNG -> public web
+           API -> data/      <- Control
+Worker -> public source pages and optional local model endpoint
 ```
 
 - Python, FastAPI, SQLAlchemy and Alembic implement the API and services.
@@ -227,12 +229,13 @@ Browser -> FastAPI API -> PostgreSQL <- worker
 - React 19, TypeScript 5.9 and Vite provide the frontend. React Router,
   TanStack Query, i18next, Tailwind and shadcn/ui support it. Fonts ship in
   the built assets and do not require a font CDN.
-- API and worker communicate through Postgres, without a separate queue
-  broker. The worker claims tasks with `FOR UPDATE SKIP LOCKED` and runs
-  tasks sequentially. The engine package has no database dependency.
+- The API publishes to local JetStream. Control pulls jobs, checks each
+  run in PostgreSQL and assigns steps to a connected worker. Workers
+  have no database connection. Personal gateways also need OpenBao.
+  The engine package has no database dependency.
 - Pipeline YAML files are immutable versions, checked by SHA-256. Each
   LLM step is a small structured request. Review can queue revision steps.
-- Research evidence is stored as `works -> work_sources -> quotes`.
+- Research evidence is stored as `works -> work_revisions -> work_sources -> quotes`.
   Verification asks whether a quote supports a claim. `code` explicitly
   declares `evidence: none`; it does not produce research claims.
 - Works, uploads and temporary step outputs live in `data/`. Full logs
@@ -250,9 +253,10 @@ Browser -> FastAPI API -> PostgreSQL <- worker
 | `backend/autolab/services/permissions.py` | Access rules |
 | `backend/autolab/services/` | Business rules and transactions |
 | `backend/autolab/db/models/` | SQLAlchemy models |
-| `migrations/versions/` | Schema source of truth; current head 0014 |
+| `migrations/versions/` | Schema source of truth; current head 0019 |
 | `workbench_schema.sql`, `workbench_schema.dbml`, `er_diagram.md` | Schema snapshots and diagram |
-| `backend/autolab/worker/` | Queue, runner, model manager, recovery, assembly |
+| `backend/autolab/control/` | Queue, runner, model manager, recovery, assembly |
+| `backend/autolab/worker/` | Registration, telemetry, step execution and model client |
 | `packages/engine/src/autolab_engine/` | Pipeline parser, step kinds, gateway, web fetch, budgets |
 | `pipelines/` | Versioned runnable YAML scenarios |
 | `frontend/src/` | app -> pages -> widgets -> features -> entities -> shared |
@@ -266,12 +270,12 @@ store and test boundaries. Alembic migrations define the schema.
 
 ## Stop and preserve the demonstration
 
-Stop API/worker with Ctrl+C. `docker compose stop` preserves containers
+Stop API/control/worker with Ctrl+C. `docker compose stop` preserves containers
 and volumes. Do not use `docker compose down -v`: it deletes the databases.
 Postgres, Mongo logs and `data/` must all travel together if moving the
 demo to a different machine. A Git checkout alone does not contain them.
 
-With API and worker stopped, a local backup can be made as follows:
+With API, control and worker stopped, a local backup can be made as follows:
 
 ```bash
 mkdir -p data/demo-backup
@@ -294,7 +298,7 @@ second device has not been verified in this session.
 | `/` is 404 | Build `frontend/dist` in advance; run from repository root |
 | Task form has no usable pipeline | Sync YAML versions; migrations only seed names |
 | Model list is empty | Create a model through Admin; pulling Ollama alone does not add a DB row |
-| Task remains queued | Worker is absent or busy |
+| Task remains queued | Check `uv run autolab workers` and `uv run autolab queues` |
 | Model call fails | Ollama running, exact model tag downloaded, catalog URL is local |
 | Research fails offline | Expected: local SearxNG still needs external search engines and pages |
 | Login is lost after reload | Use one hostname; check local cookie setting and API port |

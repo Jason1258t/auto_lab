@@ -1,5 +1,6 @@
 """The FastAPI app. Run: uv run uvicorn autolab.api.app:app --reload"""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -11,9 +12,13 @@ from autolab.api.frontend import install_frontend
 from autolab.api.routers import (
     auth,
     catalog,
+    cloud,
+    containers,
     files,
+    gateways,
     library,
     me,
+    operations,
     publications,
     results,
     tasks,
@@ -21,6 +26,7 @@ from autolab.api.routers import (
 )
 from autolab.config import get_settings
 from autolab.db.engine import make_engine, make_session_factory
+from autolab.dispatch import Dispatcher
 from autolab.errors import install_error_handlers
 from autolab.logstore import make_log_store
 
@@ -35,14 +41,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = make_engine(settings.database_url)
     app.state.session_factory = make_session_factory(engine)
     app.state.log_store = make_log_store(settings)  # GET /calls/{id}/log
-    yield
-    await engine.dispose()
-    if hasattr(app.state.log_store, "close"):
-        await app.state.log_store.close()
+    dispatch = asyncio.create_task(app.state.dispatcher.run(app.state.session_factory, settings))
+    try:
+        yield
+    finally:
+        dispatch.cancel()
+        await asyncio.gather(dispatch, return_exceptions=True)
+        await engine.dispose()
+        if hasattr(app.state.log_store, "close"):
+            await app.state.log_store.close()
 
 
 def create_app() -> FastAPI:
     app = FastAPI(title="Science Room", lifespan=lifespan)
+    app.state.dispatcher = Dispatcher()
     app.add_middleware(
         CORSMiddleware,
         allow_origins=get_settings().cors_origins,
@@ -54,14 +66,19 @@ def create_app() -> FastAPI:
     for router in (
         auth.router,
         me.router,
+        operations.router,
+        operations.workspace_router,
         workspaces.router,
         files.router,
+        gateways.router,
         library.router,
         tasks.router,
         results.router,
         publications.router,
         publications.admin_router,
         catalog.router,
+        cloud.router,
+        containers.router,
         catalog.admin_router,
     ):
         app.include_router(router, prefix="/api/v1")

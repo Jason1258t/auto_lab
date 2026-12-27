@@ -9,6 +9,8 @@ from sqlalchemy import create_engine, delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from autolab.config import Settings
+from autolab.control.executor import Executor, claim_next_task, clean_up_logs, recover_tasks
+from autolab.control.runner import output_path
 from autolab.db.models import (
     LlmCall,
     LlmResponse,
@@ -28,8 +30,6 @@ from autolab.db.models.enums import (
     TaskStepStatus,
 )
 from autolab.logstore import FileLogStore
-from autolab.worker.main import Worker, claim_next_task, clean_up_logs, recover_tasks
-from autolab.worker.runner import output_path
 from autolab_engine.gateway import GatewayError, GenerateRequest
 from tests.fakes import FakeAdapter
 
@@ -67,12 +67,12 @@ def pipeline_file(folder: Path, steps: list[dict]) -> None:
 def setup(settings: Settings, session_factory, tmp_path: Path):
     """make(steps, answer) -> (worker, fake adapter, task id), after sync."""
 
-    async def make(steps: list[dict], answer) -> tuple[Worker, FakeAdapter, int]:
+    async def make(steps: list[dict], answer) -> tuple[Executor, FakeAdapter, int]:
         folder = tmp_path / "pipelines"
         pipeline_file(folder, steps)
         settings.pipelines_dir = str(folder)
         adapter = FakeAdapter(answer)
-        worker = Worker(
+        worker = Executor(
             session_factory, settings, FileLogStore(tmp_path / "logs"), {"ollama": adapter}
         )
         await worker.start()
@@ -180,8 +180,8 @@ async def test_cancel_between_steps(setup, db: AsyncSession, session_factory) ->
 
     original = worker.runner._run_step
 
-    async def run_step(task, pipeline, index, step, note, outputs, services):
-        result = await original(task, pipeline, index, step, note, outputs, services)
+    async def run_step(task, pipeline, index, step, note, outputs, services, lease):
+        result = await original(task, pipeline, index, step, note, outputs, services, lease)
         if index == 0:
             async with session_factory() as s:
                 await s.execute(
@@ -275,7 +275,7 @@ async def test_two_workers_never_take_the_same_task(migrated_db: str) -> None:
     engine = create_async_engine(migrated_db)
     try:
         async with AsyncSession(engine) as worker_a, AsyncSession(engine) as worker_b:
-            # Worker A locks the oldest queued task and has not committed yet.
+            # Executor A locks the oldest queued task and has not committed yet.
             locked = await worker_a.scalar(
                 select(Task.id)
                 .where(Task.status == TaskStatus.QUEUED, Task.workspace_id == workspace_id)
@@ -398,8 +398,9 @@ async def test_attached_prompt_is_not_rendered_as_template(setup, db):
     assert "Keep it brief." in prompt and "Literal {{ 7 * 7 }}" in prompt
 
 
-async def test_two_live_workers_share_queue_and_survive_peer_start(migrated_db, settings, tmp_path):
-    """Both tasks reach the model before either returns. Restart cannot steal a live task."""
+@pytest.fixture
+async def pool(migrated_db, settings, tmp_path):
+    """Three workers and two committed tasks on independent PostgreSQL connections."""
     import asyncio
 
     from autolab.db.engine import make_session_factory
@@ -422,7 +423,7 @@ async def test_two_live_workers_share_queue_and_survive_peer_start(migrated_db, 
             return await super().generate(request)
 
     def make_worker():
-        return Worker(
+        return Executor(
             sessions,
             settings,
             FileLogStore(tmp_path / "pool-logs"),
@@ -430,7 +431,6 @@ async def test_two_live_workers_share_queue_and_survive_peer_start(migrated_db, 
         )
 
     workers = [make_worker() for _ in range(3)]
-    running = []
     try:
         await asyncio.gather(workers[0].start(), workers[1].start())
         async with sessions() as db:
@@ -457,7 +457,32 @@ async def test_two_live_workers_share_queue_and_survive_peer_start(migrated_db, 
             db.add_all(jobs)
             await db.commit()
             ids = [task.id for task in jobs]
-        running = [asyncio.create_task(w.run_once()) for w in workers[:2]]
+        yield workers, ready, release, seen, sessions, ids
+    finally:
+        release.set()
+        for worker in workers:
+            await worker.http.aclose()
+        async with sessions() as db:
+            if "ids" in locals():
+                call_ids = list(
+                    await db.scalars(select(LlmCall.id).where(LlmCall.task_id.in_(ids)))
+                )
+                await db.execute(delete(Task).where(Task.id.in_(ids)))
+                await db.execute(delete(LogDeletion).where(LogDeletion.call_id.in_(call_ids)))
+                await db.delete(ws)
+                await db.delete(model)
+                await db.delete(version)
+                await db.commit()
+        await engine.dispose()
+
+
+async def test_two_live_workers_share_queue_and_survive_peer_start(pool):
+    """Both tasks reach the model before either returns. Restart cannot steal a live task."""
+    import asyncio
+
+    workers, ready, release, seen, sessions, ids = pool
+    running = [asyncio.create_task(w.run_once()) for w in workers[:2]]
+    try:
         await asyncio.wait_for(ready.wait(), timeout=8)
         assert len(set(seen)) == 2
         await workers[2].start()
@@ -477,18 +502,429 @@ async def test_two_live_workers_share_queue_and_survive_peer_start(migrated_db, 
     finally:
         release.set()
         await asyncio.gather(*running, return_exceptions=True)
-        for worker in workers:
-            await worker.llm.close()
-            await worker.http.aclose()
-        async with sessions() as db:
-            if "ids" in locals():
-                call_ids = list(
-                    await db.scalars(select(LlmCall.id).where(LlmCall.task_id.in_(ids)))
+
+
+async def test_jetstream_balances_work_across_workers(pool, broker, settings, start_workers):
+    import asyncio
+
+    from autolab.dispatch import Dispatcher
+
+    workers, ready, release, seen, sessions, ids = pool
+    settings.pool_limits = {"default": 2}
+    await broker.provision(settings.pool_limits)
+    dispatch = Dispatcher()
+    # Startup repair must discover both commits even with no API notification.
+    running = [asyncio.create_task(dispatch.serve(sessions, broker, settings))]
+    control = workers[0]
+    await start_workers(control, 2, api="ollama")
+
+    async def serve():
+        async with asyncio.TaskGroup() as jobs:
+            await control.consume(broker, "default", jobs)
+
+    running.append(asyncio.create_task(serve()))
+    try:
+        async with asyncio.timeout(8):
+            await ready.wait()
+            assert len(set(seen)) == 2
+            await workers[2].start()
+            info = await broker.js.consumer_info(broker.jobs, "default")
+            assert info.num_ack_pending == 2 and info.num_pending == 0
+            async with sessions() as db:
+                assert (
+                    list(await db.scalars(select(Task.status).where(Task.id.in_(ids))))
+                    == [TaskStatus.RUNNING] * 2
                 )
-                await db.execute(delete(Task).where(Task.id.in_(ids)))
-                await db.execute(delete(LogDeletion).where(LogDeletion.call_id.in_(call_ids)))
-                await db.delete(ws)
-                await db.delete(model)
-                await db.delete(version)
+            release.set()
+            while (await broker.js.stream_info(broker.jobs)).state.messages:
+                await asyncio.sleep(0.02)
+            async with sessions() as db:
+                assert (
+                    list(await db.scalars(select(Task.status).where(Task.id.in_(ids))))
+                    == [TaskStatus.IN_REVIEW] * 2
+                )
+            assert len(seen) == 2
+    finally:
+        release.set()
+        for loop in running:
+            loop.cancel()
+        results = await asyncio.gather(*running, return_exceptions=True)
+        for result in results:
+            if isinstance(result, Exception):
+                raise result
+
+
+async def test_repair_after_missed_publish_and_stale_delivery(
+    broker, setup, session_factory, settings, db, start_workers
+):
+    from autolab.dispatch import Dispatcher
+
+    worker, adapter, task_id = await setup([PLAN_STEP], lambda _: QUERIES)
+    await start_workers(worker, 1)
+    dispatch = Dispatcher()
+    events = await broker.js.subscribe(f"{broker.events}.*", ordered_consumer=True)
+    sub = await broker.js.pull_subscribe_bind(stream=broker.jobs, consumer="default")
+    try:
+        # A committed row with no notification, as after an API crash.
+        await dispatch.publish_queued(session_factory, broker, settings)
+        await dispatch.publish_queued(session_factory, broker, settings)
+        (msg,) = await sub.fetch(1, timeout=1)
+        await worker.handle(broker, msg)
+        history = [json.loads((await events.next_msg(timeout=1)).data) for _ in range(3)]
+        assert [e["status"] for e in history] == ["queued", "running", "in_review"]
+        assert {e["run"] for e in history} == {"new"}
+        assert history[1]["worker"] == "worker0"
+        assert all(set(e) == {"task_id", "status", "at", "pool", "worker", "run"} for e in history)
+        task = await db.get(Task, task_id)
+        await db.refresh(task)
+        assert task.status == TaskStatus.IN_REVIEW
+        task.status = TaskStatus.QUEUED
+        await db.commit()
+        # A delayed publisher still has the first generation in memory.
+        await broker.enqueue("default", task_id, None)
+        await dispatch.publish_queued(session_factory, broker, settings)
+        (old,) = await sub.fetch(1, timeout=1)
+        await worker.handle(broker, old)
+        await db.refresh(task)
+        assert task.status == TaskStatus.QUEUED and len(adapter.requests) == 1
+        (revision,) = await sub.fetch(1, timeout=1)
+        assert revision.subject != old.subject
+        await worker.handle(broker, revision)
+        await db.refresh(task)
+        assert task.status == TaskStatus.IN_REVIEW
+    finally:
+        await worker.http.aclose()
+
+
+async def test_disconnect_reassigns_one_interrupted_task(broker, pool, start_workers, settings):
+    import asyncio
+
+    from autolab.config import GatewayLimit
+    from autolab.control.scheduler import Registry
+    from autolab.dispatch import Dispatcher
+
+    executors, _, release, seen, sessions, ids = pool
+    task_id = ids[0]
+    settings.gateway_limits = {1: GatewayLimit(concurrent=1, rpm=10)}
+    control = executors[0]
+    control.registry = Registry(settings)
+    workers = await start_workers(control, 2, api="ollama")
+    await Dispatcher().publish_queued(sessions, broker, settings, task_id)
+    sub = await broker.js.pull_subscribe_bind(stream=broker.jobs, consumer="default")
+    async with asyncio.timeout(6):
+        (msg,) = await sub.fetch(1, timeout=1)
+        async with asyncio.TaskGroup() as jobs:
+            jobs.create_task(control.handle(broker, msg))
+            while not seen:
+                await asyncio.sleep(0.01)
+            (name,) = control.registry.active
+            workers[int(name[-1])].cancel()
+
+        assert not control.registry.active
+        release.set()
+        (retry,) = await sub.fetch(1, timeout=1)
+        assert retry.subject != msg.subject
+        await control.handle(broker, retry)
+        async with sessions() as db:
+            assert (await db.get(Task, task_id)).status == TaskStatus.IN_REVIEW
+            assert list(
+                await db.scalars(
+                    select(LlmCall.status).where(LlmCall.task_id == task_id).order_by(LlmCall.id)
+                )
+            ) == [LlmCallStatus.FAILED, LlmCallStatus.DONE]
+            restored = Registry(settings)
+            await restored.restore(db)
+            assert len(restored.windows[1].starts) == 2
+        assert not control.registry.active
+
+
+async def test_old_session_cannot_finish_a_newer_run(setup, session_factory, db):
+    from datetime import UTC, datetime, timedelta
+
+    from autolab.control.remote import Disconnected
+    from autolab.control.scheduler import Lease, Window
+
+    control, _, task_id = await setup([PLAN_STEP], lambda _: QUERIES)
+    try:
+        started = datetime.now(UTC)
+        task = await db.get(Task, task_id)
+        task.status = TaskStatus.RUNNING
+        task.started_at = started
+        await db.commit()
+        old = Lease(None, task_id, 1, Window(), started - timedelta(seconds=1))
+        with pytest.raises(Disconnected):
+            await control.runner._finish(task_id, old)
+        await db.refresh(task)
+        assert task.status == TaskStatus.RUNNING and task.started_at == started
+    finally:
+        await control.http.aclose()
+
+
+async def test_worker_side_compatible_api(
+    broker, setup, session_factory, start_workers, db, settings
+):
+    from autolab.db.models import ModelProvider
+    from autolab.dispatch import Dispatcher
+
+    control, adapter, task_id = await setup([PLAN_STEP], lambda _: QUERIES)
+    provider = await db.get(ModelProvider, 1)
+    provider.adapter = "openai_compatible"
+    await db.commit()
+    control.llm.adapters = {provider.adapter: adapter}
+    try:
+        await start_workers(control, 1, api=provider.adapter)
+        await Dispatcher().publish_queued(session_factory, broker, settings)
+        sub = await broker.js.pull_subscribe_bind(stream=broker.jobs, consumer="default")
+        (delivery,) = await sub.fetch(1, timeout=1)
+        await control.handle(broker, delivery)
+        assert (await db.get(Task, task_id)).status == TaskStatus.IN_REVIEW
+        assert adapter.requests[0].base_url == "http://worker.test/v1"
+        assert adapter.requests[0].secret_id is None
+    finally:
+        await control.http.aclose()
+
+
+async def test_cancel_stalled_worker_without_event(
+    pool, broker, start_workers, settings, monkeypatch
+):
+    """Real JetStream and socket. Telemetry continues but no step reply or cancel event."""
+    import asyncio
+
+    from autolab.dispatch import Dispatcher
+    from autolab.recovery import cancel_steps
+    from autolab.worker.main import Channel
+    from tests.test_control import registration
+
+    workers, _, release, _, sessions, ids = pool
+    control = workers[0]
+    stalled = asyncio.Event()
+    real = Channel.execute
+
+    async def execute(channel):
+        if channel.settings.worker_id != "worker0":
+            return await real(channel)
+        await channel.receive()
+        stalled.set()
+        while True:
+            await channel.socket.send(json.dumps({"stats": registration("worker0")["stats"]}))
+            await asyncio.sleep(0.05)
+
+    monkeypatch.setattr(Channel, "execute", execute)
+    await start_workers(control, 2)
+    control.registry.peers["worker0"].stats.cpu_percent = 0
+    control.registry.peers["worker1"].stats.cpu_percent = 100
+    sub = await broker.js.pull_subscribe_bind(stream=broker.jobs, consumer="default")
+
+    async def deliver(tid):
+        await Dispatcher().publish_queued(sessions, broker, settings, tid)
+        (msg,) = await sub.fetch(1, timeout=1)
+        await control.handle(broker, msg)
+
+    async with asyncio.timeout(7):
+        first = asyncio.create_task(deliver(ids[0]))
+        try:
+            await stalled.wait()
+            async with sessions() as db:
+                task = await db.get(Task, ids[0], with_for_update=True)
+                await cancel_steps(db, task.id)
+                task.status = TaskStatus.CANCELLED
                 await db.commit()
-        await engine.dispose()
+            await asyncio.wait_for(first, 3.5)
+            assert not control.registry.active
+            release.set()
+            await deliver(ids[1])
+            async with sessions() as db:
+                assert (await db.get(TaskStep, (ids[0], 0))).status == TaskStepStatus.PENDING
+                assert (await db.get(Task, ids[1])).status == TaskStatus.IN_REVIEW
+        finally:
+            first.cancel()
+            await asyncio.gather(first, return_exceptions=True)
+
+
+async def test_repeated_loss_stops_requeue(setup, db):
+    worker, _, tid = await setup([PLAN_STEP], lambda _: QUERIES)
+    for count in range(1, 4):
+        assert await claim_next_task(db) == tid
+        await recover_tasks(db, timeout_task=tid)
+        task = await db.get(Task, tid, populate_existing=True)
+        assert task.interruptions == count
+    assert task.status == TaskStatus.FAILED and task.failure_code == "worker_timeout"
+    assert await claim_next_task(db) is None
+    await worker.http.aclose()
+
+
+async def test_missing_pipeline_has_failure_before_first_step(setup, db):
+    worker, _, tid = await setup([PLAN_STEP], lambda _: QUERIES)
+    task = await db.get(Task, tid)
+    version = await db.get(PipelineVersion, task.pipeline_version_id)
+    Path(version.file_path).unlink()
+    await worker.run_once()
+    await db.refresh(task)
+    assert task.failure_code == "pipeline" and task.status == TaskStatus.FAILED
+    await worker.http.aclose()
+
+
+async def test_delete_uses_current_state_in_both_commit_orders(pool):
+    from autolab.db.models import User
+    from autolab.errors import AppError
+    from autolab.services import tasks
+
+    _, _, _, _, sessions, ids = pool
+    async with sessions() as reader, sessions() as writer:
+        owner = User(email="race@example.test", username="test-race", display_name="Owner")
+        reader.add(owner)
+        await reader.flush()
+        task = await reader.get(Task, ids[0])
+        ws = await reader.get(Workspace, task.workspace_id)
+        ws.owner_id = owner.id
+        await reader.commit()
+        try:
+            view, access = await tasks.load_task(reader, ids[0], owner)
+            assert await claim_next_task(writer) == ids[0]
+            with pytest.raises(AppError) as conflict:
+                await tasks.delete_task(reader, view, access)
+            assert conflict.value.code == "task_running"
+            await reader.commit()
+            view, access = await tasks.load_task(reader, ids[1], owner)
+            await tasks.delete_task(reader, view, access)
+            assert await claim_next_task(writer) is None
+        finally:
+            await reader.delete(owner)
+            await reader.commit()
+
+
+async def test_shared_provider_slot_only_during_calls(pool, broker, start_workers, settings):
+    import asyncio
+
+    from autolab.config import GatewayLimit
+    from autolab.control.scheduler import Registry
+    from autolab.dispatch import Dispatcher
+
+    workers, _, release, seen, sessions, ids = pool
+    control = workers[0]
+    settings.pool_limits = {"default": 2}
+    settings.gateway_limits = {1: GatewayLimit(concurrent=1)}
+    control.registry = Registry(settings)
+    await start_workers(control, 2)
+    sub = await broker.js.pull_subscribe_bind(stream=broker.jobs, consumer="default")
+    for tid in ids:
+        await Dispatcher().publish_queued(sessions, broker, settings, tid)
+    # Both tasks reach their first question before either may start a model call.
+    first = asyncio.Event()
+    real = control.llm.call
+
+    async def synchronized(**kwargs):
+        if not first.is_set():
+            first.set()
+            while len(control.registry.active) < 2:
+                await asyncio.sleep(0.01)
+        return await real(**kwargs)
+
+    control.llm.call = synchronized
+    async with asyncio.timeout(7), asyncio.TaskGroup() as jobs:
+        for _ in ids:
+            (msg,) = await sub.fetch(1, timeout=1)
+            jobs.create_task(control.handle(broker, msg))
+        while not seen or not any(a.waiting_for_quota for a in control.registry.active.values()):
+            await asyncio.sleep(0.01)
+        assert len(seen) == 1 and control.registry.occupied(1) == 1
+        release.set()
+    assert len(seen) == 2 and control.registry.occupied(1) == 0
+
+
+async def test_cancel_during_hosted_generation_keeps_only_provider_slot(
+    pool, broker, start_workers, settings
+):
+    import asyncio
+
+    from autolab.config import GatewayLimit
+    from autolab.control.scheduler import Registry
+    from autolab.dispatch import Dispatcher
+    from autolab.recovery import cancel_steps
+
+    workers, _, release, seen, sessions, ids = pool
+    control = workers[0]
+    settings.gateway_limits = {1: GatewayLimit(concurrent=1)}
+    control.registry = Registry(settings)
+    await start_workers(control, 1)
+    sub = await broker.js.pull_subscribe_bind(stream=broker.jobs, consumer="default")
+    await Dispatcher().publish_queued(sessions, broker, settings, ids[0])
+    (msg,) = await sub.fetch(1, timeout=1)
+    async with asyncio.timeout(6), asyncio.TaskGroup() as jobs:
+        handle = jobs.create_task(control.handle(broker, msg))
+        while not seen:
+            await asyncio.sleep(0.01)
+        async with sessions() as db:
+            task = await db.get(Task, ids[0], with_for_update=True)
+            task.status = TaskStatus.CANCELLED
+            await cancel_steps(db, task.id)
+            await db.commit()
+        await handle
+        assert not control.registry.active and control.registry.occupied(1) == 1
+        release.set()
+        while control.registry.occupied(1):
+            await asyncio.sleep(0.01)
+        async with sessions() as db:
+            call = await db.scalar(select(LlmCall).where(LlmCall.task_id == ids[0]))
+            assert call.status == LlmCallStatus.CANCELLED
+            assert await db.get(LlmResponse, call.id) is None
+            assert (await control.log_store.get(call.id))["response"] is None
+
+
+@pytest.mark.parametrize("archive_first", [True, False])
+@pytest.mark.parametrize("reject", [True, False], ids=["reject", "queue"])
+async def test_archive_serializes_with_queue(pool, archive_first, reject, settings, tmp_path):
+    """Both requests read the original workspace. Whichever locks it first wins."""
+    import asyncio
+
+    from autolab.db.models import User, Work, WorkRevision
+    from autolab.db.models.enums import ReviewResult
+    from autolab.errors import AppError
+    from autolab.services import reviews, tasks, workspaces
+    from autolab.services.permissions import lock_workspace
+
+    async def submit(db, view, access):
+        if reject:
+            return await reviews.add_review(
+                db, settings, view, access, ReviewResult.REJECTED, "Revise", 1
+            )
+        return await tasks.queue(db, view, access)
+
+    _, _, _, _, sessions, ids = pool
+    async with sessions() as left, sessions() as right:
+        owner = User(email="archive@example.test", username="archive", display_name="Owner")
+        left.add(owner)
+        await left.flush()
+        task = await left.get(Task, ids[0])
+        task.status = TaskStatus.IN_REVIEW if reject else TaskStatus.DRAFT
+        if reject:
+            path = tmp_path / "revision.md"
+            path.write_text("Ready for review")
+            left.add(Work(task_id=task.id))
+            await left.flush()
+            left.add(WorkRevision(task_id=task.id, revision=1, file_path=str(path)))
+        (await left.get(Task, ids[1])).status = TaskStatus.DRAFT
+        ws = await left.get(Workspace, task.workspace_id)
+        ws.owner_id = owner.id
+        await left.commit()
+        try:
+            view, access = await tasks.load_task(left, ids[0], owner)
+            other, second = await tasks.load_task(right, ids[0], await right.get(User, owner.id))
+            await lock_workspace(left, access)
+            contender = asyncio.create_task(
+                submit(right, other, second) if archive_first else workspaces.archive(right, second)
+            )
+            await asyncio.sleep(0.02)
+            assert not contender.done()
+            if archive_first:
+                await workspaces.archive(left, access)
+            else:
+                await submit(left, view, access)
+            with pytest.raises(AppError) as error:
+                await asyncio.wait_for(contender, 2)
+            assert error.value.code == ("workspace_archived" if archive_first else "workspace_busy")
+        finally:
+            await right.rollback()
+            await left.execute(delete(Task).where(Task.id == ids[0]))
+            await left.delete(owner)
+            await left.commit()

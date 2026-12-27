@@ -1,4 +1,4 @@
-# One image for the API and the worker (different commands, see
+# One image for API, control and worker (different commands, see
 # compose.server.yaml). Python 3.13, packages from uv.lock. The API also
 # serves the built React app (stage "web"), so the server needs no
 # second web server.

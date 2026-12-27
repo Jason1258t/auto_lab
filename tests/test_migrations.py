@@ -88,3 +88,48 @@ def test_package_backfill_and_rollback(test_url: str, alembic_config: Config) ->
         engine.dispose()
         reset_database(test_url)
         command.upgrade(alembic_config, "head")
+
+
+def test_revision_backfill_and_single_revision_rollback(test_url, alembic_config):
+    reset_database(test_url)
+    engine = create_engine(test_url)
+    try:
+        command.upgrade(alembic_config, "0017")
+        with engine.begin() as conn:
+            conn.execute(
+                text("""
+                INSERT INTO workspaces(name) VALUES ('Lab');
+                INSERT INTO models (provider_id,name,context_length) VALUES(1,'local',2048);
+                INSERT INTO pipeline_versions
+                    (pipeline_id,version_name,version_code,file_path,file_hash)
+                    VALUES (1,'1.0.0',1,'fixture','hash');
+                INSERT INTO tasks(workspace_id,pipeline_version_id,model_id,title,input,status)
+                    VALUES (1,1,1,'Sample','Test','done');
+                INSERT INTO works(task_id,file_path,summary) VALUES (1,'original.md','original');
+                INSERT INTO work_sources(work_id,title,kind,location,accessed_at)
+                    VALUES(1,'Reference','file','source',now());
+                INSERT INTO quotes(work_source_id,claim,quote) VALUES (1,'Claim','Evidence');
+                INSERT INTO task_reviews(task_id,result,comment)
+                    VALUES (1,'rejected','change'),(1,'accepted',NULL);
+            """)
+            )
+        command.upgrade(alembic_config, "head")
+        with engine.connect() as conn:
+            assert conn.execute(
+                text("SELECT revision FROM task_reviews ORDER BY id")
+            ).scalars().all() == [None, 1]
+            assert conn.execute(
+                text("""SELECT r.file_path,r.summary,q.quote FROM work_revisions r
+                JOIN work_sources s ON s.work_id=r.task_id AND s.revision=r.revision
+                JOIN quotes q ON q.work_source_id=s.id""")
+            ).one() == ("original.md", "original", "Evidence")
+        command.downgrade(alembic_config, "0017")
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT file_path,summary FROM works")).one() == (
+                "original.md",
+                "original",
+            )
+    finally:
+        engine.dispose()
+        reset_database(test_url)
+        command.upgrade(alembic_config, "head")

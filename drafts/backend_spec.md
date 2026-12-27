@@ -4,7 +4,11 @@ The FastAPI backend and the worker for the MVP. Based on the author's
 answers from 2026-10-06. Items marked **(proposal)** are Claude's
 suggestions and are not decided yet. Open questions are at the end.
 
-Last updated: 2026-10-06
+Delivery and gateway update 2026-12-26
+
+The [extension catalog](../docs/EXTENSION_CATALOG.md) reuses the resource
+and cloud server endpoints. Agent profiles are skills. Plugin presets use
+manifest v1. The [lifecycle contract](../docs/TASK_LIFECYCLE.md) updates the schema to 0018.
 
 Not in this spec: the pipeline YAML format and what each step kind
 (`plan`, `search`, ...) does. That is a separate spec, written together
@@ -12,23 +16,19 @@ with the orchestrator logic.
 
 ## 1. Processes
 
-Three entry points, one Python package (`autolab`):
+Four entry points, one Python package (`autolab`):
 
 | Process | What it does | State |
 |---|---|---|
 | `api` | FastAPI app: HTTP API for the frontend | stateless |
-| `worker` | orchestrator + LLM manager + log cleanup | in-memory queues |
+| `control` | orchestration, gateway limits, log cleanup | live registry |
+| `worker` | engine steps, provider client, telemetry | current assignment |
 | `cli` | admin commands (`create-admin`, `migrate`, ...) | none |
 
-`api` and `worker` talk **only through the database**. The API never
-calls a model. A crash or a slow model call in the worker never blocks
-the API.
-
-```
-React ──> api (FastAPI) ──> PostgreSQL <── worker ──> LLM manager ──> gateway ──> Ollama
-                                             │
-                                             └──> log store (MongoDB or files), data/ files
-```
+The API dispatches work through NATS JetStream. API and control use
+PostgreSQL for state and share data files. OpenBao provides the personal
+gateway secret store. The API never runs inference.
+See [delivery and gateway contracts](../docs/DISPATCH.md).
 
 ## 2. Stack and tooling
 
@@ -68,13 +68,19 @@ backend/autolab/
   services/                  # business rules; one transaction per action
     permissions.py           # all access rules in one place
     activity.py              # writes activity_events
+  control/
+    main.py                  # private backend and leadership
+    scheduler.py             # worker registration and quotas
+    placement.py             # admission and worker comparison
+    operations.py            # operator snapshots and pause commands
+    executor.py              # JetStream, claims and cleanup
+    runner.py                # step state and work assembly
+    llm_manager.py           # model access and accounting
+    remote.py                # scoped worker requests
+    sync.py                  # pipeline versions
   worker/
-    main.py                  # start, main loop, shutdown
-    orchestrator.py          # takes tasks, runs steps (logic: separate spec)
-    llm_manager.py           # one queue per model
-    gateway/                 # base.py + ollama.py adapter
-    pipelines_sync.py        # pipelines/ folder -> pipeline_versions
-    log_cleanup.py           # reads log_deletions
+    main.py                  # engine and local inference
+    telemetry.py             # CPU and free memory
   logstore/                  # current backend/log_store.py, moved here
   cli.py
 tests/
@@ -103,7 +109,7 @@ rules and the transaction. Models only describe tables.
   - `tasks.status = 'done'` ⇔ an `accepted` review.
   - `llm_calls.status = 'done'` ⇔ an `llm_responses` row.
   - Archiving a workspace deletes its `memberships`; archiving a public
-    one also sets `owner_id = NULL`.
+    one also sets `owner_id = NULL` and revokes gateway grants. Active jobs block archive.
 - Seed data (roles, providers, pipelines) moves from the SQL file into
   the first migration.
 
@@ -159,7 +165,7 @@ check roles themselves.
 | Read the workspace activity log | owner, editor |
 | Add / remove workspace files | owner, editor (members list and download) |
 | Archive, make public | owner |
-| Global activity log, models, providers, admins | admins |
+| Global activity log, models, providers, admins, worker operations | admins |
 
 **Admins and private workspaces.** An admin can open any workspace by
 its id (`GET /workspaces/{id}`). Lists and search show an admin only
@@ -194,16 +200,19 @@ the API does not reveal that it exists.
 | Me | `GET /me`, `PATCH /me` (display name) |
 | Workspaces | `GET /workspaces` (mine + public), `POST /workspaces`, `GET /workspaces/{id}`, `PATCH /workspaces/{id}`, `POST /workspaces/{id}/archive`, `POST /workspaces/{id}/make-public`, `POST /workspaces/{id}/take` |
 | Members | `GET /workspaces/{id}/members`, `POST /workspaces/{id}/members` (by username or email, with role), `DELETE /workspaces/{id}/members/{user_id}/roles/{role}` |
-| Task preview | `GET /workspaces/{workspace_id}/pipelines/{pipeline_id}/inputs` shows editors the latest version's input names, limits, step IDs and compatible workspace resource IDs. Saving a task checks the selection again. |
+| Workspace cloud | `GET /workspaces/{id}/modules` returns the allowed catalog. `GET/POST /workspaces/{id}/cloud/servers` and `DELETE /workspaces/{id}/cloud/servers/{resource_id}` are owner-only. |
+| Resources | `GET/POST /workspaces/{id}/resources` includes declarative plugins. Only the owner can install plugins or modules and `DELETE /workspaces/{id}/resources/{resource_id}` for unused copies. |
+| Task preview | `GET /workspaces/{workspace_id}/pipelines/{pipeline_id}/inputs` shows editors the latest version's input names, limits, step IDs and compatible workspace resource IDs. Preview and create accept `pipeline_version_id` to detect a changed version. |
 | Tasks | `GET /workspaces/{id}/tasks`, `POST /workspaces/{id}/tasks`, `GET /tasks/{id}` (with the pipeline `plan` and the steps, each named by `step_id` / `kind`), `PATCH /tasks/{id}` (only `draft`), `POST /tasks/{id}/queue`, `POST /tasks/{id}/cancel`, `DELETE /tasks/{id}` |
 | Calls | `GET /tasks/{id}/calls` (metadata + `error`), `GET /calls/{id}/log` (full prompt and output from the log store) |
-| Reviews | `GET /tasks/{id}/reviews`, `POST /tasks/{id}/reviews` |
+| Reviews | `GET /tasks/{id}/reviews`, `POST /tasks/{id}/reviews` requires `revision` |
 | Works | `GET /tasks/{id}/work` (summary, text, sources, quotes), `GET /workspaces/{id}/works` |
 | Publishers | `GET /publishers/mine`, `POST /publishers`, `GET /publishers/{id}` |
 | Publications | `GET /publications` (public feed), `GET /publications/{id}`, `POST /publications` |
 | Activity | `GET /workspaces/{id}/activity`, `GET /admin/activity` |
 | Files | `GET /workspaces/{id}/files`, `POST /workspaces/{id}/files` (multipart: `file`, optional `original_path`), `GET /workspaces/{id}/files/{file_id}/download`, `DELETE /workspaces/{id}/files/{file_id}` |
 | Catalog | `GET /models`, `GET /pipelines` (newest versions) |
+| Worker operations | `GET /admin/operations`, `PUT /admin/workers/{pool}/{worker_id}` |
 | Admin | `POST/PATCH /admin/models`, `POST/PATCH /admin/model-providers`, `POST/DELETE /admin/admins/{user_id}`, `DELETE /admin/publications/{id}` |
 
 Progress in the UI: the frontend polls `GET /tasks/{id}` every few
@@ -211,47 +220,37 @@ seconds. SSE (live push) comes later.
 
 ## 8. Worker
 
-**Start:**
-1. Mark `llm_calls` still `queued` / `running` as `failed`
-   (error: "manager restarted") (decided in Group 3).
-2. Sync pipelines: scan `pipelines/<name>/<version>.yaml`. A new file →
-   a new `pipeline_versions` row (`version_code` = MAX + 1, sha256
-   hash). A known file with a changed hash → stop with an error.
-3. Start the LLM manager, the orchestrator loop and log cleanup.
+The API provisions durable consumers and repairs missed dispatches.
+Control syncs pipeline versions and assigns one job per live worker.
+It uses free memory, CPU load, pool capacity and gateway limits.
+Workers report resources and execute steps on a private WebSocket.
+The task ID, pool, status and previous start must match. Recovery only
+repairs runs without a live task guard. The original SQL claim helper
+remains in database demo tests.
 
-**Taking a task** (one transaction):
-
-```sql
-SELECT id FROM tasks
-WHERE status = 'queued'
-ORDER BY created_at
-LIMIT 1
-FOR UPDATE SKIP LOCKED;
--- then: UPDATE tasks SET status = 'running', started_at = now() ...
-```
-
-`SKIP LOCKED` lets several workers run without taking the same task.
-It uses the partial index on `tasks (status)`. If there is no task, the
-loop sleeps a few seconds.
+[Worker operations](../docs/DISPATCH.md#worker-operations) uses private
+NATS request/reply. Only admins can read the snapshots and pause or
+resume assignments. A running task keeps its lease. The queue uses the
+current comparison and running tasks show the original selection.
 
 **Running steps:** the orchestrator creates `task_steps` rows and sends
 each request to the LLM manager. What each step does: separate spec.
 
-**Cancel:** the API sets `tasks.status = 'cancelled'`. The orchestrator
-checks the status before each step and before each model call. If the
-task is cancelled, it stops, sets the running step back to `pending`
-(decided), and marks the waiting `llm_calls` as `cancelled`.
+**Cancel:** the API sets `tasks.status = 'cancelled'`. The same transaction
+resets running steps and cancels outstanding calls. Control checks
+the run every second and closes an interrupted worker conversation.
 
-**LLM manager:** in memory, one `asyncio.Queue` per model (decided).
+**LLM manager:** control checks the shared gateway window on every attempt.
 For each call: insert the `llm_calls` row (gets the id) → write the
-request to the log store → call the gateway → write the response to the
-log store → insert `llm_responses` and set the call to `done` in one
-transaction. On error: `failed` with a short, safe `error` message; the
+request to the log store → call the gateway → insert `llm_responses` and set
+the call to `done` in one transaction → append the response to the log store.
+A log write failure after commit leaves the call completed. On error: `failed` with a short, safe `error` message; the
 full error goes to the system log with `call_id`.
 
 **Gateway:** `generate(model, messages, schema=None) -> result`
 (`ARCHITECTURE.md`). The adapter is chosen by
-`model_providers.adapter`. MVP: `ollama` only. The adapter maps the
+`model_providers.adapter`. Control calls the selected provider by default.
+Worker-side endpoints require an explicit provider ID and matching API. The adapter maps the
 provider's finish reason to `stop` / `length` / `other`.
 
 **Log cleanup:** every few minutes, read `log_deletions`, delete those
@@ -329,6 +328,18 @@ Validate input bindings first, then test the worker and task form with fake tool
    when saving. It does not allocate a task or call any tools.
 9. Science Room is the public name. Topic covers use existing titles
    and descriptions in the browser. The publication schema stays the same.
+
+10. JetStream pools, task events and the operator queue monitor.
+11. Account gateways, workspace grants and external key storage (0015).
+12. Private control, registered workers, live telemetry and resource-aware scheduling.
+13. Workspace provider selection before model selection. Require both IDs
+    when creating a task or changing its model. Register provider capabilities
+    in protocol v2 and select placement independently of API format.
+14. Admin worker controls, queue and gateway counters, and task placement
+    explanations. No new migration.
+
+15. Workspace cloud, MCP registrations and scoped plugin manifests (0016).
+16. Owner-managed Python and prepared Docker tools via the private cloud host (0017).
 
 ## Open questions
 

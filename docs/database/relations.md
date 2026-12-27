@@ -149,7 +149,13 @@ erDiagram
         bigint task_id PK, FK
         timestamptz created_at
     }
+    work_revisions {
+        bigint task_id PK, FK
+        integer revision PK
+        text file_path
+    }
     work_sources {
+        integer revision FK
         bigint id PK
         bigint work_id FK
         text title
@@ -163,6 +169,7 @@ erDiagram
         timestamptz created_at
     }
     task_reviews {
+        integer revision FK
         bigint id PK
         bigint task_id FK
         bigint reviewer_id FK
@@ -181,7 +188,9 @@ erDiagram
         text title
     }
     tasks ||--o| works : "produces"
-    works ||--o{ work_sources : "uses"
+    works ||--o{ work_revisions : "retains"
+    work_revisions ||--o{ work_sources : "uses"
+    work_revisions |o--o| task_reviews : "decided by"
     work_sources ||--o{ quotes : "backs"
     tasks ||--o{ task_reviews : "is reviewed"
     publishers ||--o{ publications : "signs"
@@ -211,6 +220,7 @@ erDiagram
         bigint review_id FK
     }
     task_reviews {
+        integer revision FK
         bigint id PK
         bigint task_id FK
         bigint reviewer_id FK

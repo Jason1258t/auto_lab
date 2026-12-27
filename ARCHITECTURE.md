@@ -8,8 +8,8 @@ now versus what is only designed.
 ## System overview
 
 Science Room orchestrates model workflows in workspaces. Users define the
-steps. A worker executes one task at a time. Multiple workers can pull
-from the same PostgreSQL queue. Agents are a possible future kind of
+steps. A worker executes one task at a time. Control pulls jobs from NATS
+JetStream and assigns them to registered workers. Agents are a possible future kind of
 step. See [extensions and permissions](docs/EXTENSIONS.md).
 
 1. **Model layer** — adapters for Ollama, OpenAI-compatible Chat
@@ -20,28 +20,64 @@ step. See [extensions and permissions](docs/EXTENSIONS.md).
    create tasks, watch progress, inspect logs and sources, and review /
    correct finished work.
 
-```
-React (Vite) ──> api (FastAPI) ──> PostgreSQL <── worker ──> LLM manager ──> gateway ──> Ollama / (future) cloud APIs
-                                                    │
-                                                    ├──> SearxNG (web search), fetched pages
-                                                    └──> MongoDB (LLM logs), data/ files
+```mermaid
+flowchart LR
+  UI["Workspace / provider then model"] --> API["FastAPI"]
+  A["Admin / worker operations"] --> API
+  API <-->|Dispatch and admin requests| J["NATS and JetStream"]
+  J <--> C["Control / scheduling and persistence"]
+  C <-->|Steps and results| W["Engine worker"]
+  W -->|Bound model request| G["Control / model gateway"]
+  G --> O["Ollama"]
+  G --> N["NVIDIA"]
+  G --> S["Sybil"]
+  G --> X["Other providers"]
+  G -.->|Personal keys| V["OpenBao"]
+  API --> D["PostgreSQL"]
+  C --> D
 ```
 
-`api` and `worker` are separate processes that talk only through the
-database (`drafts/backend_spec.md`). The pipeline engine (file format,
+The diagram shows the default call path. The model gateway runs inside
+control. The worker uses one model client for every provider. Workers
+have no storage credentials. See [delivery and gateway contracts](docs/DISPATCH.md)
+for optional worker-side endpoints and resource checks. Admins can pause
+assignments and inspect queues through the same NATS server. Control
+saves pause choices in the data directory. Live queue checks and recorded
+worker comparisons use the same scheduler.
+The pipeline engine (file format,
 step kinds, model gateway, web search and download) is its own package,
 `packages/engine` (`autolab_engine`), without a database; the worker is
 a layer over it. Local Compose runs dependencies. On the server, Compose
-also runs the API, worker and migrations. See [runtime diagrams](docs/RUNTIME.md).
+also runs the API, control, worker and migrations. See [runtime diagrams](docs/RUNTIME.md).
+
+## Lifecycle
+
+The [task lifecycle](docs/TASK_LIFECYCLE.md) defines approval, recovery,
+retention and transfer. Workspace changes lock the workspace before the
+task and reload permissions. Archive waits for the owner to resolve active
+jobs. Releasing a public workspace ends personal gateway grants. Control
+commits each immutable revision with its evidence and reviewable state.
+A review names the revision that the person read. A task guard protects
+runs and deferred file cleanup. Model concurrency applies per call.
 
 ## Data model
 
 Alembic migrations in `migrations/` define the schema. After each change,
-rebuild `workbench_schema.sql` with `pg_dump --schema-only` and update
+compare `workbench_schema.sql` with `pg_dump --schema-only` and update
 `workbench_schema.dbml` and `er_diagram.md`.
 
 Naming: tables are `snake_case` and plural. A table's own key is `id`.
 A link to another table is `<entity>_id` (`user_id`, `workspace_id`).
+
+### Draft and operation state
+
+A draft can replace its resource IDs under the workspace and task locks.
+The server checks them against the exact saved pipeline version. Saving
+a new draft still requires the latest version. See [the task contract](docs/TASK_LIFECYCLE.md).
+`tasks.queued_at` marks the latest queue entry. The owner sees
+`last_attempt_at` and `last_response_at` on a registered MCP connection.
+Control records a structured MCP response before pipeline-specific output
+checks. There are no synthetic calls to test the connection.
 
 ### Entity groups
 
@@ -49,12 +85,15 @@ A link to another table is `<entity>_id` (`user_id`, `workspace_id`).
 |---|---|---|---|
 | 1 | People and access | `users`, `workspaces`, `roles`, `memberships`, `workspace_files` | done (workspace visibility added 2026-10-01) |
 | 2 | Model catalog | `model_providers`, `models`, `capabilities`, `model_capabilities` | done |
-| 3 | Tasks | `pipelines`, `pipeline_versions`, `tasks`, `task_steps`, `llm_calls`, `llm_responses`, `log_deletions` | done |
-| 4 | Results and evidence | `works`, `work_sources`, `quotes`, `task_reviews`, `publishers`, `publications` | done |
+| 3 | Tasks | `pipelines`, `pipeline_versions`, `tasks`, `task_steps`, `llm_calls`, `llm_responses`, `log_deletions`, `task_file_deletions` | 0019 |
+| 4 | Results and evidence | `works`, `work_revisions`, `work_sources`, `quotes`, `task_reviews`, `publishers`, `publications` | done |
 | 5 | Audit and logging | `activity_events` (system logs live in files) | done |
 | 6 | Auth | `password_credentials`, `user_identities`, `auth_providers`, `admins`, `sessions` | done |
 | 7 | Workspace resources | `workspace_resources`, `task_resources` | 0010 |
 | 8 | Sharing | `library_items`, `community_packages`, `community_releases`, `package_stars` | 0011–0012 |
+| 9 | Personal gateways | `account_gateways`, `workspace_gateways` | 0015 |
+| 10 | Workspace cloud | `workspace_mcp_servers`, plugin kind on `workspace_resources` | 0019 |
+| 11 | Workspace containers | `workspace_containers` | 0017 |
 
 ### Key design decisions
 
@@ -89,9 +128,10 @@ A link to another table is `<entity>_id` (`user_id`, `workspace_id`).
   Ollama and on a cloud provider are two rows. `(provider_id, name)` is
   unique. Providers are rows in `model_providers` (an admin can add one
   if its adapter exists in code).
-- **No secrets in the database.** `model_providers.secret_id` points to an
-  endpoint-bound credential in the worker environment. The API key
-  itself is never stored in the database.
+- **No secrets in the database.** `model_providers.secret_id` references
+  OpenBao for personal gateways and control configuration for global
+  providers. An account gateway stays private if its owner is deleted.
+  A workspace grant authorizes use without exposing the key.
 - **Local models cost nothing per token.** `models.cost_per_1m_input` /
   `cost_per_1m_output` are nullable for exactly this reason. Don't make
   them `NOT NULL` when adding cloud providers later.
@@ -102,8 +142,42 @@ A link to another table is `<entity>_id` (`user_id`, `workspace_id`).
 - **Provenance is mandatory, not optional.** A claim is only meaningful
   together with its evidence (source + exact quote). This is the feature
   that distinguishes Science Room from a plain summarizer. Don't design a path
-  that skips it. Tables: `works` → `work_sources` → `quotes` (claim +
+  that skips it. Tables: `works` → `work_revisions` → `work_sources` → `quotes` (claim +
   exact quote).
+
+## Workspace cloud
+
+The [cloud](docs/EXTENSIONS.md#workspace-cloud) is a logical set of
+workspace tools, services and grants. Control runs local plugins and
+calls remote services. The same worker pool serves multiple workspaces.
+A plugin is an immutable resource with a versioned JSON manifest. It
+derives a single Format 2 context value from the task input. The existing
+task links and input limits still apply.
+
+Operators manage shared tools through the control catalog. Owner-supplied
+MCP tools use a one-to-one connection row keyed by the resource ID. Its
+workspace follows from the resource. The resource stores an `@` tool label
+instead of a catalog alias. Only the connection stores its endpoint and
+an optional OpenBao reference. The owner FK uses SET NULL and control
+requires a matching live owner. RESTRICT prevents implicit connection
+deletion before secret cleanup. A public archive releases ownership, so
+the owner disconnects custom servers first. Disconnecting preserves
+referenced resources for history and removes them from new task choices.
+
+Hosted MCP servers and v2 plugins use [workspace containers](docs/CLOUD.md).
+Each deployment extends one immutable resource. Its workspace and kind follow
+from the resource. Hosted MCP content starts with `!` and stores a tool name.
+Plugins store the input contract in JSON. Only the deployment stores the
+pinned local image ID and optional Python source. NULL source selects a
+prepared image. Deleting the resource cascades to its deployment. A task
+still restricts resource deletion. The owner FK uses SET NULL. Archive stops
+all deployments and public release clears their owner binding.
+
+The enabled flag and start generation are durable. The supervisor reports
+observed state through a Unix socket. A ready generation must match for new
+task bindings. The supervisor checks live ownership before every call.
+It runs MCP over container stdio and starts a fresh container per plugin call.
+Only the trusted supervisor can control the dedicated Docker engine.
 
 ## Task types and pipelines
 
@@ -128,7 +202,7 @@ A **pipeline is the task type**. There is no separate `task_types` table.
   does is in the pipeline file.
 
 [Format 2](docs/PIPELINE_REVIEW.md) adds step-level bindings. The task
-pins a pipeline version and workspace resource IDs. The worker validates
+pins a pipeline version and workspace resource IDs. Control validates
 module permissions and resolves context on first use. Older YAML files
 retain the original behavior.
 
@@ -162,8 +236,9 @@ The step summary records the reason.
 The current test server has a small GPU. Operator capacity determines
 worker count. Local hardware does not limit the choice of provider.
 
-- **Parallel tasks, ordered steps.** Workers pull from PostgreSQL using
-  SKIP LOCKED. A transaction-scoped advisory lock protects the running
+- **Parallel tasks, ordered steps.** Control enforces pool, resource and
+  gateway limits. It checks each delivery against the queued run.
+  A transaction-scoped advisory lock protects the running
   task during recovery. See [pool limits](docs/EXTENSIONS.md#worker-pool).
 - **Every step is a small, structured request.** E.g. "summarize this one
   source into bullet points, return JSON matching this schema" — not
@@ -174,12 +249,17 @@ worker count. Local hardware does not limit the choice of provider.
   this claim?" — so every claim is required to carry an exact quote
   (see `quotes`), and verification is scoped to checking that
   link, not judging the claim in the abstract.
-- **Use Ollama's structured output / JSON schema support** wherever a
-  step's result needs to be parsed, rather than parsing free text.
+- **Validate structured output.** Send a JSON schema when the protocol
+  supports it. Validate the result for every provider.
 
 ## Model gateway
 
-The orchestrator must never call Ollama directly from pipeline logic.
+The workspace selects a provider and then one of its available models.
+The task request includes both IDs. The server verifies the pair and
+stores the model FK. The provider follows from the model. Provider ID
+also determines the quota and pool. The protocol is a separate choice.
+NVIDIA and Sybil can share an API format while keeping different keys,
+models and limits. A worker needs no GPU for a remote provider.
 All model calls go through a gateway interface, roughly:
 
 ```
@@ -187,8 +267,8 @@ generate(model_name, messages, schema=None) -> result
 ```
 
 The adapter is selected by `model_providers.adapter`. The catalog can
-hold many endpoints using the same protocol. The worker resolves secrets
-by reference. New protocols need an adapter and a schema constraint update.
+hold many endpoints using the same protocol. Control resolves secrets
+by reference after checking access to the selected gateway. New protocols need an adapter and a schema constraint update.
 The default search service is SearxNG. Selected workspace MCP modules
 replace search or supply reference context. The engine receives a search
 callable and text. It has no dependency on the MCP SDK.
@@ -199,7 +279,8 @@ Structured data lives in PostgreSQL. Everything else lives on disk:
 
 ```
 data/
-  works/<year>/<month>/<task_id>.md   # finished result, path stored in works.file_path
+  works/by-task/<task_id>/<revision>-<uuid>.md  # work_revisions.file_path
+  works/<year>/<month>/<task_id>.md             # legacy revision 1 only
   logs/<call_id>.json                 # full prompt/response of one LLM call (FileLogStore)
   workspaces/<id>/files/<id>_<name>   # user files, rows in workspace_files
   tasks/<task_id>/<index>_<step>.json # step outputs while a task runs (pipeline_spec.md)

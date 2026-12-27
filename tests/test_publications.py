@@ -33,15 +33,24 @@ async def test_publish_rules(client: httpx.AsyncClient, lab) -> None:  # noqa: F
     # Not accepted yet.
     assert code(await publish(client, ann, task_id, mine)) == "task_not_accepted"
     await client.post(
-        f"{API}/tasks/{task_id}/reviews", json={"result": "accepted"}, headers=bob.headers
+        f"{API}/tasks/{task_id}/reviews",
+        json={"revision": 1, "result": "accepted"},
+        headers=bob.headers,
     )
 
     # Only the workspace owner, only under their own publisher.
     assert (await publish(client, bob, task_id, bobs)).status_code == 403
     assert (await publish(client, ann, task_id, bobs)).status_code == 403
+    path = f"{API}/workspaces/{lab['ws']}"
+    assert (await client.post(path + "/archive", headers=ann.headers)).status_code == 200
+    assert code(await publish(client, ann, task_id, mine)) == "workspace_archived"
+    assert (await client.post(path + "/unarchive", headers=ann.headers)).status_code == 200
     published = await publish(client, ann, task_id, mine)
     assert published.status_code == 201
     assert published.json()["publisher"]["name"] == "Ann Lab"
+    detail = (await client.get(f"{API}/tasks/{task_id}", headers=ann.headers)).json()
+    assert detail["publication_id"] == published.json()["id"]
+    assert detail["blocked_actions"]["delete"] == "task_published"
     assert code(await publish(client, ann, task_id, mine)) == "already_published"
 
     log = await client.get(f"{API}/workspaces/{lab['ws']}/activity", headers=ann.headers)
@@ -51,7 +60,9 @@ async def test_publish_rules(client: httpx.AsyncClient, lab) -> None:  # noqa: F
 async def test_public_feed(client: httpx.AsyncClient, lab, db: AsyncSession) -> None:  # noqa: F811
     task_id, ann, bob = lab["task"], lab["ann"], lab["bob"]
     await client.post(
-        f"{API}/tasks/{task_id}/reviews", json={"result": "accepted"}, headers=bob.headers
+        f"{API}/tasks/{task_id}/reviews",
+        json={"revision": 1, "result": "accepted"},
+        headers=bob.headers,
     )
     publication_id = (await publish(client, ann, task_id, await publisher(client, ann))).json()[
         "id"

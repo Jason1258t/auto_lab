@@ -3,7 +3,7 @@
 import httpx
 
 from autolab_engine.enums import FinishReason
-from autolab_engine.gateway.base import GatewayError, GenerateRequest, GenerateResult
+from autolab_engine.gateway.base import GatewayError, GenerateRequest, GenerateResult, RateLimited
 
 DEFAULT_BASE_URL = "http://localhost:11434"
 
@@ -46,6 +46,8 @@ class OllamaAdapter:
                 timeout=httpx.Timeout(timeout, connect=10.0), transport=self.transport
             ) as client:
                 response = await client.post(url, json=body)
+                if response.status_code == 429:
+                    raise RateLimited(response.headers.get("retry-after", ""))
                 response.raise_for_status()
                 data = response.json()
         except (httpx.HTTPError, ValueError) as exc:

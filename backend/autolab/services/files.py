@@ -23,6 +23,7 @@ from autolab.services import activity
 from autolab.services.permissions import (
     WorkspaceAccess,
     forbidden,
+    lock_workspace,
     require_inside,
     require_not_archived,
 )
@@ -135,6 +136,7 @@ async def add_file(
     original_path: str | None,
     content_type: str | None,
 ) -> WorkspaceFile:
+    access = await lock_workspace(db, access)
     if not access.can_edit_files:
         raise forbidden("Only the owner and editors can add files")
     require_not_archived(access)
@@ -171,6 +173,7 @@ async def get_file(db: AsyncSession, access: WorkspaceAccess, file_id: int) -> W
 async def remove_file(
     db: AsyncSession, settings: Settings, access: WorkspaceAccess, file_id: int
 ) -> None:
+    access = await lock_workspace(db, access)
     if not access.can_edit_files:
         raise forbidden("Only the owner and editors can remove files")
     require_not_archived(access)

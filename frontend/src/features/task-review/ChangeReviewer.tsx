@@ -11,7 +11,7 @@ export function ChangeReviewer({ task, people }: { task: TaskDetail; people: { i
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const mutation = useMutation({
-    mutationFn: (reviewerId: number) =>
+    mutationFn: (reviewerId: number | null) =>
       call(
         api.PATCH('/api/v1/tasks/{task_id}', {
           params: { path: { task_id: task.id } },
@@ -30,9 +30,14 @@ export function ChangeReviewer({ task, people }: { task: TaskDetail; people: { i
         size="sm"
         value={String(task.reviewer_id ?? '')}
         disabled={mutation.isPending}
-        onChange={(e) => mutation.mutate(Number(e.target.value))}
+        onChange={(e) => mutation.mutate(e.target.value ? Number(e.target.value) : null)}
       >
-        {task.reviewer_id === null && <NativeSelectOption value="">—</NativeSelectOption>}
+        <NativeSelectOption value="">{t('task.nobody')}</NativeSelectOption>
+        {task.reviewer_id !== null && !people.some((p) => p.id === task.reviewer_id) && (
+          <NativeSelectOption disabled value={String(task.reviewer_id)}>
+            {t('task.userNumber', { id: task.reviewer_id })}
+          </NativeSelectOption>
+        )}
         {people.map((person) => (
           <NativeSelectOption key={person.id} value={String(person.id)}>
             {person.name}

@@ -32,6 +32,7 @@ const FREE: Workspace = {
 beforeEach(() => {
   server.use(
     http.get(`${API}/workspaces/:id/tasks`, () => HttpResponse.json([])),
+    http.get(`${API}/workspaces/:id/resources`, () => HttpResponse.json([])),
     http.get(`${API}/workspaces/9/works`, () => HttpResponse.json([])),
   )
 })
@@ -87,7 +88,8 @@ test('the owner edits the name and description', async () => {
   renderApp('/workspaces/7')
   const user = userEvent.setup()
   expect(await screen.findByText('Why is the sky blue?')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Edit' }))
+  await user.click(screen.getByRole('tab', { name: 'Settings' }))
+  await user.click(screen.getByRole('button', { name: 'Edit name and description' }))
   const name = screen.getByLabelText('Name')
   expect(name).toHaveValue('Sky research')
   await user.clear(name)
@@ -109,6 +111,7 @@ test('archive asks first and shows the error from the backend', async () => {
   )
   renderApp('/workspaces/7')
   const user = userEvent.setup()
+  await user.click(await screen.findByText('More actions'))
   await user.click(await screen.findByRole('button', { name: 'Archive' }))
   const dialog = screen.getByRole('alertdialog')
   expect(within(dialog).getByText('Archive “Sky research”?')).toBeInTheDocument()
@@ -129,11 +132,11 @@ test('a free workspace can be taken', async () => {
   renderApp('/workspaces/9')
   const user = userEvent.setup()
   expect(await screen.findByText('This workspace is archived. It is read-only.')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('tab', { name: 'Settings' })).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Take' }))
   await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Take' }))
 
-  expect(await screen.findByRole('button', { name: 'Edit' })).toBeInTheDocument()
+  expect(await screen.findByRole('tab', { name: 'Settings' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Take' })).not.toBeInTheDocument()
 })
 
@@ -146,4 +149,117 @@ test('an unknown workspace shows a clear message', async () => {
   expect(
     await screen.findByText('This workspace does not exist, or you have no access to it.'),
   ).toBeInTheDocument()
+})
+
+test('workspace setup opens the cloud and connects only the selected account gateway', async () => {
+  let linked = false
+  server.use(
+    ...signedIn,
+    http.get(`${API}/workspaces`, () => HttpResponse.json([])),
+    http.post(`${API}/workspaces`, () => HttpResponse.json(MINE, { status: 201 })),
+    http.get(`${API}/workspaces/7`, () => HttpResponse.json(MINE)),
+    http.get(`${API}/gateways/endpoints`, () => HttpResponse.json([])),
+    http.get(`${API}/models`, () => HttpResponse.json([])),
+    http.get(`${API}/gateways`, () => HttpResponse.json([{
+      id: 8, name: 'Writing', adapter: 'anthropic', has_key: true, models: [], workspace_ids: linked ? [7] : [9],
+    }])),
+    http.put(`${API}/gateways/8/workspaces/7`, () => {
+      linked = true
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  renderApp('/workspaces')
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'New workspace' }))
+  await user.type(screen.getByLabelText('Name'), MINE.name)
+  await user.click(screen.getByRole('checkbox', { name: /Open settings/ }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'New workspace' }))
+  await user.click(await screen.findByRole('button', { name: 'API gateways' }))
+  await user.click(await screen.findByRole('button', { name: 'Connect' }))
+  expect(await screen.findByText('Connected to Sky research')).toBeVisible()
+  expect(screen.queryByText('Workspace #9')).toBeNull()
+})
+
+test('the owner can connect a catalog module or a private server without sending a task', async () => {
+  const calls: unknown[] = []
+  server.use(
+    ...signedIn,
+    http.get(`${API}/workspaces/7`, () => HttpResponse.json(MINE)),
+    http.get(`${API}/workspaces/7/modules`, () => HttpResponse.json({
+      modules: [{ alias: 'papers', kind: 'mcp_search', tool: 'paper.search' }],
+    })),
+    http.get(`${API}/workspaces/7/cloud/servers`, () => HttpResponse.json([])),
+    ...['resources', 'cloud/servers'].map((route) => http.post(`${API}/workspaces/7/${route}`, async ({ request }) => {
+      calls.push(await request.json())
+      return HttpResponse.json({ id: 12 }, { status: 201 })
+    })),
+  )
+  renderApp('/workspaces/7?tab=settings&section=mcp')
+  const user = userEvent.setup()
+  expect(await screen.findByText(/SearxNG · Built-in/)).toBeVisible()
+  await user.click(await screen.findByRole('button', { name: 'Connect' }))
+  await user.type(screen.getByLabelText('Name'), 'Docs')
+  await user.type(screen.getByLabelText('Streamable HTTP endpoint'), 'https://docs.example/mcp')
+  await user.type(screen.getByLabelText('MCP tool name'), 'search')
+  const token = screen.getByLabelText(/Bearer token/)
+  await user.type(token, 'test-only')
+  await user.click(screen.getByRole('button', { name: 'Register server' }))
+  expect(await screen.findByText(/Registered\. The tool/)).toBeVisible()
+  expect(token).toHaveValue('')
+  expect(calls).toEqual([
+    { kind: 'mcp_search', name: 'papers', content: 'papers' },
+    { kind: 'mcp_search', name: 'Docs', endpoint: 'https://docs.example/mcp', tool: 'search', token: 'test-only' },
+  ])
+})
+
+test('editors can select existing tools but cannot install plugins or register servers', async () => {
+  server.use(
+    ...signedIn,
+    http.get(`${API}/workspaces/7`, () => HttpResponse.json({ ...MINE, is_owner: false, my_roles: ['member', 'editor'] })),
+    http.get(`${API}/workspaces/7/modules`, () => HttpResponse.json({ modules: [] })),
+  )
+  renderApp('/workspaces/7?tab=settings&section=plugins')
+  expect(await screen.findByText(/Plugins run/)).toBeVisible()
+  expect(screen.queryByText('Install plugin')).toBeNull()
+  await userEvent.setup().click(screen.getByRole('button', { name: 'MCP servers' }))
+  expect(screen.queryByLabelText('Streamable HTTP endpoint')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Edit name and description' })).toBeNull()
+})
+
+test('owner can publish, start, test and stop a Python container', async () => {
+  const url = `${API}/workspaces/7/cloud/containers`
+  const image = { kind: 'python', name: 'Python', image_id: 'sha256:' + '1'.repeat(64) }
+  let saved: Record<string, unknown> | undefined
+  let enabled = false
+  server.use(
+    ...signedIn,
+    http.get(`${API}/workspaces/7`, () => HttpResponse.json(MINE)),
+    http.get(url, () => HttpResponse.json({ online: true, images: [image], deployments: saved
+      ? [{ ...saved, resource_id: 12, enabled, state: enabled ? 'ready' : 'stopped' }] : [] })),
+    http.post(url, async ({ request }) => {
+      saved = await request.json() as Record<string, unknown>
+      return HttpResponse.json({ id: 12 }, { status: 201 })
+    }),
+    http.put(`${url}/12`, async ({ request }) => {
+      enabled = (await request.json() as { enabled: boolean }).enabled
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.post(`${url}/12/test`, async ({ request }) => HttpResponse.json(await request.json())),
+  )
+  renderApp('/workspaces/7?tab=settings&section=containers')
+  const user = userEvent.setup()
+  const click = async (name: string) => user.click(await screen.findByRole('button', { name }))
+  await click('New container')
+  await user.type(screen.getByLabelText('Name'), 'Extract')
+  await click('Save container')
+  await click('Start')
+  expect(saved).toMatchObject({
+    source: expect.stringContaining('def run(text)'), kind: 'plugin', image_id: image.image_id,
+    manifest: { version: 2, input: 'research.survey_terms', max_chars: 1000 },
+  })
+  await user.type(await screen.findByLabelText('Sample task text'), 'Input')
+  await click('Test run')
+  expect(await screen.findByText(/"Input"/)).toBeVisible()
+  await click('Stop')
+  expect(await screen.findByText('Stopped')).toBeVisible()
 })

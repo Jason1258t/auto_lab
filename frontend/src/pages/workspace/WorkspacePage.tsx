@@ -1,6 +1,6 @@
 // One workspace: name, description, facts and the actions the user may
 // use. People inside also see tabs: tasks, files, members, activity.
-import { Activity, BookOpen, Files, ListChecks, Users } from 'lucide-react'
+import { Activity, BookOpen, Files, ListChecks, Settings, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router'
@@ -9,7 +9,6 @@ import { useSession } from '@/entities/session'
 
 import { useWorkspace, useWorkspaceFacts, workspaceRights, type Workspace } from '@/entities/workspace'
 import { WorkspaceActions } from '@/features/workspace-actions'
-import { EditWorkspaceButton } from '@/features/workspace-form'
 import { ApiError, errorText } from '@/shared/api'
 import { Alert, AlertDescription, FormError, MissingPage, Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui'
 import { WorkspaceActivity } from '@/widgets/workspace-activity'
@@ -17,6 +16,8 @@ import { WorkspaceFiles } from '@/widgets/workspace-files'
 import { WorkspaceMembers } from '@/widgets/workspace-members'
 import { WorkspaceTasks } from '@/widgets/workspace-tasks'
 import { WorkspaceWorks } from '@/widgets/workspace-works'
+
+import { WorkspaceSettings } from './WorkspaceSettings'
 
 function WorkspaceHeader({ workspace }: { workspace: Workspace }) {
   const { t } = useTranslation()
@@ -29,7 +30,6 @@ function WorkspaceHeader({ workspace }: { workspace: Workspace }) {
           <p className="text-sm text-muted-foreground">{facts}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {workspaceRights(workspace).edit && <EditWorkspaceButton workspace={workspace} />}
           <WorkspaceActions workspace={workspace} />
         </div>
       </div>
@@ -45,9 +45,9 @@ function WorkspaceHeader({ workspace }: { workspace: Workspace }) {
   )
 }
 
-type Tab = 'tasks' | 'works' | 'files' | 'members' | 'activity'
+type Tab = 'tasks' | 'works' | 'files' | 'members' | 'activity' | 'settings'
 
-const icons = { tasks: ListChecks, works: BookOpen, files: Files, members: Users, activity: Activity }
+const icons = { tasks: ListChecks, works: BookOpen, files: Files, members: Users, activity: Activity, settings: Settings }
 
 /** The tabs for people inside the workspace (admins too). Visitors of a
  *  public workspace see only its accepted works. */
@@ -63,9 +63,11 @@ function WorkspaceTabs({ workspace }: { workspace: Workspace }) {
 
   const tabs: Tab[] = ['tasks', 'works', 'files', 'members']
   if (rights.readActivity || admin) tabs.push('activity')
+  if (rights.editTasks) tabs.push('settings')
   const tab = tabs.find((name) => name === params.get('tab')) ?? 'tasks'
   const panels: Record<Tab, ReactNode> = {
-    tasks: <WorkspaceTasks workspace={workspace} />,
+    settings: <WorkspaceSettings key={workspace.id} workspace={workspace} />,
+    tasks: <WorkspaceTasks key={workspace.id} workspace={workspace} />,
     works: <WorkspaceWorks workspace={workspace} />,
     files: <WorkspaceFiles workspace={workspace} />,
     members: <WorkspaceMembers workspace={workspace} />,

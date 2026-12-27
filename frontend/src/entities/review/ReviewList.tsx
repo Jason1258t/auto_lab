@@ -17,7 +17,7 @@ export function ReviewList({ reviews, nameOf }: { reviews: Review[]; nameOf: (id
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Badge variant={review.result === 'accepted' ? 'default' : 'destructive'}>{t(`review.${review.result}`)}</Badge>
             <span className="text-muted-foreground">
-              {nameOf(review.reviewer_id)} · {formatDateTime(review.created_at)}
+              {review.revision && <>{t('task.resultRevision', { n: review.revision })} · </>}{nameOf(review.reviewer_id)} · {formatDateTime(review.created_at)}
             </span>
           </div>
           {review.comment && <p className="text-sm whitespace-pre-wrap">{review.comment}</p>}

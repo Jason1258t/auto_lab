@@ -11,10 +11,18 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from autolab.config import Settings
-from autolab.db.models import Model, Pipeline, PipelineVersion, Task, TaskStep, Work, Workspace
+from autolab.control.executor import Executor
+from autolab.db.models import (
+    Model,
+    Pipeline,
+    PipelineVersion,
+    Task,
+    TaskStep,
+    WorkRevision,
+    Workspace,
+)
 from autolab.db.models.enums import TaskStatus
 from autolab.logstore import FileLogStore
-from autolab.worker.main import Worker
 from autolab_engine.gateway import GenerateRequest
 from tests.fakes import FakeAdapter
 from tests.test_deep_research import QUOTE, any_public, fake_web
@@ -94,7 +102,7 @@ async def test_rofl_article(
     settings.searxng_url = "http://searx.test"
 
     http = httpx.AsyncClient(transport=httpx.MockTransport(fake_web))
-    worker = Worker(
+    worker = Executor(
         session_factory,
         settings,
         FileLogStore(tmp_path / "logs"),
@@ -143,7 +151,7 @@ async def test_rofl_article(
     assert summaries[0] == f"tone: dry sarcasm; {1 if needs_search else 0} search queries"
     # 4 pages are read; each gives one detail (0 without a search).
     assert summaries[3] == f"{4 if needs_search else 0} real details found"
-    work = await db.get(Work, task_id)
+    work = await db.get(WorkRevision, (task_id, 1))
     assert work.summary == "The sky has been lazy since forever."
     text = Path(work.file_path).read_text()
     assert "## Morning" in text and "## Evening" in text and "## Verdict" in text

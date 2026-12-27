@@ -1,8 +1,8 @@
 """How a step asks a model: the LlmClient interface.
 
 The engine does not decide how calls are queued or recorded. AutoLab's
-worker implements LlmClient with its LLM manager (one queue per model,
-llm_calls rows, a log store); the command line calls the gateway
+worker calls the backend LLM manager (gateway limits, llm_calls rows,
+a log store); the command line calls the gateway
 directly.
 """
 

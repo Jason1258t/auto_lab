@@ -1,26 +1,23 @@
 """Save the work of a finished task (pipeline_spec.md, end of 4).
 
 The text itself is built by the engine (autolab_engine.work). Here: the
-file under data/works, and works, work_sources and quotes in the
-database, in one transaction.
+file under data/works is written before the revision, sources and quotes
+become visible in one database transaction.
 """
 
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
-from sqlalchemy import delete
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from autolab.config import Settings
-from autolab.db.models import Quote, Task, Work, WorkSource
+from autolab.db.models import Quote, Task, Work, WorkRevision, WorkSource
 from autolab.db.models.enums import SourceKind
 from autolab_engine.pipelines import PipelineFile
 from autolab_engine.work import build_work
-
-
-def work_path(settings: Settings, task_id: int, when: datetime) -> Path:
-    return Path(settings.data_dir) / "works" / f"{when:%Y}" / f"{when:%m}" / f"{task_id}.md"
 
 
 async def assemble_work(
@@ -29,22 +26,33 @@ async def assemble_work(
     task: Task,
     pipeline: PipelineFile,
     outputs: dict[str, dict[str, Any]],
-) -> Work:
+) -> None:
+    """Caller holds the task lock and commits the transition to review."""
     result = build_work(task.title, pipeline, outputs)
     now = datetime.now(UTC)
-    path = work_path(settings, task.id, now)
+    latest = await db.scalar(
+        select(func.max(WorkRevision.revision)).where(WorkRevision.task_id == task.id)
+    )
+    if latest is None:
+        db.add(Work(task_id=task.id))
+        await db.flush()
+    revision = (latest or 0) + 1
+    # A rollback or a lost commit reply must never overwrite a previous result.
+    path = (
+        Path(settings.data_dir)
+        / "works"
+        / "by-task"
+        / str(task.id)
+        / f"{revision}-{uuid4().hex}.md"
+    )
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(result.markdown, encoding="utf-8")
-
-    work = await db.get(Work, task.id)
-    if work is None:
-        work = Work(task_id=task.id, file_path=str(path))
-        db.add(work)
-    else:  # a revision: replace the evidence
-        await db.execute(delete(WorkSource).where(WorkSource.work_id == task.id))
-        work.file_path = str(path)
-        work.updated_at = now
-    work.summary = result.summary
+    with path.open("x", encoding="utf-8") as file:
+        file.write(result.markdown)
+    db.add(
+        WorkRevision(
+            task_id=task.id, revision=revision, file_path=str(path), summary=result.summary
+        )
+    )
     await db.flush()
 
     sources: dict[str, WorkSource] = {}
@@ -53,6 +61,7 @@ async def assemble_work(
         if url not in sources:
             sources[url] = WorkSource(
                 work_id=task.id,
+                revision=revision,
                 title=fact["source"]["title"] or url,
                 kind=SourceKind.WEB,
                 location=url,
@@ -69,5 +78,3 @@ async def assemble_work(
         )
         for fact in result.facts
     )
-    await db.commit()
-    return work

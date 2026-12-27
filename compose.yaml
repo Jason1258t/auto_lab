@@ -5,6 +5,14 @@
 name: autolab
 
 services:
+  nats:
+    image: nats:2.11-alpine
+    command: ["-js", "-sd", "/data"]
+    volumes:
+      - jetstream:/data
+    ports:
+      - "127.0.0.1:4222:4222"
+
   postgres:
     image: postgres:17-alpine
     environment:
@@ -45,5 +53,6 @@ services:
       - ./docker/searxng/settings.yml:/etc/searxng/settings.yml:ro
 
 volumes:
+  jetstream:
   pgdata:
   mongodata:

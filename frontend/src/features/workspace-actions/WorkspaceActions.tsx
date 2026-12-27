@@ -60,6 +60,7 @@ function ConfirmAction({ action, workspace }: { action: Action; workspace: Works
         void navigate('/workspaces')
       }
       await queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
+      await queryClient.invalidateQueries({ queryKey: ['tasks'] })
     },
   })
   const variant = DANGER.has(action) ? 'destructive' : 'outline'
@@ -97,12 +98,17 @@ function ConfirmAction({ action, workspace }: { action: Action; workspace: Works
 
 /** The buttons the current user may use; none if there are none. */
 export function WorkspaceActions({ workspace }: { workspace: Workspace }) {
+  const { t } = useTranslation()
   const rights = workspaceRights(workspace)
-  return (
-    <>
-      {ORDER.filter((action) => rights[action]).map((action) => (
-        <ConfirmAction key={action} action={action} workspace={workspace} />
-      ))}
-    </>
-  )
+  const allowed = ORDER.filter(action => rights[action])
+  const primary: Action[] = allowed.filter(action => action === 'take' || action === 'unarchive')
+  const secondary = allowed.filter(action => !primary.includes(action))
+  const button = (action: Action) => <ConfirmAction key={action} action={action} workspace={workspace} />
+  return <>
+    {primary.map(button)}
+    {!!secondary.length && <details className="group">
+      <summary className="cursor-pointer rounded-lg border bg-card px-4 py-2 text-sm font-medium">{t('workspace.more')}</summary>
+      <div className="mt-2 flex flex-wrap gap-2">{secondary.map(button)}</div>
+    </details>}
+  </>
 }

@@ -2,8 +2,8 @@
 new version or a new pipeline (drafts/pipeline_spec.md, "Upload").
 
 An uploaded file is saved as <uploaded_pipelines_dir>/<name>/<version>.yaml
-(data/ is shared by the api and the worker) and registered at once, so
-the worker needs no restart. Files never change after upload, like the
+(data/ is shared by the api and the coordinator) and registered at once, so
+the coordinator needs no restart. Files never change after upload, like the
 files in the repository. Versions of one pipeline share one line: a new
 version must be newer than every existing one, wherever it came from.
 """

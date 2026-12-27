@@ -1,20 +1,22 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useSearchParams } from 'react-router'
 
-import { AdminPage } from '@/pages/admin'
-import { FeedPage } from '@/pages/feed'
 import { HomePage } from '@/pages/home'
-import { LibraryPage } from '@/pages/library'
 import { LoginPage } from '@/pages/login'
 import { NotFoundPage } from '@/pages/not-found'
-import { PublicationPage } from '@/pages/publication'
-import { PublisherPage } from '@/pages/publisher'
 import { SignupPage } from '@/pages/signup'
-import { TaskPage } from '@/pages/task'
-import { WorkPage } from '@/pages/work'
-import { WorkspacePage } from '@/pages/workspace'
 import { WorkspacesPage } from '@/pages/workspaces'
 
 import { AppLayout, RequireAuth, WaitForSession } from '../layouts/AppLayout'
+
+const AdminPage = lazy(() => import('@/pages/admin').then((m) => ({ default: m.AdminPage })))
+const LibraryPage = lazy(() => import('@/pages/library').then((m) => ({ default: m.LibraryPage })))
+const TaskPage = lazy(() => import('@/pages/task').then((m) => ({ default: m.TaskPage })))
+const WorkspacePage = lazy(() => import('@/pages/workspace').then((m) => ({ default: m.WorkspacePage })))
+const WorkPage = lazy(() => import('@/pages/work').then((m) => ({ default: m.WorkPage })))
+const FeedPage = lazy(() => import('@/pages/feed').then((m) => ({ default: m.FeedPage })))
+const PublisherPage = lazy(() => import('@/pages/publisher').then((m) => ({ default: m.PublisherPage })))
+const PublicationPage = lazy(() => import('@/pages/publication').then((m) => ({ default: m.PublicationPage })))
 
 function StartPage() {
   const [params] = useSearchParams()
@@ -23,7 +25,7 @@ function StartPage() {
 
 export function AppRoutes() {
   return (
-    <Routes>
+    <Suspense fallback={<progress />}><Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route
@@ -55,6 +57,6 @@ export function AppRoutes() {
         <Route path="/publishers/:publisherId" element={<PublisherPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
-    </Routes>
+    </Routes></Suspense>
   )
 }

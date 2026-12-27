@@ -17,6 +17,7 @@ classes backed by these variables. Both themes use the same roles.
 | card | #ffffff | #171f33 | Reading and control surfaces |
 | primary | #354dde | #a9baff | Main action, links, focus |
 | muted-foreground | #56627a | #afbbd6 | Supporting facts |
+| input | #79859f | #60718e | Form control borders |
 | destructive | #b13632 | #ffa197 | Errors and destructive actions |
 | sky | #e9efff | #1b2850 | Home and account illustrations |
 

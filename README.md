@@ -11,6 +11,7 @@ publish selected revisions to the community. Research, code and creative
 writing are examples. Agent steps are a future extension.
 
 [Library, worker pool and connection guide](docs/EXTENSIONS.md) ·
+[JetStream and personal gateways](docs/DISPATCH.md) ·
 [Current implementation and limits](CURRENT_STATE.md)
 
 ## Use it
@@ -34,7 +35,8 @@ writing are examples. Agent steps are a future extension.
 ## How it is built
 
 - Backend: Python 3.13, FastAPI, SQLAlchemy, Alembic, PostgreSQL;
-  MongoDB for full model logs; workers support Ollama, OpenAI-compatible chat and Anthropic Messages.
+  MongoDB for full model logs; registered workers run pipeline steps.
+  The model gateway supports Ollama, NVIDIA, Sybil and other providers.
 - Frontend: Vite, React 19, TypeScript, TanStack Query, Tailwind +
   shadcn/ui, Feature-Sliced Design (`frontend/README.md`).
 

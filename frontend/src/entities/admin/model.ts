@@ -50,3 +50,18 @@ export function usePipelineFile(versionId: number, enabled: boolean) {
     staleTime: Infinity, // a version file never changes
   })
 }
+
+export type Operations = components['schemas']['Operations']
+export const pageSize = 10
+
+export function useOperations(recent: boolean, offset: number, taskId?: number) {
+  const query = { recent, offset, limit: pageSize, task_id: taskId }
+  return useQuery({
+    queryKey: ['admin', 'operations', query],
+    queryFn: () => call(api.GET('/api/v1/admin/operations', { params: { query } })),
+    placeholderData: (previous) => previous,
+    refetchInterval: 5000,
+    retry: false,
+    gcTime: 0,
+  })
+}

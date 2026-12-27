@@ -12,11 +12,12 @@ import { AdminRights } from '@/features/admin-admins'
 import { AddModelButton, AvailableCheckbox, EditModelButton } from '@/features/admin-models'
 import { UploadPipelineButton } from '@/features/admin-pipelines'
 import { AddProviderButton } from '@/features/admin-providers'
+import { WorkersPanel } from '@/features/admin-workers'
 import { errorText } from '@/shared/api'
 import { Badge, Card, CardContent, CardHeader, CardTitle, FormError, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui'
 import { formatDateTime } from '@/shared/lib/format'
 
-const TABS = ['models', 'providers', 'pipelines', 'activity', 'admins'] as const
+const TABS = ['models', 'providers', 'pipelines', 'workers', 'activity', 'admins'] as const
 type Tab = (typeof TABS)[number]
 
 function ModelsTab() {
@@ -75,12 +76,13 @@ function ProvidersTab() {
         {providers.isError && <FormError error={errorText(providers.error)} />}
         <ul className="divide-y divide-border">
           {providers.data?.map((p) => (
-            <li key={p.id} className="grid py-3">
+            <li key={p.id} className="grid justify-items-start gap-2 py-3 wrap-anywhere">
               <span className="font-medium">{p.name}</span>
               <span className="text-sm text-muted-foreground">
                 {p.adapter}
                 {p.base_url && ` · ${p.base_url}`}
               </span>
+              <AddProviderButton provider={p} />
             </li>
           ))}
         </ul>
@@ -188,6 +190,7 @@ export function AdminPage() {
     models: <ModelsTab />,
     providers: <ProvidersTab />,
     pipelines: <PipelinesTab />,
+    workers: <WorkersPanel />,
     activity: <ActivityTab />,
     admins: (
       <Card>

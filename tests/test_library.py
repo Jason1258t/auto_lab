@@ -130,3 +130,24 @@ async def test_package_stars_updates_and_author_search(client, make_user):
     previous = (await browse(author="dev_a"))[0]
     assert previous["id"] == first["id"] and previous["star_count"] == 1
     assert not previous["starred"]
+
+
+async def test_remove_only_unused_copies_in_own_workspace(client, make_user, catalog):
+    owner, editor = await make_user("owner"), await make_user("editor")
+    ws, other = await workspace(client, owner), await workspace(client, owner)
+    await add_member(client, ws, owner, editor, "editor")
+    url = f"{API}/workspaces/{ws}/resources"
+    item = {"name": "Clear", "kind": "skill", "content": "Use plain English."}
+    saved = await client.post(url, json=item, headers=owner.headers)
+    rid = saved.json()["id"]
+    path = f"{url}/{rid}"
+    assert (await client.delete(path, headers=editor.headers)).status_code == 403
+    wrong = f"{API}/workspaces/{other}/resources/{rid}"
+    assert (await client.delete(wrong, headers=owner.headers)).status_code == 404
+    assert (await client.delete(path, headers=owner.headers)).status_code == 204
+    saved = await client.post(url, json=item, headers=owner.headers)
+    rid = saved.json()["id"]
+    assert (await new_task(client, ws, owner, catalog, resource_ids=[rid])).status_code == 201
+    result = await client.delete(f"{url}/{rid}", headers=owner.headers)
+    assert result.status_code == 409 and result.json()["error"]["code"] == "resource_in_use"
+    assert (await client.get(url, headers=owner.headers)).json() == [saved.json()]

@@ -1,6 +1,258 @@
 # Current state
 
-Last updated 2026-12-26.
+Last updated 2026-12-27.
+
+## Client and UX recheck · local source at 0019
+
+- [Recheck with screenshots](docs/audit-2026-12-27/UX-RECHECK.md),
+  [user guide](docs/USER_GUIDE.md) and [upgrade](docs/TASK_LIFECYCLE.md).
+  The entries below describe earlier states. No CI or deployment.
+- Drafts start with a goal. Catalog installation and use are separate.
+  Authors can change attachments before queueing. The API validates the
+  full selection against the pinned version in one transaction. Invalid
+  plugin input includes a correction. Queue details link admins to placement.
+- The avatar groups profile, personal gateways and sign-out controls.
+  Workspace settings show grants. Admins can edit providers. Migration
+  0019 adds queue entry, MCP attempt and response times. Older unknown
+  times stay empty. Configuration checks do not verify remote services.
+- Local tests passed on PostgreSQL 14 and JetStream 2.15 with 272 Python
+  tests, four skips and 141 client tests. Chromium used a local model
+  fixture. A paused queue briefly lacked a reason under load. A repeat
+  showed the pause. Next check diagnostic latency on the target stack,
+  configured tools, touch and screen readers, then first-time user tasks.
+
+## Task lifecycle and follow-up audit · local source at 0018
+
+- [Follow-up audit](docs/audit-2026-12-27/RECHECK.md) and
+  [lifecycle and upgrade](docs/TASK_LIFECYCLE.md). These changes include
+  the earlier local work at 0016 and 0017. No deployment or CI run.
+- Each result revision keeps its text and evidence. Review requires the
+  revision on screen. Only the latest result can receive a decision.
+  The client checks pipeline versions and uses server action and wait states.
+- Archive requires an idle workspace. Public release revokes personal
+  gateways. Private archive retains them. Departures clear open assignments.
+  Task deletion checks the current claim. Control retries file cleanup.
+- Control checks cancellation without events, bounds each worker turn,
+  counts interruptions and tracks outstanding hosted requests separately.
+  Plugin input checks, saved context and task failure codes cover preparation.
+- Local tests passed on PostgreSQL 14 and JetStream 2.15 with 271 Python
+  tests, four skips and 137 client tests. Two Chromium sessions used an
+  HTTP fixture. Before rollout, back up data and check older transferred
+  grants. Rehearse on the target stack with live services and Linux workers.
+  See [UX](docs/audit-2026-12-27/UX.md) for separate usability work.
+
+## Historical architecture and UX audit · before 0018
+
+- [Backend, Control, worker and client findings](docs/audit-2026-12-27/README.md)
+  and [user paths with screenshots](docs/audit-2026-12-27/UX.md).
+  No application or schema changes. The audit includes the local cloud and
+  catalog work. The older deployment notes below describe separate builds.
+- First, bind review decisions to the displayed result revision. A rerun
+  showed the old text with Accept enabled until reload. Also fix cancellation
+  with live telemetry, archive writes, concurrent deletion and file cleanup.
+  Decide how to handle active tasks at archive and personal gateway grants
+  when a public workspace changes hands.
+- Local PostgreSQL and JetStream checks passed 249 Python tests with four
+  skips and 135 frontend tests. Chromium used the real local API, Control
+  and worker with a fixture model. No live gateway, Docker or server checks.
+
+## Extension catalog · local branch, no deployment
+
+- [Library → Catalog](docs/EXTENSION_CATALOG.md) includes five adapted
+  skills, three agent profiles, three built-in manifest presets and one
+  external MCP search. Owners and editors can also install matching
+  instructions from a draft. Profiles are step-scoped skills. No agent
+  delegation, automatic package installation or change to migration 0017.
+- Passed 14 offline catalog tests, one live Cloudflare Docs search through
+  Control with the registration lookup replaced, and 25 targeted UI tests.
+  TypeScript and Ruff passed. Lint retains Fast Refresh warnings. The
+  combined research test used a fixture model, web and MCP responses.
+  No new database, Docker, browser, CI, deployment or model run here.
+- Next, test owner registration through a disposable database and the
+  intended host network. Recheck the remote tool before release. Its
+  service version can change independently of the Git source.
+
+## Workspace containers · local branch, no deployment
+
+- The working agreement below now requires documentation and checks for
+  schema and product changes. The general advance approval step is removed.
+- [Workspace containers](docs/CLOUD.md) add migration 0017 and a private
+  Unix socket between API, Control and the optional cloud host. The owner
+  can save Python code or select a reviewed local image, start, stop,
+  test and remove unused tools under Settings → Containers. The code
+  stays out of resource lists, drafts and worker payloads.
+- A hosted MCP process serves a single search or context tool over stdio.
+  Each manifest v2 plugin call gets a new container. The host checks
+  workspace ownership, image grants and start generation. Archive stops
+  the tools. Public release clears the owner binding. A failed MCP server
+  needs manual restart. No network, host mounts or credential injection.
+- Run scripts/cloud-dev.sh with explicit workspace IDs for development.
+  The Linux overlay is optional. Only the supervisor has engine access.
+  Provide a dedicated engine and a limited SQL login before enabling it.
+  The server, remote MCP, CI and model inference were not used.
+- Local checks passed with 245 Python tests including the opt-in Docker
+  test, 127 frontend tests in a serial run, Ruff, frontend build and
+  type checks. Lint and build retain the existing Fast Refresh and bundle
+  warnings. The schema demo passed with 219 columns and 51 foreign keys.
+- Chrome at 320, 390 and 1280 px exercised Python plugin and search
+  deployment, sample calls and a research draft. Control resolved both
+  tools for that draft. Two workspaces had isolated MCP processes.
+  Cross-workspace calls failed. Checked restart, timeout cleanup, the
+  prepared plugin image, the supervisor image build and Compose config.
+- After Docker Desktop recovery, rebuilt the [prepared FastMCP
+  image](docs/CLOUD.md#prepared-fastmcp-image) with MCP 1.30.0. Verified
+  initialization, tool discovery, two calls, the default 128 MiB limit,
+  network isolation and cleanup. The focused run passed eight repository
+  tests and one temporary integration test. The latter used the workspace
+  API, a disposable PostgreSQL database, the cloud host and the Control
+  context reader. Calls from a different workspace failed. All temporary
+  images and containers from the checks were removed.
+- Next, verify the Linux overlay with a dedicated engine and a sandbox
+  runtime before opening access to other users.
+
+## Workspace cloud · local branch, no deployment
+
+- Open **Settings** on an active workspace or select setup at creation.
+  The owner can edit the name and description there. Owners and editors
+  can create skills and context, copy library items and manage their own
+  API gateway grants. A new task can install a copy without closing the
+  draft. Selecting the copy is separate.
+- [Workspace cloud](docs/EXTENSIONS.md#workspace-cloud) groups the existing
+  workspace resources, API grants and tools. Control runs manifest v1
+  plugins locally and resolves approved or owner-registered MCP tools.
+  Only the owner can install plugins and connect MCP. Default search
+  still uses SearxNG directly. The shared catalog uses MCP_MODULES on
+  control. Set public to true only for installation-wide tools.
+- Migration 0016 adds workspace_mcp_servers and the plugin kind. Use
+  matching API, control and web builds. Owner-supplied endpoints need
+  public HTTPS and the Streamable HTTP search or context contract.
+  Bearer tokens use the existing OpenBao writer and reader roles.
+  Container hosting is separate in 0017. MCP OAuth remains open.
+- Passed 241 Python tests including quality and 126 UI tests. Ruff,
+  TypeScript, lint and build passed with existing Fast Refresh and
+  bundle warnings. The database demo passed with 213 columns and 49
+  foreign keys. Disposable OpenBao verified gateway and MCP bindings.
+  Local FastMCP used a test transport. Chrome used real FastAPI,
+  PostgreSQL, control and JetStream with a fixture catalog. Checked
+  320, 390 and 1280 px. Drafts pinned a skill, plugin and search module.
+  No external model or remote MCP calls, CI, image build or deployment.
+- Next, verify a trusted HTTPS MCP service with the operator's network
+  limits and an isolated token. Registration checks the address.
+  Authentication and the response contract are checked at invocation.
+
+## Admin worker operations · local branch, no deployment
+
+- Admin → Workers (`/admin?tab=workers`) refreshes every five seconds.
+  Inspect heartbeats, free RAM, optional VRAM, CPU, pool slots, JetStream
+  deliveries, gateway slots, rolling request counts and retry delays.
+  Pause or resume a worker without cancelling its active job. Pauses
+  persist in `DATA_DIR/worker-pauses.json` across control restarts.
+- Search active tasks by ID. Queue diagnostics use the admission code
+  and check the exact JetStream subject. Running tasks show the actual
+  comparison at assignment. The last 50 assignments and up to 100
+  disconnected workers stay in control memory until restart.
+- [Worker operations](docs/DISPATCH.md#worker-operations) uses private
+  request/reply through NATS. Only admins have access through FastAPI.
+  The panel omits task content and private gateway names, URLs and keys.
+  Update web, API and control together. Migration 0015 still applies.
+- Passed 236 Python and 122 frontend tests, Ruff, Alembic check, typecheck,
+  lint and frontend build. Existing Fast Refresh and bundle warnings remain.
+  Chromium checks used fixture data at 375 and 1280 px. A separate worker
+  process stayed paused with a job waiting in JetStream, then ran three
+  steps to review after resume. The admin API showed the reason, recorded
+  choice and two calls to a local HTTP fixture. PostgreSQL, JetStream and
+  MongoDB ran in temporary containers. No external inference, image
+  build, CI or deployment.
+- Next, verify worker admission and quota visibility across hosts with
+  operator limits and real traffic. The history is a short diagnostic
+  window. Long-term storage of decisions remains open.
+
+## Workspace provider selection · local branch, no deployment
+
+- The workspace task form selects a provider first. The model list uses
+  that provider ID and includes only available models. The same controls
+  work on draft edits. Only task editors see the current provider and
+  model names on the task page while the workspace has access.
+- Task creation now requires `provider_id` and `model_id`. Send both to
+  change the selection on a draft. The API checks workspace grants and
+  rejects mismatched IDs. The model FK still determines the provider.
+  There is no schema change after 0015.
+- Control handles all provider protocols by default. A worker can run
+  with no provider endpoint, GPU or provider key. Explicit worker-side
+  placement matches provider ID, protocol and model. This replaces the
+  previous Ollama-specific message and single model list. Personal keys
+  stay behind control. Deploy API, web, control and worker protocol v2
+  together. See [settings and upgrade notes](docs/DISPATCH.md#provider-selection-and-placement).
+- Passed 230 Python tests including quality and 120 UI tests. Typecheck,
+  lint and build passed with existing Fast Refresh and bundle warnings.
+  A worker without provider endpoints or GPU telemetry completed all
+  three search_plan steps through a simulated remote Ollama API with a
+  catalog requirement of 99,999 MiB VRAM. Separate tests used simulated
+  NVIDIA and Sybil responses and a worker-side compatible chat adapter.
+  No live model traffic, image build, CI or deployment.
+- Next, verify the provider catalog, limits and worker telemetry on a
+  private multi-host installation with the intended endpoints.
+
+## Earlier registered workers and private control · protocol v1
+
+- This replaces the direct worker storage access in the earlier delivery
+  entry below. Keep migration 0015. Start API, one `autolab-control`
+  and one or more `autolab-worker` processes from the same revision.
+  [Set up registration and limits](docs/DISPATCH.md) before upgrading.
+  The API and control share PostgreSQL, data and the log store. Control
+  owns JetStream consumers, claims, evidence assembly, MCP and hosted
+  model calls. The OpenBao reader moved to control.
+- Workers register with per-ID, per-pool token files. They execute
+  engine steps, fetch pages and run the local Ollama adapter over an
+  outbound WebSocket session. Server Compose isolates worker networking
+  and removes the backend env file, data mount and vault credentials.
+- `uv run autolab workers` shows current telemetry and assignments.
+  Control reserves pool and provider capacity, checks model requirements,
+  ranks idle workers and enforces rolling request limits and HTTP 429
+  delays. Each task stays on its selected model. Control checks the run
+  before saving results. A disconnect requeues interrupted work.
+- Local checks passed 225 Python tests including quality, Ruff, lock,
+  Alembic check, public OpenAPI comparison, Compose configuration and
+  OpenBao role separation. Tests include duplicate registration, worker
+  loss during inference, stale results and a simulated NVIDIA 429.
+  A separate worker process with no backend environment ran all three
+  search_plan steps through real FastAPI, JetStream, control, PostgreSQL
+  and MongoDB. The task reached review with two logged responses from
+  a local Ollama HTTP fixture. No live model or GPU test, CI or image build.
+- The registry and 429 delays live in memory. RPM history comes from
+  recent call starts. A retry can occupy a slot during a wait. Shared
+  hardware needs an operator pool cap. External calls can repeat after
+  interruption. Next, rehearse a multi-host rollout with TLS and real
+  GPU telemetry, then measure queue latency under mixed provider load.
+
+## Earlier worker delivery and personal gateways · before private control
+
+- Based on main 32d0328. [Dispatch and setup](docs/DISPATCH.md) describes
+  JetStream, shared pool limits, repair, the event stream and OpenBao.
+  Start API and workers together. The default pool has one slot.
+  `uv run autolab queues --watch` shows pool load and retained events.
+  Browser polling is unchanged. SQL claim tests remain for the course.
+- Migration 0015 adds account_gateways and workspace_gateways. The owner
+  connects a gateway to workspaces they own or edit. Task editors see
+  linked models. Each call checks the grant and reads a bound key from
+  OpenBao. Global providers still use worker configuration. The API has
+  a separate writer policy. Use HTTPS or localhost to submit keys.
+  An older API could expose private models. Never mix releases.
+- Local disposable PostgreSQL, MongoDB and JetStream checks passed 218
+  Python tests including quality. The DB demo verified SQL and seed
+  parity, 208 columns, 47 foreign keys and six tests. OpenBao reader
+  and writer checks passed. The integrated run stopped NATS, queued a
+  task via FastAPI, restarted NATS and reached review, revision and done.
+  It used real OpenBao and a simulated chat response. Public NVIDIA and
+  Sybil catalogs responded. No live inference or real provider key.
+- All 119 UI tests, typecheck, generated client, lint and web build
+  passed with existing Fast Refresh and bundle warnings. Ruff, Compose
+  config and imports with production dependencies passed. Image build
+  interrupted by low disk space. Docker Desktop recovered. No CI run.
+- Next, build the image with sufficient free space and rehearse a rollout
+  on a private HTTPS installation with separate vault policies. Check
+  lost-session fencing before multi-host use. Status events are diagnostic
+  and can be missed. Broker delivery can repeat interrupted model calls.
 
 ## Particle drawings · PR #85
 
@@ -821,8 +1073,8 @@ stage) and the API serves it (`api/frontend.py`), so the whole app is at
 - Running locally: `docker compose up -d`, then the `api` and `web`
   configurations in `.claude/launch.json` (or the commands in
   `DEVELOPMENT.md`). Local test account: see `DEVELOPMENT.md`.
-- Ask the author before schema changes and new product rules; decide
-  small rules and list them in the PR description.
+- Document schema changes and product decisions in the same change.
+  Update migrations, diagrams and tests where needed.
 - Never type passwords. Server access is by SSH key (the key is in the
   macOS agent); the agent's command sandbox blocks the local network, so
   SSH commands need the sandbox turned off.

@@ -13,7 +13,7 @@ How to read the lines:
 | `o{` | zero or many |
 | `o\|` | zero or one (1 : 0..1 tables like `works`, `llm_responses`) |
 
-Not shown as lines: `activity_events` and `log_deletions` have no FKs
+Not shown as lines: `activity_events`, `log_deletions` and `task_file_deletions` have no FKs
 on purpose (their rows must survive deletes). The view
 `llm_step_budgets` (a report over `llm_calls` and `llm_responses`) is not
 an entity, so it is not drawn. `llm_calls.task_id` is
@@ -30,6 +30,10 @@ erDiagram
     workspaces ||--o{ workspace_files : "stores"
     users |o--o{ workspace_files : "uploads"
 
+    users |o--o{ account_gateways : "owns"
+    model_providers ||--o| account_gateways : "private provider"
+    account_gateways ||--o{ workspace_gateways : "grants"
+    workspaces ||--o{ workspace_gateways : "connects"
     model_providers ||--o{ models : "serves"
     models ||--o{ model_capabilities : "has"
     capabilities ||--o{ model_capabilities : "describes"
@@ -43,6 +47,10 @@ erDiagram
     users ||--o{ package_stars : "stars"
     workspaces ||--o{ workspace_resources : "provides"
     tasks ||--o{ task_resources : "selects"
+    workspace_resources ||--o| workspace_containers : "hosts"
+    users |o--o{ workspace_containers : "deploys"
+    workspace_resources ||--o| workspace_mcp_servers : "connects"
+    users |o--o{ workspace_mcp_servers : "registers"
     workspace_resources ||--o{ task_resources : "attached to"
     pipeline_versions ||--o{ tasks : "runs"
     models ||--o{ tasks : "used by"
@@ -54,7 +62,10 @@ erDiagram
     llm_calls ||--o| llm_responses : "gets"
 
     tasks ||--o| works : "produces"
-    works ||--o{ work_sources : "uses"
+    works ||--o{ work_revisions : "retains"
+    work_revisions ||--o{ work_sources : "uses"
+    work_revisions |o--o| task_reviews : "decided by"
+    workspace_resources |o--o{ tasks : "failure context"
     work_sources ||--o{ quotes : "backs"
     tasks ||--o{ task_reviews : "is reviewed"
     users |o--o{ task_reviews : "writes"
@@ -73,6 +84,9 @@ erDiagram
     }
     log_deletions {
         bigint call_id PK
+    }
+    task_file_deletions {
+        bigint task_id PK
     }
 ```
 
@@ -129,6 +143,15 @@ erDiagram
         text adapter "ollama | openai_compatible | anthropic"
         text base_url
         text secret_id
+    }
+    account_gateways {
+        smallint provider_id PK,FK
+        bigint owner_id FK
+        text name
+    }
+    workspace_gateways {
+        bigint workspace_id PK,FK
+        smallint provider_id PK,FK
     }
     models {
         bigint id PK
@@ -209,13 +232,38 @@ erDiagram
         text content
         timestamptz created_at
     }
+    workspace_containers {
+        bigint resource_id PK,FK
+        bigint owner_id FK
+        text image_id
+        text source
+        boolean enabled
+        bigint generation
+    }
+    workspace_mcp_servers {
+        bigint resource_id PK, FK
+        bigint owner_id FK
+        text endpoint
+        text tool
+        text secret_id UK
+        timestamptz last_attempt_at
+        timestamptz last_response_at
+    }
     task_resources {
         bigint workspace_id FK
         bigint task_id PK, FK
         bigint resource_id PK, FK
     }
+    task_file_deletions {
+        bigint task_id PK
+        boolean include_work
+        timestamptz created_at
+    }
     tasks {
         bigint id PK
+        integer interruptions
+        text failure_code
+        bigint failure_resource_id FK "SET NULL"
         bigint workspace_id FK "RESTRICT"
         bigint pipeline_version_id FK
         bigint model_id FK
@@ -227,6 +275,7 @@ erDiagram
         timestamptz created_at
         timestamptz started_at
         timestamptz finished_at
+        timestamptz queued_at
     }
     task_steps {
         bigint task_id PK, FK
@@ -265,17 +314,22 @@ erDiagram
     }
     works {
         bigint task_id PK, FK
+        timestamptz created_at
+    }
+    work_revisions {
+        bigint task_id PK, FK
+        integer revision PK
         text summary
         text file_path
-        timestamptz created_at
         timestamptz updated_at
     }
     work_sources {
+        integer revision FK
         bigint id PK
         bigint work_id FK
         text title
         source_kind kind "web | file"
-        text location "UK with work_id"
+        text location "UK with work_id and revision"
         timestamptz accessed_at
     }
     quotes {
@@ -287,6 +341,7 @@ erDiagram
         timestamptz created_at
     }
     task_reviews {
+        integer revision FK
         bigint id PK
         bigint task_id FK
         bigint reviewer_id FK "SET NULL"
@@ -361,6 +416,10 @@ erDiagram
     roles ||--o{ memberships : "grants"
     workspaces ||--o{ workspace_files : "stores"
     users |o--o{ workspace_files : "uploads"
+    users |o--o{ account_gateways : "owns"
+    model_providers ||--o| account_gateways : "private provider"
+    account_gateways ||--o{ workspace_gateways : "grants"
+    workspaces ||--o{ workspace_gateways : "connects"
     model_providers ||--o{ models : "serves"
     models ||--o{ model_capabilities : "has"
     capabilities ||--o{ model_capabilities : "describes"
@@ -373,6 +432,10 @@ erDiagram
     users ||--o{ package_stars : "stars"
     workspaces ||--o{ workspace_resources : "provides"
     tasks ||--o{ task_resources : "selects"
+    workspace_resources ||--o| workspace_containers : "hosts"
+    users |o--o{ workspace_containers : "deploys"
+    workspace_resources ||--o| workspace_mcp_servers : "connects"
+    users |o--o{ workspace_mcp_servers : "registers"
     workspace_resources ||--o{ task_resources : "attached to"
     pipeline_versions ||--o{ tasks : "runs"
     models ||--o{ tasks : "used by"
@@ -383,7 +446,10 @@ erDiagram
     models ||--o{ llm_calls : "answers"
     llm_calls ||--o| llm_responses : "gets"
     tasks ||--o| works : "produces"
-    works ||--o{ work_sources : "uses"
+    works ||--o{ work_revisions : "retains"
+    work_revisions ||--o{ work_sources : "uses"
+    work_revisions |o--o| task_reviews : "decided by"
+    workspace_resources |o--o{ tasks : "failure context"
     work_sources ||--o{ quotes : "backs"
     tasks ||--o{ task_reviews : "is reviewed"
     users |o--o{ task_reviews : "writes"

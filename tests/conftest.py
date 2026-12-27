@@ -160,6 +160,7 @@ async def catalog(db: AsyncSession) -> Catalog:
     from sqlalchemy import select
 
     from autolab.db.models import Model, Pipeline, PipelineVersion
+    from autolab_engine.pipelines import file_hash
 
     pipeline_id = await db.scalar(select(Pipeline.id).where(Pipeline.name == "research"))
     version = PipelineVersion(
@@ -167,7 +168,7 @@ async def catalog(db: AsyncSession) -> Catalog:
         version_name="1.0.0",
         version_code=1,
         file_path="pipelines/research/1.0.0.yaml",
-        file_hash="test",
+        file_hash=file_hash(Path("pipelines/research/1.0.0.yaml")),
     )
     model = Model(provider_id=1, name="test-model", context_length=4096)
     db.add_all([version, model])
@@ -186,3 +187,78 @@ def session_factory(db: AsyncSession):
         )
 
     return make
+
+
+@pytest.fixture
+async def broker(settings):
+    """Use a separate pair of streams. Never touch the application subjects."""
+    from uuid import uuid4
+
+    from autolab.broker import Broker, connect
+
+    if not settings.test_nats_url:
+        pytest.skip("TEST_NATS_URL is not set")
+    settings.nats_url = settings.test_nats_url
+    async with connect(settings) as connection:
+        bus = Broker(connection.js, f"test_{uuid4().hex}", client=connection.client)
+        await bus.provision(settings.pool_limits)
+        try:
+            yield bus
+        finally:
+            await bus.js.delete_stream(bus.jobs)
+            await bus.js.delete_stream(bus.events)
+
+
+@pytest.fixture
+async def start_workers(tmp_path):
+    """Real outbound sessions on an ephemeral port with isolated token files."""
+    import asyncio
+    import secrets
+    from contextlib import AsyncExitStack
+
+    from websockets.asyncio.server import serve
+
+    from autolab.worker.main import WorkerSettings, session
+
+    tasks = []
+    async with AsyncExitStack() as stack:
+
+        async def start(control, count, *, api=None):
+            endpoints = {}
+            if api:
+                control.settings.worker_provider_ids = {1}
+                endpoints[1] = {"api": api, "url": "http://worker.test/v1"}
+            directory = tmp_path / "tokens"
+            control.settings.worker_tokens_dir = str(directory)
+            (directory / "default").mkdir(parents=True)
+            server = await stack.enter_async_context(
+                serve(control.registry.register, "127.0.0.1", 0)
+            )
+            url = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+            for index in range(count):
+                path = directory / "default" / f"worker{index}"
+                path.write_text(secrets.token_hex(32))
+                settings = WorkerSettings(
+                    worker_id=path.name,
+                    worker_token_file=path,
+                    control_url=url,
+                    worker_pool="default",
+                    worker_endpoints=endpoints,
+                )
+                tasks.append(
+                    asyncio.create_task(session(settings, control.llm.adapters if api else {}))
+                )
+            async with asyncio.timeout(5):
+                while len(control.registry.peers) < count:
+                    for job in tasks:
+                        if job.done():
+                            job.result()
+                    await asyncio.sleep(0.01)
+            return tasks
+
+        try:
+            yield start
+        finally:
+            for job in tasks:
+                job.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)

@@ -1,0 +1,46 @@
+# Optional Linux server overlay. See docs/CLOUD.md before enabling Docker access.
+x-socket: &socket
+  type: bind
+  source: ${CLOUD_IPC_DIR:-/run/autolab-cloud}
+  target: /run/autolab-cloud
+  read_only: true
+  bind:
+    create_host_path: false
+
+services:
+  api:
+    environment:
+      CLOUD_SOCKET: /run/autolab-cloud/host.sock
+    volumes:
+      - *socket
+  control:
+    environment:
+      CLOUD_SOCKET: /run/autolab-cloud/host.sock
+    volumes:
+      - *socket
+  cloud:
+    build:
+      context: .
+      dockerfile: docker/cloud/Dockerfile.host
+    env_file: .env.cloud
+    environment:
+      CLOUD_SOCKET: /run/autolab-cloud/host.sock
+      DOCKER_HOST: unix:///run/engine.sock
+    networks: [postgres]
+    group_add:
+      - "${CLOUD_DOCKER_GID:?set the group ID of the dedicated Docker socket}"
+    volumes:
+      - <<: *socket
+        read_only: false
+      - type: bind
+        source: ${CLOUD_DOCKER_SOCKET:?set the dedicated Docker socket path}
+        target: /run/engine.sock
+        bind:
+          create_host_path: false
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully

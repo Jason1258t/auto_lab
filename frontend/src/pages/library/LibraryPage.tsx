@@ -1,11 +1,13 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, LockKeyhole, Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 
+import { useLibrary, type LibraryFilters as Filters } from '@/entities/library'
 import { useSession } from '@/entities/session'
 import { useResources, useWorkspaces } from '@/entities/workspace'
+import { Gateways } from '@/features/gateways'
 import { api, call, errorText, type components } from '@/shared/api'
 import {
   Button,
@@ -26,7 +28,8 @@ import {
   TabsTrigger,
 } from '@/shared/ui'
 
-import { PackageCard, PackageEditor, Search, type Filters } from './Community'
+import { Catalog } from './Catalog'
+import { PackageCard, PackageEditor, Search } from './Community'
 import { Install } from './Install'
 import { ResourceKind } from './ResourceKind'
 
@@ -68,6 +71,7 @@ function Editor({ initial, close }: { initial?: Item; close: () => void }) {
         onChange={(v) => setKind(v as Kind)}
         hint={t('library.guides.' + kind)}
       />
+      {kind === 'pipeline' && <p className="rounded-lg bg-sky p-3 text-sm">{t('library.pipelineScope')}</p>}
       {initial && <p className="text-sm text-muted-foreground">{t('library.versionHint')}</p>}
       <FormField id="item-name" label={t('library.name')} value={name} onChange={setName} maxLength={100} />
       <FormField id="version" type="number" label={t('library.version')} value={version} onChange={setVersion} />
@@ -98,17 +102,7 @@ function Shelf({ community }: { community: boolean }) {
   const [notice, setNotice] = useState('')
   const [filters, setFilters] = useState<Filters>({ author: '', starred: false, sort: 'recent' })
   const [editingPackage, setEditingPackage] = useState(false)
-  const list = useInfiniteQuery({
-    queryKey: ['library', me?.id, community, filters],
-    initialPageParam: undefined as number | undefined,
-    queryFn: async ({ pageParam }): Promise<(Item | Release)[]> => {
-      const params = { query: { before: pageParam } }
-      return community
-        ? call(api.GET('/api/v1/community', { params: { query: { ...filters, before: pageParam } } }))
-        : call(api.GET('/api/v1/library', { params }))
-    },
-    getNextPageParam: (last) => (last.length === 30 ? last.at(-1)?.id : undefined),
-  })
+  const list = useLibrary(me?.id, community, filters)
   const search = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState('')
@@ -334,18 +328,21 @@ function Installed() {
 export function LibraryPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
-  const tab = ['community', 'workspace'].find((name) => name === params.get('tab')) ?? 'mine'
+  const tab = ['community', 'workspace', 'gateways', 'catalog'].find((name) => name === params.get('tab')) ?? 'mine'
   return (
     <section className="grid gap-6">
       <PageHeader scene="library" title={t('nav.library')} description={t('library.description')} />
       <Tabs value={tab} onValueChange={(v) => setParams(v === 'mine' ? {} : { tab: String(v) })}>
         <TabsList className="max-sm:w-full max-sm:[&_button]:px-1 max-sm:[&_button]:text-xs">
           <TabsTrigger value="mine">{t('library.mine')}</TabsTrigger>
+          <TabsTrigger value="catalog">{t('catalog.title')}</TabsTrigger>
           <TabsTrigger value="workspace">{t('library.see')}</TabsTrigger>
+          <TabsTrigger value="gateways">{t('gateway.title')}</TabsTrigger>
           <TabsTrigger value="community">{t('library.community')}</TabsTrigger>
         </TabsList>
       </Tabs>
-      {tab === 'workspace' ? <Installed /> : <Shelf key={tab} community={tab === 'community'} />}
+      <p className="text-sm text-muted-foreground">{t('shelves.' + tab)}</p>
+      {tab === 'catalog' ? <Catalog /> : tab === 'gateways' ? <Gateways /> : tab === 'workspace' ? <Installed /> : <Shelf key={tab} community={tab === 'community'} />}
     </section>
   )
 }

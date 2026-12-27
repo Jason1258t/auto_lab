@@ -10,10 +10,25 @@ from autolab.db.models.auth import (
     UserIdentity,
 )
 from autolab.db.models.base import Base
-from autolab.db.models.catalog import Capability, Model, ModelCapability, ModelProvider
+from autolab.db.models.catalog import (
+    AccountGateway,
+    Capability,
+    Model,
+    ModelCapability,
+    ModelProvider,
+    WorkspaceGateway,
+)
 from autolab.db.models.files import WorkspaceFile
 from autolab.db.models.people import Membership, Role, User, Workspace
-from autolab.db.models.results import Publication, Publisher, Quote, TaskReview, Work, WorkSource
+from autolab.db.models.results import (
+    Publication,
+    Publisher,
+    Quote,
+    TaskReview,
+    Work,
+    WorkRevision,
+    WorkSource,
+)
 from autolab.db.models.tasks import (
     LlmCall,
     LlmResponse,
@@ -21,10 +36,12 @@ from autolab.db.models.tasks import (
     Pipeline,
     PipelineVersion,
     Task,
+    TaskFileDeletion,
     TaskStep,
 )
 
 __all__ = [
+    "AccountGateway",
     "ActivityEvent",
     "Admin",
     "AuthProvider",
@@ -52,6 +69,9 @@ __all__ = [
     "UserIdentity",
     "Work",
     "WorkSource",
+    "WorkRevision",
+    "TaskFileDeletion",
     "Workspace",
     "WorkspaceFile",
+    "WorkspaceGateway",
 ]

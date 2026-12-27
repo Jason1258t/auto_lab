@@ -25,10 +25,15 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.1.3",
     "uvicorn[standard]>=0.54.0",
     "mcp>=1.20,<2",
+    "nats-py>=2.10,<3",
+    "websockets>=15,<18",
+    "psutil>=6,<9",
 ]
 
 [project.scripts]
 autolab = "autolab.cli:main"
+autolab-cloud = "autolab.cloud_host:main"
+autolab-control = "autolab.control.main:main"
 autolab-worker = "autolab.worker.main:main"
 
 [tool.uv.workspace]

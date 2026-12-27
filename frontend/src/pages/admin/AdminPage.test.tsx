@@ -50,7 +50,7 @@ test('an admin adds a model and makes it available', async () => {
   expect(sent).toEqual([
     { available: true },
     {
-      provider_id: 1, name: 'llama3.2:3b', context_length: 4096, vram_mb: null,
+      provider_id: 1, name: 'llama3.2:3b', context_length: 4096, vram_mb: null, ram_mb: null,
       size_class: 'small', reasoning_tokens: null, max_output_tokens: null, description: null,
     },
   ])
@@ -78,7 +78,7 @@ test('an admin makes a model a thinking model', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(sent).toEqual([
     {
-      name: 'qwen2.5:3b', context_length: 32768, vram_mb: 2500,
+      name: 'qwen2.5:3b', context_length: 32768, vram_mb: 2500, ram_mb: null,
       size_class: 'medium_think', reasoning_tokens: 2048, max_output_tokens: null, description: null,
     },
   ])
@@ -136,4 +136,21 @@ test('an admin removes a publication from the feed', async () => {
   await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove from the feed' }))
   expect(await screen.findByText('Nothing is published yet.')).toBeInTheDocument()
   expect(removed).toBe(true)
+})
+
+test('renaming a provider does not replace its hidden credential', async () => {
+  let sent: unknown
+  server.use(...asAdmin,
+    http.get(API + '/admin/model-providers', () => HttpResponse.json([PROVIDER])),
+    http.patch(API + '/admin/model-providers/1', async ({ request }) => {
+      sent = await request.json()
+      return HttpResponse.json(PROVIDER)
+    }),
+  )
+  renderApp('/admin?tab=providers')
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Edit ollama' }))
+  await user.type(document.querySelector('#provider-name')!, ' demo')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(sent).toEqual({ name: 'ollama demo', adapter: 'ollama', base_url: null }))
 })

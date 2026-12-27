@@ -1,5 +1,5 @@
 // New task and the task page, through the whole app with a fake backend.
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 
@@ -29,6 +29,7 @@ const PLAN = [
   { step_id: 'write', kind: 'write' },
 ]
 const DRAFT: TaskDetail = {
+  allowed_actions: ['edit', 'queue', 'delete', 'assign'], blocked_actions: {}, work_revision: null, publication_id: null,
   id: 11,
   workspace_id: 7,
   title: 'Why is the sky blue?',
@@ -37,6 +38,7 @@ const DRAFT: TaskDetail = {
   pipeline_name: 'research',
   pipeline_version: '1.0.0',
   pipeline_version_id: 1,
+  provider_id: 1,
   model_id: 1,
   created_by: 1,
   reviewer_id: 1,
@@ -70,7 +72,10 @@ function taskAnswers(
     http.get(`${API}/tasks/11`, () => HttpResponse.json(task())),
     http.get(`${API}/tasks/11/calls`, () => HttpResponse.json(calls)),
     http.get(`${API}/tasks/11/reviews`, () => HttpResponse.json(reviews())),
-    http.get(`${API}/tasks/11/work`, () => apiError(404, 'work_not_found', 'No work')),
+    http.get(`${API}/tasks/11/work`, () => HttpResponse.json({
+      revision: 1, text: 'Original text', sources: [], summary: null, task_id: 11,
+      workspace_id: 7, title: DRAFT.title, task_status: task().status, updated_at: DRAFT.created_at,
+    })),
     http.get(`${API}/workspaces/7`, () => HttpResponse.json(workspace)),
     http.get(`${API}/workspaces/7/members`, () => HttpResponse.json([BOB])),
   ]
@@ -122,7 +127,7 @@ test('a new task is created as a draft and opens its page', async () => {
     ),
     http.get(`${API}/models`, () =>
       HttpResponse.json([
-        { id: 1, provider_id: 1, name: 'qwen2.5:3b', context_length: 4096, vram_mb: null, ram_mb: null, cost_per_1m_input: null, cost_per_1m_output: null, description: null, available: true, created_at: '2026-10-07T10:00:00Z' },
+        { id: 1, provider_id: 1, provider_name: 'Ollama', name: 'qwen2.5:3b', context_length: 4096, vram_mb: null, ram_mb: null, cost_per_1m_input: null, cost_per_1m_output: null, description: null, available: true, created_at: '2026-10-07T10:00:00Z' },
         { id: 2, provider_id: 1, name: 'off-model', context_length: 4096, vram_mb: null, ram_mb: null, cost_per_1m_input: null, cost_per_1m_output: null, description: null, available: false, created_at: '2026-10-07T10:00:00Z' },
       ]),
     ),
@@ -137,21 +142,26 @@ test('a new task is created as a draft and opens its page', async () => {
   const dialog = await screen.findByRole('dialog')
   await user.type(within(dialog).getByLabelText('Title'), 'Why is the sky blue?')
   await user.type(within(dialog).getByLabelText('Task'), 'Explain Rayleigh scattering.')
+  expect(within(dialog).getByText('research 1.0.0')).toBeVisible()
   // Pipelines without a version and unavailable models are not offered.
   expect(within(dialog).getAllByRole('option').map((o) => o.textContent)).toEqual([
-    'research 1.0.0',
+    'Research with sources',
+    'Ollama',
     'qwen2.5:3b',
     'Me',
     'Bob',
+    'nobody',
   ])
   await user.selectOptions(within(dialog).getByLabelText('Reviewer'), 'Bob')
-  await user.click(within(dialog).getByRole('button', { name: 'New task' }))
+  await user.click(within(dialog).getByRole('button', { name: 'Save draft' }))
 
   expect(await screen.findByText('This is a draft. Nothing runs until you queue it.')).toBeInTheDocument()
   expect(sent).toEqual({
     title: 'Why is the sky blue?',
     input: 'Explain Rayleigh scattering.',
     pipeline_id: 1,
+    pipeline_version_id: 1,
+    provider_id: 1,
     model_id: 1,
     reviewer_id: 2,
   })
@@ -162,7 +172,7 @@ test('a draft shows the planned steps and can be queued', async () => {
   server.use(
     ...taskAnswers(() => current),
     http.post(`${API}/tasks/11/queue`, () => {
-      current = { ...DRAFT, status: 'queued' }
+      current = { ...DRAFT, status: 'queued', allowed_actions: ['cancel', 'delete'] }
       return HttpResponse.json(current)
     }),
   )
@@ -254,7 +264,7 @@ test('an unknown task shows a clear message', async () => {
 })
 
 test('each step lists its model calls; a call opens its full prompt and answer', async () => {
-  const done: TaskDetail = { ...DRAFT, status: 'in_review', steps: [step(0, 'plan', 'done'), step(1, 'search', 'done'), step(2, 'write', 'done')] }
+  const done: TaskDetail = { ...DRAFT, status: 'in_review', work_revision: 1, allowed_actions: ['accept', 'reject', 'assign'], steps: [step(0, 'plan', 'done'), step(1, 'search', 'done'), step(2, 'write', 'done')] }
   const failed: LlmCall = { ...CALL, id: 32, step_index: 2, attempt: 2, status: 'failed', error: 'The model did not answer', input_tokens: null, output_tokens: null, valid_json: null, finish_reason: null }
   let logRequests = 0
   server.use(
@@ -296,15 +306,15 @@ test('a deleted log shows a clear message', async () => {
 })
 
 test('the reviewer rejects with a comment; the task runs again and the review is listed', async () => {
-  let current: TaskDetail = { ...DRAFT, status: 'in_review', steps: [step(0, 'plan', 'done'), step(1, 'search', 'done'), step(2, 'write', 'done')] }
+  let current: TaskDetail = { ...DRAFT, status: 'in_review', work_revision: 1, allowed_actions: ['accept', 'reject', 'assign'], steps: [step(0, 'plan', 'done'), step(1, 'search', 'done'), step(2, 'write', 'done')] }
   let reviews: Review[] = []
   let sent: unknown = null
   server.use(
     ...taskAnswers(() => current, OWNED, [], () => reviews),
     http.post(`${API}/tasks/11/reviews`, async ({ request }) => {
       sent = await request.json()
-      current = { ...current, status: 'queued' }
-      reviews = [{ id: 5, task_id: 11, reviewer_id: 1, result: 'rejected', comment: 'Add a source for sentence 2.', created_at: '2026-10-07T11:00:00Z' }]
+      current = { ...current, status: 'queued', allowed_actions: ['cancel', 'delete'] }
+      reviews = [{ id: 5, revision: 1, task_id: 11, reviewer_id: 1, result: 'rejected', comment: 'Add a source for sentence 2.', created_at: '2026-10-07T11:00:00Z' }]
       return HttpResponse.json(reviews[0], { status: 201 })
     }),
   )
@@ -319,12 +329,12 @@ test('the reviewer rejects with a comment; the task runs again and the review is
   expect(await screen.findByText('Add a source for sentence 2.', { selector: 'p' })).toBeInTheDocument()
   expect(screen.getByText('Rejected')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
-  expect(sent).toEqual({ result: 'rejected', comment: 'Add a source for sentence 2.' })
+  expect(sent).toEqual({ revision: 1, result: 'rejected', comment: 'Add a source for sentence 2.' })
 })
 
 test('a member who is not the reviewer only sees who reviews', async () => {
   const member: Workspace = { ...OWNED, owner_id: 9, owner_display_name: 'Zoe', is_owner: false, my_roles: ['member'] }
-  const inReview: TaskDetail = { ...DRAFT, status: 'in_review', reviewer_id: 2 }
+  const inReview: TaskDetail = { ...DRAFT, status: 'in_review', work_revision: 1, allowed_actions: [], blocked_actions: { accept: 'forbidden' }, reviewer_id: 2 }
   server.use(...taskAnswers(() => inReview, member))
   renderApp('/tasks/11')
   expect(await screen.findByText('Waiting for the review by Bob.')).toBeInTheDocument()
@@ -336,11 +346,11 @@ test('a member who is not the reviewer only sees who reviews', async () => {
 
 test('the assigned reviewer accepts', async () => {
   const member: Workspace = { ...OWNED, owner_id: 9, owner_display_name: 'Zoe', is_owner: false, my_roles: ['member'] }
-  let current: TaskDetail = { ...DRAFT, status: 'in_review', reviewer_id: 1 } // ME is user 1
+  let current: TaskDetail = { ...DRAFT, status: 'in_review', work_revision: 1, allowed_actions: ['accept', 'reject', 'assign'], reviewer_id: 1 } // ME is user 1
   server.use(
     ...taskAnswers(() => current, member),
     http.post(`${API}/tasks/11/reviews`, () => {
-      current = { ...current, status: 'done' }
+      current = { ...current, status: 'done', allowed_actions: [] }
       return HttpResponse.json({ id: 6, task_id: 11, reviewer_id: 1, result: 'accepted', comment: null, created_at: '2026-10-07T11:00:00Z' }, { status: 201 })
     }),
   )
@@ -372,7 +382,7 @@ test('the owner gives the review to another person', async () => {
 test('task input preview explains steps and prevents duplicate and incompatible selections', async () => {
   server.use(...taskAnswers(() => DRAFT),
     http.get(`${API}/workspaces/7/tasks`, () => HttpResponse.json([])),
-    http.get(`${API}/models`, () => HttpResponse.json([{ id: 1, name: 'Local', available: true }])),
+    http.get(`${API}/models`, () => HttpResponse.json([{ id: 1, provider_id: 1, provider_name: 'Ollama', name: 'Local', available: true }])),
     http.get(`${API}/pipelines`, () => HttpResponse.json([{ id: 1, name: 'research', version_id: 3 }])),
     http.get(`${API}/workspaces/7/resources`, () => HttpResponse.json(
       ['style v1', 'style v2', 'other'].map((name, id) => ({ id, name, kind: 'skill', content: 'Keep it brief.' })),
@@ -389,9 +399,84 @@ test('task input preview explains steps and prevents duplicate and incompatible 
   await user.type(dialog.getByLabelText('Task'), 'Write')
   await user.click(dialog.getByText(/Workspace resources/))
   expect(await dialog.findByRole('checkbox', { name: /other/ })).toBeDisabled()
-  expect(dialog.getByRole('button', { name: 'New task' })).toBeDisabled()
+  expect(dialog.getByRole('button', { name: 'Save draft' })).toBeDisabled()
   await user.click(dialog.getByRole('checkbox', { name: /style v1/ }))
   expect(dialog.getByRole('checkbox', { name: /style v2/ })).toBeDisabled()
-  expect(dialog.getByRole('button', { name: 'New task' })).toBeEnabled()
+  expect(dialog.getByRole('button', { name: 'Save draft' })).toBeEnabled()
   expect(dialog.getAllByText('Used in write').length).toBeGreaterThan(0)
+})
+
+test('a fast rerun cannot show old text or enable review while loading the next revision', async () => {
+  let current: TaskDetail = { ...DRAFT, status: 'in_review', work_revision: 1, allowed_actions: ['accept', 'reject'] }
+  let release!: () => void
+  const loaded = new Promise<void>((resolve) => { release = resolve })
+  server.use(
+    http.get(`${API}/tasks/11/work`, async ({ request }) => {
+      const revision = Number(new URL(request.url).searchParams.get('revision'))
+      if (revision === 2) await loaded
+      return HttpResponse.json({ revision, text: 'Article ' + revision, sources: [], updated_at: DRAFT.created_at })
+    }),
+    ...taskAnswers(() => current),
+    http.post(`${API}/tasks/11/reviews`, async ({ request }) => {
+      expect(await request.json()).toMatchObject({ revision: 1, result: 'rejected' })
+      current = { ...current, work_revision: 2 }
+      return HttpResponse.json({}, { status: 201 })
+    }),
+  )
+  const user = userEvent.setup()
+  renderApp('/tasks/11')
+  await screen.findByText('Article 1')
+  await user.type(screen.getByLabelText('Comment'), 'Please revise')
+  await user.click(screen.getByRole('button', { name: 'Reject and run again' }))
+  const history = await screen.findByLabelText('Result history')
+  expect(screen.queryByText('Article 1')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
+  release()
+  await screen.findByText('Article 2')
+  expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled()
+  await user.selectOptions(history, '1')
+  await screen.findByText('Article 1')
+  expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
+})
+
+test('an unavailable file cannot be accepted', async () => {
+  server.use(
+    http.get(`${API}/tasks/11/work`, () => apiError(409, 'work_unavailable', 'Missing')),
+    ...taskAnswers(() => ({ ...DRAFT, status: 'in_review', work_revision: 1, allowed_actions: ['accept'] })),
+  )
+  renderApp('/tasks/11')
+  await screen.findByText(/result file is unavailable/)
+  expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
+})
+
+test('editing the attachments uses the pinned plan, keeps input after Escape and sends an empty selection', async () => {
+  const skill = { id: 8, name: 'style', kind: 'skill' as const, content: 'Use brief sentences.' }
+  let sent: unknown
+  let preview
+  server.use(...taskAnswers(() => ({ ...DRAFT, resources: [skill] })),
+    http.get(API + '/pipelines', () => HttpResponse.json([{ id: 1, name: 'research', version_id: 99 }])),
+    http.get(API + '/workspaces/7/resources', () => HttpResponse.json([skill])),
+    http.get(API + '/models', () => HttpResponse.json([{ id: 1, provider_id: 1, available: true, name: 'Local' }])),
+    http.get(API + '/workspaces/7/pipelines/1/inputs', ({ request }) => {
+      preview = Object.fromEntries(new URL(request.url).searchParams)
+      return HttpResponse.json({ format: 2, inputs: [
+        { name: 'style', kind: 'skill', choices: [8], required: false, steps: ['write'] },
+      ] })
+    }),
+    http.patch(API + '/tasks/11', async ({ request }) => {
+      sent = await request.json()
+      return HttpResponse.json(DRAFT)
+    }),
+  )
+  renderApp('/tasks/11')
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Edit' }))
+  await user.click(await screen.findByRole('button', { name: 'Detach style' }))
+  expect(preview).toEqual({ pipeline_version_id: '1', draft_id: '11' })
+  await user.type(screen.getByLabelText('Title'), ' Updated')
+  await user.keyboard('{Escape}')
+  await user.click(await screen.findByRole('button', { name: 'Keep editing' }))
+  expect(screen.getByLabelText('Title')).toHaveValue(DRAFT.title + ' Updated')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(sent).toEqual({ title: DRAFT.title + ' Updated', input: DRAFT.input, resource_ids: [] }))
 })

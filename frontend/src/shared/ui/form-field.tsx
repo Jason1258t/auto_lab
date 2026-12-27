@@ -52,14 +52,16 @@ export function SelectField(props: {
   value: string
   onChange: (value: string) => void
   options: { value: string; label: string }[]
+  disabled?: boolean
   hint?: string
 }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid min-w-0 gap-1.5 [&_[data-slot=native-select-wrapper]]:max-w-full">
       <Label htmlFor={props.id}>{props.label}</Label>
       <NativeSelect
         id={props.id}
         value={props.value}
+        disabled={props.disabled}
         onChange={(e) => props.onChange(e.target.value)}
         className="w-full"
         aria-describedby={props.hint ? `${props.id}-hint` : undefined}
@@ -71,7 +73,7 @@ export function SelectField(props: {
         ))}
       </NativeSelect>
       {props.hint && (
-        <p id={`${props.id}-hint`} className="text-[0.8125rem] leading-5 text-muted-foreground">
+        <p id={`${props.id}-hint`} className="wrap-anywhere text-[0.8125rem] leading-5 text-muted-foreground">
           {props.hint}
         </p>
       )}

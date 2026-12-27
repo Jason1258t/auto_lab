@@ -9,9 +9,9 @@ import yaml
 from starter.flows.check import Model, page, resolve, search
 
 from autolab.config import ModuleSettings
+from autolab.control import modules
 from autolab.db.models import PipelineVersion
 from autolab.db.models.tasks import WorkspaceResource
-from autolab.worker import modules
 from autolab_engine.bindings import Bindings
 from autolab_engine.kinds import StepFailed
 from autolab_engine.pipelines import PipelineError, load_pipeline, parse_pipeline
@@ -173,6 +173,9 @@ async def test_api_checks_workspace_bindings(client, make_user, catalog, db):
     user = await make_user("author_v2")
     ws = await workspace(client, user)
     version = await db.get(PipelineVersion, catalog.version_id)
+    from autolab_engine.pipelines import file_hash
+
+    version.file_hash = file_hash(RESEARCH)
     version.file_path = str(RESEARCH)
     await db.commit()
     ids = []

@@ -8,10 +8,10 @@ import asyncio
 from dataclasses import dataclass
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from autolab.db.models import LlmCall, LlmResponse, Quote, Task, User, Work, WorkSource
+from autolab.db.models import LlmCall, LlmResponse, Quote, Task, User, WorkRevision, WorkSource
 from autolab.db.models.enums import TaskStatus
 from autolab.errors import AppError
 from autolab.logstore import LogStore
@@ -28,7 +28,7 @@ class SourceView:
 @dataclass(frozen=True)
 class WorkView:
     task: Task
-    work: Work
+    work: WorkRevision
     text: str
     sources: list[SourceView]
 
@@ -41,7 +41,30 @@ def _public_ok(access: WorkspaceAccess, task: Task) -> bool:
     return access.can_see_inside or task.status == TaskStatus.DONE
 
 
-async def get_work(db: AsyncSession, task_id: int, user: User | None) -> WorkView:
+async def latest_work(db: AsyncSession, task_id: int) -> WorkRevision | None:
+    return await db.scalar(
+        select(WorkRevision)
+        .where(WorkRevision.task_id == task_id)
+        .order_by(WorkRevision.revision.desc())
+        .limit(1)
+    )
+
+
+async def read_work(work: WorkRevision) -> str:
+    try:
+        text = await asyncio.to_thread(Path(work.file_path).read_text, encoding="utf-8")
+        if text.strip():
+            return text
+    except (OSError, UnicodeError):
+        pass
+    raise AppError(
+        409, "work_unavailable", "The result file is unavailable. Contact the administrator."
+    )
+
+
+async def get_work(
+    db: AsyncSession, task_id: int, user: User | None, revision: int | None = None
+) -> WorkView:
     task = await db.get(Task, task_id)
     if task is None:
         raise work_not_found(task_id)
@@ -49,19 +72,23 @@ async def get_work(db: AsyncSession, task_id: int, user: User | None) -> WorkVie
         access = await load_access(db, task.workspace_id, user)
     except AppError:
         raise work_not_found(task_id) from None
-    work = await db.get(Work, task_id)
+    work = await latest_work(db, task_id)
+    if revision is not None and work and work.revision != revision:
+        work = await db.get(WorkRevision, (task_id, revision)) if access.can_see_inside else None
     if work is None or not _public_ok(access, task):
         raise work_not_found(task_id)
 
     return await work_content(db, task, work)
 
 
-async def work_content(db: AsyncSession, task: Task, work: Work) -> WorkView:
+async def work_content(db: AsyncSession, task: Task, work: WorkRevision) -> WorkView:
     """Text, sources and quotes of a work, without an access check (the
     caller checks; publications are public)."""
     sources = list(
         await db.scalars(
-            select(WorkSource).where(WorkSource.work_id == task.id).order_by(WorkSource.id)
+            select(WorkSource)
+            .where(WorkSource.work_id == task.id, WorkSource.revision == work.revision)
+            .order_by(WorkSource.id)
         )
     )
     quotes = list(
@@ -71,8 +98,7 @@ async def work_content(db: AsyncSession, task: Task, work: Work) -> WorkView:
             .order_by(Quote.id)
         )
     )
-    path = Path(work.file_path)
-    text = await asyncio.to_thread(path.read_text, encoding="utf-8") if path.exists() else ""
+    text = await read_work(work)
     return WorkView(
         task=task,
         work=work,
@@ -83,14 +109,21 @@ async def work_content(db: AsyncSession, task: Task, work: Work) -> WorkView:
 
 async def list_works(
     db: AsyncSession, access: WorkspaceAccess, limit: int, offset: int
-) -> list[tuple[Task, Work]]:
+) -> list[tuple[Task, WorkRevision]]:
     """Works of a workspace, newest first. Outsiders of a public workspace
     see only accepted ones."""
     query = (
-        select(Task, Work)
-        .join(Work, Work.task_id == Task.id)
+        select(Task, WorkRevision)
+        .join(WorkRevision, WorkRevision.task_id == Task.id)
+        .where(
+            WorkRevision.revision
+            == select(func.max(WorkRevision.revision))
+            .where(WorkRevision.task_id == Task.id)
+            .correlate(Task)
+            .scalar_subquery()
+        )
         .where(Task.workspace_id == access.workspace.id)
-        .order_by(Work.updated_at.desc(), Task.id.desc())
+        .order_by(WorkRevision.updated_at.desc(), Task.id.desc())
         .limit(limit)
         .offset(offset)
     )

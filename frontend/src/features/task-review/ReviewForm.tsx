@@ -8,10 +8,10 @@ import { useTranslation } from 'react-i18next'
 import { reviewKeys } from '@/entities/review'
 import { taskKeys, type TaskDetail } from '@/entities/task'
 import { workKeys } from '@/entities/work'
-import { api, call, errorText } from '@/shared/api'
+import { api, ApiError, call, errorText } from '@/shared/api'
 import { Button, FormError, Label, Textarea } from '@/shared/ui'
 
-export function ReviewForm({ task }: { task: TaskDetail }) {
+export function ReviewForm({ task, revision, onStale }: { task: TaskDetail; revision: number; onStale: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [comment, setComment] = useState('')
@@ -20,9 +20,13 @@ export function ReviewForm({ task }: { task: TaskDetail }) {
       call(
         api.POST('/api/v1/tasks/{task_id}/reviews', {
           params: { path: { task_id: task.id } },
-          body: { result, comment: comment.trim() || null },
+          body: { revision, result, comment: comment.trim() || null },
         }),
       ),
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 'stale_revision') onStale()
+      return queryClient.invalidateQueries({ queryKey: taskKeys.detail(task.id) })
+    },
     onSuccess: async () => {
       setComment('')
       await Promise.all([
@@ -36,6 +40,7 @@ export function ReviewForm({ task }: { task: TaskDetail }) {
   const noComment = comment.trim() === ''
   return (
     <div className="grid gap-3">
+      <strong>{t('review.decision', { n: revision })}</strong>
       <div className="grid gap-2">
         <Label htmlFor="review-comment">{t('review.comment')}</Label>
         <Textarea
@@ -54,9 +59,10 @@ export function ReviewForm({ task }: { task: TaskDetail }) {
         <Button disabled={mutation.isPending} onClick={() => mutation.mutate('accepted')}>
           {t('review.accept')}
         </Button>
-        <Button variant="destructive" disabled={mutation.isPending || noComment} onClick={() => mutation.mutate('rejected')}>
+        {task.allowed_actions.includes('reject') && <Button variant="destructive" disabled={mutation.isPending || noComment} onClick={() => mutation.mutate('rejected')}>
           {t('review.reject')}
-        </Button>
+        </Button>}
+        {task.blocked_actions.reject === 'model_unavailable' && <p>{t('errors.model_unavailable')}</p>}
       </div>
     </div>
   )

@@ -112,6 +112,23 @@ export interface paths {
         patch: operations["update_model_api_v1_admin_models__model_id__patch"];
         trace?: never;
     };
+    "/api/v1/admin/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operations */
+        get: operations["operations_api_v1_admin_operations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/pipeline-versions/{version_id}/file": {
         parameters: {
             query?: never;
@@ -183,6 +200,23 @@ export interface paths {
         post?: never;
         /** Delete Publication */
         delete: operations["delete_publication_api_v1_admin_publications__publication_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/workers/{pool}/{worker_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Worker */
+        put: operations["set_worker_api_v1_admin_workers__pool___worker_id__put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -357,6 +391,128 @@ export interface paths {
         post?: never;
         /** Withdraw */
         delete: operations["withdraw_api_v1_community__release_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gateways": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mine */
+        get: operations["mine_api_v1_gateways_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_api_v1_gateways_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gateways/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discover */
+        get: operations["discover_api_v1_gateways_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gateways/endpoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Endpoints */
+        get: operations["endpoints_api_v1_gateways_endpoints_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gateways/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Storage */
+        get: operations["storage_api_v1_gateways_storage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gateways/{provider_id}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace Key */
+        put: operations["replace_key_api_v1_gateways__provider_id__key_put"];
+        post?: never;
+        /** Erase Key */
+        delete: operations["erase_key_api_v1_gateways__provider_id__key_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gateways/{provider_id}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Model */
+        post: operations["add_model_api_v1_gateways__provider_id__models_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gateways/{provider_id}/workspaces/{workspace_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Attach */
+        put: operations["attach_api_v1_gateways__provider_id__workspaces__workspace_id__put"];
+        post?: never;
+        /** Detach */
+        delete: operations["detach_api_v1_gateways__provider_id__workspaces__workspace_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -714,6 +870,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/cloud/containers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["overview_api_v1_workspaces__workspace_id__cloud_containers_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_api_v1_workspaces__workspace_id__cloud_containers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/cloud/containers/{resource_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch */
+        put: operations["switch_api_v1_workspaces__workspace_id__cloud_containers__resource_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/cloud/containers/{resource_id}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Source */
+        get: operations["read_source_api_v1_workspaces__workspace_id__cloud_containers__resource_id__source_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/cloud/containers/{resource_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Run */
+        post: operations["test_run_api_v1_workspaces__workspace_id__cloud_containers__resource_id__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/cloud/servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Servers */
+        get: operations["servers_api_v1_workspaces__workspace_id__cloud_servers_get"];
+        put?: never;
+        /** Register */
+        post: operations["register_api_v1_workspaces__workspace_id__cloud_servers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/cloud/servers/{resource_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect */
+        delete: operations["disconnect_api_v1_workspaces__workspace_id__cloud_servers__resource_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/files": {
         parameters: {
             query?: never;
@@ -853,6 +1113,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workspace Modules */
+        get: operations["workspace_modules_api_v1_workspaces__workspace_id__modules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/pipelines/{pipeline_id}/inputs": {
         parameters: {
             query?: never;
@@ -883,6 +1160,23 @@ export interface paths {
         /** Add Resource */
         post: operations["add_resource_api_v1_workspaces__workspace_id__resources_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/resources/{resource_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Resource */
+        delete: operations["remove_resource_api_v1_workspaces__workspace_id__resources__resource_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1061,6 +1355,103 @@ export interface components {
             /** Valid Json */
             valid_json: boolean | null;
         };
+        /** Candidate */
+        Candidate: {
+            /** Cpu Percent */
+            cpu_percent: number;
+            /** Ram Mb */
+            ram_mb: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "eligible" | "offline" | "paused" | "busy" | "provider" | "api" | "model" | "ram" | "unknown_vram" | "vram";
+            /** Vram Mb */
+            vram_mb: number | null;
+            /** Worker Id */
+            worker_id: string;
+        };
+        /** CatalogEntry */
+        CatalogEntry: {
+            /** Context Length */
+            context_length: number | null;
+            /** Name */
+            name: string;
+        };
+        /** CloudOverview */
+        CloudOverview: {
+            /** Deployments */
+            deployments: components["schemas"]["Deployment"][];
+            /** Images */
+            images: components["schemas"]["Image"][];
+            /** Online */
+            online: boolean;
+        };
+        /** ContainerIn */
+        ContainerIn: {
+            /** Image Id */
+            image_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "mcp_search" | "mcp_context" | "plugin";
+            manifest?: components["schemas"]["ContainerManifest"] | null;
+            /** Name */
+            name: string;
+            /** Source */
+            source?: string | null;
+            /** Tool */
+            tool?: string | null;
+        };
+        /** ContainerManifest */
+        ContainerManifest: {
+            /** Input */
+            input: string;
+            /** Max Chars */
+            max_chars: number;
+            /**
+             * Version
+             * @default 2
+             * @constant
+             */
+            version: 2;
+        };
+        /** Deployment */
+        Deployment: {
+            /** Enabled */
+            enabled: boolean;
+            /** Image Id */
+            image_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "mcp_search" | "mcp_context" | "plugin";
+            manifest: components["schemas"]["ContainerManifest"] | null;
+            /** Name */
+            name: string;
+            /** Resource Id */
+            resource_id: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "stopped" | "starting" | "running" | "ready" | "failed" | "offline" | "stopping" | "busy";
+            /** Tool */
+            tool: string | null;
+        };
+        /** EndpointOut */
+        EndpointOut: {
+            /** Adapter */
+            adapter: string;
+            /** Base Url */
+            base_url: string;
+            /** Discover */
+            discover: boolean;
+            /** Name */
+            name: string;
+        };
         /** FileOut */
         FileOut: {
             /** Content Type */
@@ -1090,10 +1481,79 @@ export interface components {
          * @enum {string}
          */
         FinishReason: "stop" | "length" | "other";
+        /** GatewayIn */
+        GatewayIn: {
+            /**
+             * Api Key
+             * Format: password
+             */
+            api_key: string;
+            /** Endpoint */
+            endpoint: string;
+            /** Name */
+            name: string;
+        };
+        /** GatewayModelIn */
+        GatewayModelIn: {
+            /** Context Length */
+            context_length: number;
+            /** Name */
+            name: string;
+        };
+        /** GatewayOut */
+        GatewayOut: {
+            /** Adapter */
+            adapter: string;
+            /** Base Url */
+            base_url: string;
+            /** Has Key */
+            has_key: boolean;
+            /** Id */
+            id: number;
+            /** Models */
+            models: string[];
+            /** Name */
+            name: string;
+            /** Workspace Ids */
+            workspace_ids: number[];
+        };
+        /** GatewayReading */
+        GatewayReading: {
+            /** Concurrent */
+            concurrent: number | null;
+            /** Name */
+            name: string | null;
+            /** Occupied */
+            occupied: number;
+            /** Provider Id */
+            provider_id: number;
+            /** Queued */
+            queued: number;
+            /** Rate Limited */
+            rate_limited: boolean;
+            /** Requests */
+            requests: number;
+            /** Retry Seconds */
+            retry_seconds: number;
+            /** Rpm */
+            rpm: number | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Image */
+        Image: {
+            /** Image Id */
+            image_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "python" | "plugin" | "mcp_search" | "mcp_context";
+            /** Name */
+            name: string;
         };
         /** InputPreviewOut */
         InputPreviewOut: {
@@ -1131,6 +1591,21 @@ export interface components {
             name: string;
             /** Version */
             version: number;
+        };
+        /** KeyIn */
+        KeyIn: {
+            /**
+             * Api Key
+             * Format: password
+             */
+            api_key: string;
+        };
+        /** KeyStorageOut */
+        KeyStorageOut: {
+            /** Configured */
+            configured: boolean;
+            /** Secure Origin */
+            secure_origin: boolean;
         };
         /**
          * LlmCallStatus
@@ -1323,6 +1798,41 @@ export interface components {
             /** Vram Mb */
             vram_mb?: number | null;
         };
+        /** ModuleCatalog */
+        ModuleCatalog: {
+            /** Modules */
+            modules: components["schemas"]["ModuleOption"][];
+        };
+        /** ModuleOption */
+        ModuleOption: {
+            /** Alias */
+            alias: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "mcp_search" | "mcp_context";
+            /** Tool */
+            tool: string;
+        };
+        /** Operations */
+        Operations: {
+            /** Gateways */
+            gateways: components["schemas"]["GatewayReading"][];
+            /** Pools */
+            pools: components["schemas"]["PoolReading"][];
+            /**
+             * Sampled At
+             * Format: date-time
+             */
+            sampled_at: string;
+            /** Tasks */
+            tasks: components["schemas"]["TaskReading"][];
+            /** Total */
+            total: number;
+            /** Workers */
+            workers: components["schemas"]["WorkerReading"][];
+        };
         /** PackageEdit */
         PackageEdit: {
             /** Description */
@@ -1394,6 +1904,21 @@ export interface components {
             /** Version Name */
             version_name: string;
         };
+        /** Placement */
+        Placement: {
+            /** Blocker */
+            blocker: ("concurrency" | "rpm" | "rate_limited" | "pool_full" | "no_workers" | "no_match") | null;
+            /** Candidates */
+            candidates: components["schemas"]["Candidate"][];
+            /** Criterion */
+            criterion: ("only" | "cpu" | "vram" | "ram" | "oldest" | "identifier") | null;
+            /** Min Ram Mb */
+            min_ram_mb: number;
+            /** Min Vram Mb */
+            min_vram_mb: number;
+            /** Worker Side */
+            worker_side: boolean;
+        };
         /**
          * PlanStepOut
          * @description One step of the task's pipeline version, from its file.
@@ -1403,6 +1928,25 @@ export interface components {
             kind: string;
             /** Step Id */
             step_id: string;
+        };
+        /** PoolReading */
+        PoolReading: {
+            /** Capacity */
+            capacity: number;
+            /** Occupied */
+            occupied: number;
+            /** Pending */
+            pending: number | null;
+            /** Pool */
+            pool: string;
+            /** Queued */
+            queued: number;
+            /** Redelivered */
+            redelivered: number | null;
+            /** Running */
+            running: number;
+            /** Unacknowledged */
+            unacknowledged: number | null;
         };
         /** ProviderIn */
         ProviderIn: {
@@ -1557,7 +2101,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "skill" | "context" | "mcp_search" | "mcp_context";
+            kind: "skill" | "context" | "mcp_search" | "mcp_context" | "plugin";
             /** Name */
             name: string;
         };
@@ -1571,7 +2115,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "skill" | "context" | "mcp_search" | "mcp_context";
+            kind: "skill" | "context" | "mcp_search" | "mcp_context" | "plugin";
             /** Name */
             name: string;
         };
@@ -1580,6 +2124,8 @@ export interface components {
             /** Comment */
             comment?: string | null;
             result: components["schemas"]["ReviewResult"];
+            /** Revision */
+            revision: number;
         };
         /** ReviewOut */
         ReviewOut: {
@@ -1595,6 +2141,8 @@ export interface components {
             result: components["schemas"]["ReviewResult"];
             /** Reviewer Id */
             reviewer_id: number | null;
+            /** Revision */
+            revision: number | null;
             /** Task Id */
             task_id: number;
         };
@@ -1603,6 +2151,45 @@ export interface components {
          * @enum {string}
          */
         ReviewResult: "accepted" | "rejected";
+        /** Sample */
+        Sample: {
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /** ServerIn */
+        ServerIn: {
+            /** Endpoint */
+            endpoint: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "mcp_search" | "mcp_context";
+            /** Name */
+            name: string;
+            /** Token */
+            token?: string | null;
+            /** Tool */
+            tool: string;
+        };
+        /** ServerOut */
+        ServerOut: {
+            /** Endpoint */
+            endpoint: string;
+            /** Has Token */
+            has_token: boolean;
+            /** Last Attempt At */
+            last_attempt_at?: string | null;
+            /** Last Response At */
+            last_response_at?: string | null;
+            /** Resource Id */
+            resource_id: number;
+            /** Tool */
+            tool: string;
+        };
         /** SignupIn */
         SignupIn: {
             /** Display Name */
@@ -1635,8 +2222,28 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** Stats */
+        Stats: {
+            /** Cpu Percent */
+            cpu_percent: number;
+            /** Ram Mb */
+            ram_mb: number;
+            /** Vram Mb */
+            vram_mb: number | null;
+        };
+        /** Switch */
+        Switch: {
+            /** Enabled */
+            enabled: boolean;
+        };
         /** TaskDetailOut */
         TaskDetailOut: {
+            /** Allowed Actions */
+            allowed_actions: string[];
+            /** Blocked Actions */
+            blocked_actions: {
+                [key: string]: string;
+            };
             /**
              * Created At
              * Format: date-time
@@ -1644,6 +2251,10 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: number | null;
+            /** Failure Code */
+            failure_code?: string | null;
+            /** Failure Resource Id */
+            failure_resource_id?: number | null;
             /** Finished At */
             finished_at: string | null;
             /** Id */
@@ -1652,6 +2263,8 @@ export interface components {
             input: string;
             /** Model Id */
             model_id: number;
+            /** Model Name */
+            model_name?: string | null;
             /** Pipeline Name */
             pipeline_name: string;
             /** Pipeline Version */
@@ -1660,6 +2273,14 @@ export interface components {
             pipeline_version_id: number;
             /** Plan */
             plan: components["schemas"]["PlanStepOut"][];
+            /** Provider Id */
+            provider_id: number;
+            /** Provider Name */
+            provider_name?: string | null;
+            /** Publication Id */
+            publication_id: number | null;
+            /** Queued At */
+            queued_at?: string | null;
             /** Resources */
             resources?: components["schemas"]["ResourceOut"][];
             /** Reviewer Id */
@@ -1671,6 +2292,10 @@ export interface components {
             steps: components["schemas"]["TaskStepOut"][];
             /** Title */
             title: string;
+            /** Wait Reason */
+            wait_reason?: string | null;
+            /** Work Revision */
+            work_revision: number | null;
             /** Workspace Id */
             workspace_id: number;
         };
@@ -1682,6 +2307,10 @@ export interface components {
             model_id: number;
             /** Pipeline Id */
             pipeline_id: number;
+            /** Pipeline Version Id */
+            pipeline_version_id?: number | null;
+            /** Provider Id */
+            provider_id: number;
             /** Resource Ids */
             resource_ids?: number[];
             /** Reviewer Id */
@@ -1712,6 +2341,8 @@ export interface components {
             pipeline_version: string;
             /** Pipeline Version Id */
             pipeline_version_id: number;
+            /** Provider Id */
+            provider_id: number;
             /** Reviewer Id */
             reviewer_id: number | null;
             /** Started At */
@@ -1721,6 +2352,34 @@ export interface components {
             title: string;
             /** Workspace Id */
             workspace_id: number;
+        };
+        /** TaskReading */
+        TaskReading: {
+            /** Assigned At */
+            assigned_at?: string | null;
+            /** Delivery */
+            delivery?: ("missing" | "pending" | "locked" | "retry" | "unknown") | null;
+            /** Model Id */
+            model_id: number;
+            placement?: components["schemas"]["Placement"] | null;
+            /** Pool */
+            pool: string;
+            /** Provider Id */
+            provider_id: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "recent" | "untracked";
+            /** Task Id */
+            task_id: number;
+            /**
+             * Waiting For Quota
+             * @default false
+             */
+            waiting_for_quota: boolean;
+            /** Worker Id */
+            worker_id?: string | null;
         };
         /**
          * TaskStatus
@@ -1759,6 +2418,10 @@ export interface components {
             input?: string | null;
             /** Model Id */
             model_id?: number | null;
+            /** Provider Id */
+            provider_id?: number | null;
+            /** Resource Ids */
+            resource_ids?: number[] | null;
             /** Reviewer Id */
             reviewer_id?: number | null;
             /** Title */
@@ -1812,6 +2475,8 @@ export interface components {
         };
         /** WorkListItem */
         WorkListItem: {
+            /** Revision */
+            revision: number;
             /** Summary */
             summary: string | null;
             /** Task Id */
@@ -1827,6 +2492,8 @@ export interface components {
         };
         /** WorkOut */
         WorkOut: {
+            /** Revision */
+            revision: number;
             /** Sources */
             sources: components["schemas"]["SourceOut"][];
             /** Summary */
@@ -1845,6 +2512,29 @@ export interface components {
             updated_at: string;
             /** Workspace Id */
             workspace_id: number;
+        };
+        /** WorkerReading */
+        WorkerReading: {
+            /** Age Seconds */
+            age_seconds: number | null;
+            /** Live */
+            live: boolean;
+            /** Paused */
+            paused: boolean;
+            /** Pool */
+            pool: string;
+            /** Provider Ids */
+            provider_ids: number[];
+            stats: components["schemas"]["Stats"] | null;
+            /** Task Id */
+            task_id: number | null;
+            /** Worker Id */
+            worker_id: string;
+        };
+        /** WorkerState */
+        WorkerState: {
+            /** Paused */
+            paused: boolean;
         };
         /** WorkspaceIn */
         WorkspaceIn: {
@@ -2175,6 +2865,40 @@ export interface operations {
             };
         };
     };
+    operations_api_v1_admin_operations_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+                task_id?: number | null;
+                recent?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operations"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     admin_pipeline_file_api_v1_admin_pipeline_versions__version_id__file_get: {
         parameters: {
             query?: never;
@@ -2276,6 +3000,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_worker_api_v1_admin_workers__pool___worker_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pool: string;
+                worker_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkerState"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkerState"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2606,6 +3366,287 @@ export interface operations {
             };
         };
     };
+    mine_api_v1_gateways_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayOut"][];
+                };
+            };
+        };
+    };
+    create_api_v1_gateways_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GatewayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discover_api_v1_gateways_catalog_get: {
+        parameters: {
+            query: {
+                endpoint: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    endpoints_api_v1_gateways_endpoints_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointOut"][];
+                };
+            };
+        };
+    };
+    storage_api_v1_gateways_storage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyStorageOut"];
+                };
+            };
+        };
+    };
+    replace_key_api_v1_gateways__provider_id__key_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    erase_key_api_v1_gateways__provider_id__key_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_model_api_v1_gateways__provider_id__models_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GatewayModelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    attach_api_v1_gateways__provider_id__workspaces__workspace_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    detach_api_v1_gateways__provider_id__workspaces__workspace_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mine_api_v1_library_get: {
         parameters: {
             query?: {
@@ -2756,7 +3797,10 @@ export interface operations {
     };
     list_models_api_v1_models_get: {
         parameters: {
-            query?: never;
+            query?: {
+                workspace_id?: number | null;
+                provider_id?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2770,6 +3814,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3231,7 +4284,9 @@ export interface operations {
     };
     get_work_api_v1_tasks__task_id__work_get: {
         parameters: {
-            query?: never;
+            query?: {
+                revision?: number | null;
+            };
             header?: never;
             path: {
                 task_id: number;
@@ -3474,6 +4529,272 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkspaceOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_v1_workspaces__workspace_id__cloud_containers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_api_v1_workspaces__workspace_id__cloud_containers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContainerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    switch_api_v1_workspaces__workspace_id__cloud_containers__resource_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: number;
+                resource_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Switch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_source_api_v1_workspaces__workspace_id__cloud_containers__resource_id__source_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: number;
+                resource_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_run_api_v1_workspaces__workspace_id__cloud_containers__resource_id__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: number;
+                resource_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Sample"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    servers_api_v1_workspaces__workspace_id__cloud_servers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_api_v1_workspaces__workspace_id__cloud_servers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disconnect_api_v1_workspaces__workspace_id__cloud_servers__resource_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: number;
+                resource_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -3836,9 +5157,43 @@ export interface operations {
             };
         };
     };
-    preview_inputs_api_v1_workspaces__workspace_id__pipelines__pipeline_id__inputs_get: {
+    workspace_modules_api_v1_workspaces__workspace_id__modules_get: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleCatalog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_inputs_api_v1_workspaces__workspace_id__pipelines__pipeline_id__inputs_get: {
+        parameters: {
+            query?: {
+                pipeline_version_id?: number | null;
+                draft_id?: number | null;
+            };
             header?: never;
             path: {
                 workspace_id: number;
@@ -3922,6 +5277,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ResourceOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_resource_api_v1_workspaces__workspace_id__resources__resource_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: number;
+                resource_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

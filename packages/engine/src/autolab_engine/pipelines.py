@@ -1,7 +1,7 @@
 """Pipeline files: format and validation (drafts/pipeline_spec.md).
 
 A file is pipelines/<name>/<version>.yaml. Syncing files into AutoLab's
-database is in the worker (autolab.worker.sync).
+database is in the backend (autolab.control.sync).
 """
 
 import hashlib

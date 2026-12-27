@@ -12,19 +12,19 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from autolab.config import Settings
+from autolab.control.executor import Executor
 from autolab.db.models import (
     Model,
     Pipeline,
     PipelineVersion,
     Task,
     TaskStep,
-    Work,
+    WorkRevision,
     WorkSource,
     Workspace,
 )
 from autolab.db.models.enums import TaskStatus
 from autolab.logstore import FileLogStore
-from autolab.worker.main import Worker
 from autolab_engine.gateway import GenerateRequest
 from tests.fakes import FakeAdapter
 
@@ -99,7 +99,7 @@ async def test_deep_research_pipeline(
     settings.searxng_url = "http://searx.test"
 
     http = httpx.AsyncClient(transport=httpx.MockTransport(fake_web))
-    worker = Worker(
+    worker = Executor(
         session_factory,
         settings,
         FileLogStore(tmp_path / "logs"),
@@ -164,7 +164,7 @@ async def test_deep_research_pipeline(
         "1 sections written",
         "summary written",
     ]
-    work = await db.get(Work, task_id)
+    work = await db.get(WorkRevision, (task_id, 1))
     assert work.summary == "The sky is blue because of Rayleigh scattering."
     assert "## Why blue?" in Path(work.file_path).read_text()
     sources = (await db.scalars(select(WorkSource))).all()
@@ -250,7 +250,7 @@ async def test_deep_research_parts(
     settings.searxng_url = "http://searx.test"
 
     http = httpx.AsyncClient(transport=httpx.MockTransport(fake_web))
-    worker = Worker(
+    worker = Executor(
         session_factory,
         settings,
         FileLogStore(tmp_path / "logs"),
@@ -306,7 +306,7 @@ async def test_deep_research_parts(
     ]
     assert summaries[-len(expected) :] == expected
 
-    work = await db.get(Work, task_id)
+    work = await db.get(WorkRevision, (task_id, 1))
     text = Path(work.file_path).read_text()
     body = text.split("## Sources")[0]
     assert (

@@ -7,10 +7,11 @@ person = delete all their roles in the workspace. 'editor' and
 
 from dataclasses import dataclass
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from autolab.db.models import Membership, Role, User
+from autolab.db.models import Membership, Role, Task, User
+from autolab.db.models.enums import TaskStatus
 from autolab.errors import AppError
 from autolab.services import activity
 from autolab.services.permissions import (
@@ -18,6 +19,7 @@ from autolab.services.permissions import (
     ROLE_GRANTERS,
     WorkspaceAccess,
     forbidden,
+    lock_workspace,
     require_inside,
     require_not_archived,
     require_owner,
@@ -79,6 +81,7 @@ async def list_members(db: AsyncSession, access: WorkspaceAccess) -> list[Member
 
 
 async def add_member(db: AsyncSession, access: WorkspaceAccess, username_or_email: str) -> Member:
+    access = await lock_workspace(db, access)
     require_owner(access)
     require_not_archived(access)
     user = await db.scalar(
@@ -106,8 +109,24 @@ async def add_member(db: AsyncSession, access: WorkspaceAccess, username_or_emai
     return Member(user=user, roles=[MEMBER])
 
 
+async def clear_reviewer(
+    db: AsyncSession, workspace_id: int, user_id: int | None = None, *, keep: int | None = None
+) -> None:
+    query = update(Task).where(
+        Task.workspace_id == workspace_id,
+        Task.reviewer_id.is_not(None),
+        Task.status.not_in([TaskStatus.DONE, TaskStatus.CANCELLED, TaskStatus.FAILED]),
+    )
+    if user_id is not None:
+        query = query.where(Task.reviewer_id == user_id)
+    if keep is not None:
+        query = query.where(Task.reviewer_id != keep)
+    await db.execute(query.values(reviewer_id=None))
+
+
 async def remove_member(db: AsyncSession, access: WorkspaceAccess, user_id: int) -> None:
     """Removes the person with all their roles."""
+    access = await lock_workspace(db, access)
     require_owner(access)
     user = await db.get(User, user_id)
     removed = await db.execute(
@@ -117,6 +136,7 @@ async def remove_member(db: AsyncSession, access: WorkspaceAccess, user_id: int)
     )
     if user is None or removed.rowcount == 0:
         raise member_not_found(user_id)
+    await clear_reviewer(db, access.workspace.id, user_id)
     _event(db, "member_removed", access, user)
     await db.commit()
 
@@ -124,6 +144,7 @@ async def remove_member(db: AsyncSession, access: WorkspaceAccess, user_id: int)
 async def leave(db: AsyncSession, access: WorkspaceAccess) -> None:
     """A member leaves the workspace by themselves (all their roles go).
     The owner cannot leave: they archive or delete the workspace."""
+    access = await lock_workspace(db, access)
     user = access.user
     if user is None or not access.is_member:
         raise AppError(404, "member_not_found", "You are not a member of this workspace")
@@ -132,6 +153,7 @@ async def leave(db: AsyncSession, access: WorkspaceAccess) -> None:
             Membership.workspace_id == access.workspace.id, Membership.user_id == user.id
         )
     )
+    await clear_reviewer(db, access.workspace.id, user.id)
     activity.record(
         db,
         "member_removed",
@@ -163,6 +185,7 @@ async def _check_role_change(
 
 
 async def grant_role(db: AsyncSession, access: WorkspaceAccess, user_id: int, role: str) -> Member:
+    access = await lock_workspace(db, access)
     user, roles = await _check_role_change(db, access, user_id, role)
     if role in roles:
         raise AppError(409, "role_already_granted", f"{user.username} already has {role}")
@@ -177,6 +200,7 @@ async def grant_role(db: AsyncSession, access: WorkspaceAccess, user_id: int, ro
 
 
 async def revoke_role(db: AsyncSession, access: WorkspaceAccess, user_id: int, role: str) -> Member:
+    access = await lock_workspace(db, access)
     user, roles = await _check_role_change(db, access, user_id, role)
     if role not in roles:
         raise AppError(404, "role_not_granted", f"{user.username} does not have {role}")

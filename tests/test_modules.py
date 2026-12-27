@@ -3,8 +3,8 @@ import pytest
 from mcp.server.fastmcp import FastMCP
 
 from autolab.config import ModuleSettings
+from autolab.control.modules import task_services
 from autolab.db.models.tasks import WorkspaceResource
-from autolab.worker.modules import task_services
 from autolab_engine.kinds import StepFailed
 from autolab_engine.run import Services
 

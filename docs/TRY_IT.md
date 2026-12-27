@@ -8,9 +8,9 @@ to check a new version, and to write feedback. Words and rules:
 
 - The app runs: on the test server `http://home-server:8000` (see
   `DEPLOY.md`), or locally `http://localhost:5173` (see `DEVELOPMENT.md`;
-  a real run needs the worker and Ollama).
+  a real run needs JetStream, Control, a registered worker and a reachable model).
 - You are an admin, and at least one model is **available**
-  (Admin → Models). On the server: `qwen2.5:3b`.
+  (Admin → Models). Example for Ollama: `qwen2.5:3b`.
 - For the roles part: a second account. Open a private browser window
   for it.
 
@@ -28,8 +28,8 @@ Write down anything that is wrong, unclear or slow, with the step number
 
 4. **New workspace**: name "Sky research", a description. → The
    workspace page opens. Facts: *Private · Owner*. Tabs: Tasks, Works,
-   Files, Members, Activity.
-5. **Edit**: change the description. → The new text shows at once.
+   Files, Members, Activity, Settings.
+5. **Settings → Edit**: change the description. → The new text shows at once.
 
 ## 3. People and roles
 
@@ -49,7 +49,8 @@ Write down anything that is wrong, unclear or slow, with the step number
 ## 5. A task
 
 11. **Tasks → New task**: title "Why is the sky blue?", task "Explain
-    why the sky is blue in the day and red at sunset.", reviewer: Bob.
+    why the sky is blue in the day and red at sunset." Select `research`,
+    an available provider and model, and Bob as reviewer. Click **Save draft**.
     → The task page opens: status *Draft*, 7 waiting steps (plan, search,
     fetch, summarize, verify, synthesize, write).
 12. **Queue**. → *Queued*, then *Running* (when the worker takes it).
@@ -68,13 +69,15 @@ Write down anything that is wrong, unclear or slow, with the step number
 16. Write "Add a source for every sentence" and **Reject**. → The task
     goes back to *Queued*. New steps appear under *Revision after a
     rejected review*. Only the last steps run again.
-17. When it is *In review* again: **Accept**. → *Done*.
+17. When it is *In review* again, check the new revision. Select the
+    first result in **Result history**. Decisions disappear. Return to
+    **Latest**, read the new text and **Accept**. → *Done*.
 
 ## 7. Publish
 
 18. As the owner: **Publish** → *New publisher…*, name "Sky Lab",
     keep the title, **Publish**. → The publication page opens.
-19. Log out (or use the private window logged out): **Publications**. → The
+19. Open the avatar and choose **Log out** (or use the private window logged out): **Publications**. → The
     publication is listed. The publication and publisher pages open
     without an account.
 

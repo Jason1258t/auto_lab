@@ -1,5 +1,9 @@
 # Results and evidence (Group 4, done)
 
+Historical working notes. The [0018 lifecycle](../docs/TASK_LIFECYCLE.md)
+and [schema](schema_design.md#works) supersede the single-file design,
+review proposal and deletion notes below.
+
 Working notes. Rewritten from the author's Russian draft (2026-09-26).
 Items marked **(proposal)** are Claude's suggestions and are not decided
 yet.

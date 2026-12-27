@@ -22,6 +22,8 @@ type SessionState = {
   login: (email: string, password: string) => Promise<void>
   signup: (body: SignupBody) => Promise<void>
   logout: () => Promise<void>
+  logoutEverywhere: () => Promise<void>
+  rename: (name: string) => Promise<void>
 }
 
 const SessionContext = createContext<SessionState | null>(null)
@@ -88,9 +90,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [signedOut])
 
+  const rename = useCallback(async (display_name: string) => {
+    const updated = await call(api.PATCH('/api/v1/me', { body: { display_name } }))
+    setMe(current => current?.id === updated.id ? updated : current)
+    await queryClient.invalidateQueries()
+  }, [queryClient])
+
+  const logoutEverywhere = useCallback(async () => {
+    await call(api.POST('/api/v1/auth/logout-all'))
+    signedOut()
+  }, [signedOut])
+
   const value = useMemo(
-    () => ({ status, me, login, signup, logout }),
-    [status, me, login, signup, logout],
+    () => ({ status, me, login, signup, logout, logoutEverywhere, rename }),
+    [status, me, login, signup, logout, logoutEverywhere, rename],
   )
   return <SessionContext value={value}>{children}</SessionContext>
 }

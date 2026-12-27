@@ -9,9 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from autolab.api.deps import AdminPrincipal, CurrentPrincipal, DbSession
 from autolab.api.routers.results import QuoteOut, SourceOut
-from autolab.db.models import Task, Work
+from autolab.db.models import Task
 from autolab.services import publications as publications_service
-from autolab.services.works import work_content
+from autolab.services.works import latest_work, work_content, work_not_found
 
 router = APIRouter(tags=["publications"])
 admin_router = APIRouter(prefix="/admin", tags=["admin"])
@@ -114,7 +114,9 @@ async def list_publications(
 @router.get("/publications/{publication_id}")
 async def get_publication(publication_id: int, db: DbSession) -> PublicationDetail:
     publication, publisher = await publications_service.get_publication(db, publication_id)
-    work = await db.get(Work, publication.work_id)
+    work = await latest_work(db, publication.work_id)
+    if work is None:
+        raise work_not_found(publication.work_id)
     view = await work_content(db, await db.get(Task, publication.work_id), work)
     return PublicationDetail(
         **publication_out(publication, publisher).model_dump(),

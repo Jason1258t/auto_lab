@@ -37,7 +37,7 @@ def main():
                     FROM unnest(confkey) WITH ORDINALITY AS k(id,n)
                     JOIN pg_attribute ON attrelid=confrelid AND attnum=k.id),
                    CASE confdeltype WHEN 'c' THEN 'cascade' WHEN 'n' THEN 'set null'
-                       WHEN 'r' THEN 'restrict' ELSE 'other' END
+                       WHEN 'r' THEN 'restrict' WHEN 'a' THEN 'no action' ELSE 'other' END
             FROM pg_constraint WHERE contype='f' AND connamespace='public'::regnamespace
         """)
         )

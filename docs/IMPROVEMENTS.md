@@ -1,5 +1,8 @@
 # Improvements by area
 
+Historical proposals from the single-worker design. Check [current delivery](DISPATCH.md)
+and [task lifecycle](TASK_LIFECYCLE.md) before using this list.
+
 Proposals for discussion. No migration, deployment or new product rule
 is part of this review. P0 protects data or release quality. P1 improves
 the current single-worker system. P2 depends on future scale.

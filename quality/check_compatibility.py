@@ -19,8 +19,8 @@ from tests.test_deep_research import QUOTE, any_public, fake_model_13, fake_web
 from tests.test_rofl_article import make_model
 
 from autolab.config import ModuleSettings
+from autolab.control import modules
 from autolab.db.models.tasks import WorkspaceResource
-from autolab.worker import modules
 from autolab_engine.enums import FinishReason
 from autolab_engine.kinds import StepFailed
 from autolab_engine.llm import CallResult

@@ -33,6 +33,7 @@ export function useTasks(workspaceId: number) {
 export function useTask(id: number) {
   return useQuery({
     queryKey: taskKeys.detail(id),
+    staleTime: 0,
     queryFn: () => call(api.GET('/api/v1/tasks/{task_id}', { params: { path: { task_id: id } } })),
     refetchInterval: (query) =>
       query.state.data && ACTIVE.includes(query.state.data.status) ? POLL_MS : false,

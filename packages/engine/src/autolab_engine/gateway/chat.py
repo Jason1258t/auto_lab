@@ -7,7 +7,7 @@ from typing import Any
 import httpx
 
 from autolab_engine.enums import FinishReason
-from autolab_engine.gateway.base import GatewayError, GenerateRequest, GenerateResult
+from autolab_engine.gateway.base import GatewayError, GenerateRequest, GenerateResult, RateLimited
 
 
 class ChatAdapter:
@@ -97,6 +97,8 @@ class ChatAdapter:
             }
             return GenerateResult(answer, *tokens, finish.get(reason, FinishReason.OTHER), data)
         except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 429:
+                raise RateLimited(exc.response.headers.get("retry-after", "")) from None
             raise GatewayError(f"provider HTTP {exc.response.status_code}") from None
         except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError, AttributeError):
             raise GatewayError("provider unavailable or invalid response") from None

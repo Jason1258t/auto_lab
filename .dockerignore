@@ -16,3 +16,4 @@ docker
 !README.md
 frontend/node_modules
 frontend/dist
+.cloud

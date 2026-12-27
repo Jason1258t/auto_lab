@@ -10,10 +10,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from autolab.config import Settings
-from autolab.db.models import Model, Pipeline, PipelineVersion, Task, Work, Workspace
+from autolab.control.executor import Executor
+from autolab.db.models import Model, Pipeline, PipelineVersion, Task, WorkRevision, Workspace
 from autolab.db.models.enums import TaskStatus
 from autolab.logstore import FileLogStore
-from autolab.worker.main import Worker
 from autolab_engine.gateway import GenerateRequest
 from autolab_engine.language import ENGLISH, detect, foreign_letters, matches, note
 from tests.fakes import FakeAdapter
@@ -80,7 +80,7 @@ async def run_research(model, db, session_factory, settings: Settings, tmp_path:
     settings.pipelines_dir = str(folder.parent)
     settings.searxng_url = "http://searx.test"
     http = httpx.AsyncClient(transport=httpx.MockTransport(fake_web))
-    worker = Worker(
+    worker = Executor(
         session_factory,
         settings,
         FileLogStore(tmp_path / "logs"),
@@ -128,7 +128,7 @@ async def test_russian_task_gets_russian_text(
     assert any("was not in Russian" in p for p in prompts)  # the retry
     # The retry fixed the language; the second sentence has no [n] mark.
     assert summaries[-1] == "1 paragraphs written; 1 sentences without a source"
-    text = Path((await db.get(Work, task.id)).file_path).read_text()
+    text = Path((await db.get(WorkRevision, (task.id, 1))).file_path).read_text()
     assert "Рэлеевское рассеяние делает небо голубым [1]." in text
 
 
@@ -142,7 +142,7 @@ async def test_mixed_alphabet_is_asked_again(
     task, summaries = await run_research(model, db, session_factory, settings, tmp_path)
     assert any("letters of another alphabet (蓝色)" in p for p in prompts)
     assert summaries[-1] == "1 paragraphs written; 1 sentences without a source"
-    text = Path((await db.get(Work, task.id)).file_path).read_text()
+    text = Path((await db.get(WorkRevision, (task.id, 1))).file_path).read_text()
     assert "蓝" not in text
 
 

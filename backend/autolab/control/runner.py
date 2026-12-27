@@ -26,12 +26,14 @@ import httpx
 from sqlalchemy import select, update
 
 from autolab.config import Settings
+from autolab.control.assemble import assemble_work
+from autolab.control.llm_manager import LlmManager, SessionFactory, TaskCancelled, TaskLlm
+from autolab.control.modules import task_services
+from autolab.control.remote import Disconnected, FrameLimit
+from autolab.control.scheduler import Lease
 from autolab.db.models import Model, PipelineVersion, Task, TaskReview, TaskStep
 from autolab.db.models.enums import ReviewResult, TaskStatus, TaskStepStatus
 from autolab.services.resources import attached
-from autolab.worker.assemble import assemble_work
-from autolab.worker.llm_manager import LlmManager, SessionFactory, TaskCancelled, TaskLlm
-from autolab.worker.modules import task_services
 from autolab_engine import templates
 from autolab_engine.kinds import StepFailed
 from autolab_engine.pipelines import (
@@ -93,11 +95,13 @@ class TaskRunner:
         self.http = http
         self.resolver = resolver
 
-    async def run(self, task_id: int) -> TaskStatus:
+    async def run(self, task_id: int, lease: Lease | None = None) -> TaskStatus:
         """Run a task that was claimed (status 'running'). Returns the final
         status: in_review, failed or cancelled."""
+        phase = "pipeline"
         try:
             task, pipeline = await self._load(task_id)
+            phase = "preparation"
             plan = await self._plan_steps(task_id, pipeline)
             async with self.session_factory() as db:
                 resources = await attached(db, task_id)
@@ -108,27 +112,44 @@ class TaskRunner:
                 Services(self.settings.searxng_url, self.http, self.resolver),
                 pipeline,
                 task_dir(self.settings, task_id),
+                sessions=self.session_factory,
+                task_input=task.input,
             )
             outputs: dict[str, dict[str, Any]] = {}
+            phase = "step"
             for index, step, note in plan:
                 # A revise step replaces the output of the same step id.
                 outputs[step.id] = await self._run_step(
-                    task, pipeline, index, step, note, outputs, services
+                    task, pipeline, index, step, note, outputs, services, lease
                 )
+            phase = "assembly"
             if has_work(pipeline):
                 async with self.session_factory() as db:
-                    await assemble_work(db, self.settings, task, pipeline, outputs)
+                    if lease and await lease.verify(db) == TaskStatus.CANCELLED:
+                        raise TaskCancelled
+                    locked = await db.get(Task, task_id, with_for_update=True)
+                    if locked is None or locked.status != TaskStatus.RUNNING:
+                        raise TaskCancelled
+                    await assemble_work(db, self.settings, locked, pipeline, outputs)
+                    locked.status = TaskStatus.IN_REVIEW
+                    await db.commit()
+                    return TaskStatus.IN_REVIEW
+        except Disconnected:
+            raise
         except TaskCancelled:
             await self._stop_cancelled(task_id)
             return TaskStatus.CANCELLED
         except StepFailed as exc:
-            await self._fail(task_id, str(exc))
+            code = "frame_limit" if isinstance(exc, FrameLimit) else getattr(exc, "code", phase)
+            await self._fail(task_id, str(exc), lease, code, getattr(exc, "resource_id", None))
             return TaskStatus.FAILED
         except Exception:
             log.exception("task %s crashed", task_id)
-            await self._fail(task_id, f"internal error (see worker log, task {task_id})")
+            await self._fail(
+                task_id, f"internal error (see control log, task {task_id})", lease, phase
+            )
             return TaskStatus.FAILED
-        await self._finish(task_id)
+        await self._finish(task_id, lease)
         return TaskStatus.IN_REVIEW
 
     async def _load(self, task_id: int) -> tuple[Task, PipelineFile]:
@@ -191,11 +212,16 @@ class TaskRunner:
         note: str | None,
         outputs: dict[str, dict[str, Any]],
         services: Services,
+        lease: Lease | None,
     ) -> dict[str, Any]:
         path = output_path(self.settings, task.id, index, step.id)
         async with self.session_factory() as db:
             row = await db.get(TaskStep, (task.id, index))
-            status = await db.scalar(select(Task.status).where(Task.id == task.id))
+            status = (
+                await lease.verify(db)
+                if lease
+                else await db.scalar(select(Task.status).where(Task.id == task.id))
+            )
             if status == TaskStatus.CANCELLED:
                 raise TaskCancelled()
             if row.status == TaskStepStatus.DONE and path.exists():
@@ -205,21 +231,30 @@ class TaskRunner:
             await db.commit()
             model = await db.get(Model, task.model_id)
 
-        result = await run_step(
+        execute = lease.peer.step if lease else run_step
+        result = await execute(
             task=TaskInput(task.id, task.title, task.input),
             pipeline=pipeline,
             step=step,
             step_index=index,
             outputs=outputs,
             model=model_info(model),
-            llm=TaskLlm(self.llm, task.id, task.model_id),
+            llm=TaskLlm(self.llm, task.id, task.model_id, lease),
             services=services,
             note=note,
         )
         output, summary = result.output, result.summary
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(output, ensure_ascii=False, indent=1), encoding="utf-8")
         async with self.session_factory() as db:
+            if lease and await lease.verify(db) == TaskStatus.CANCELLED:
+                raise TaskCancelled
+            if (
+                not lease
+                and await db.scalar(select(Task.status).where(Task.id == task.id).with_for_update())
+                != TaskStatus.RUNNING
+            ):
+                raise TaskCancelled
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(output, ensure_ascii=False, indent=1), encoding="utf-8")
             await db.execute(
                 update(TaskStep)
                 .where(TaskStep.task_id == task.id, TaskStep.step_index == index)
@@ -246,20 +281,36 @@ class TaskRunner:
             await db.commit()
         shutil.rmtree(task_dir(self.settings, task_id), ignore_errors=True)
 
-    async def _fail(self, task_id: int, reason: str) -> None:
+    async def _fail(
+        self,
+        task_id: int,
+        reason: str,
+        lease: Lease | None,
+        code: str = "internal",
+        resource_id: int | None = None,
+    ) -> None:
         async with self.session_factory() as db:
+            if lease:
+                await lease.verify(db)
             await self._reset_running_step(db, task_id, summary=f"Failed: {reason}")
             # Do not overwrite a cancel that came in meanwhile.
             await db.execute(
                 update(Task)
                 .where(Task.id == task_id, Task.status == TaskStatus.RUNNING)
-                .values(status=TaskStatus.FAILED, finished_at=now())
+                .values(
+                    status=TaskStatus.FAILED,
+                    finished_at=now(),
+                    failure_code=code,
+                    failure_resource_id=resource_id,
+                )
             )
             await db.commit()
         log.warning("task %s failed: %s", task_id, reason)
 
-    async def _finish(self, task_id: int) -> None:
+    async def _finish(self, task_id: int, lease: Lease | None) -> None:
         async with self.session_factory() as db:
+            if lease:
+                await lease.verify(db)
             await db.execute(
                 update(Task)
                 .where(Task.id == task_id, Task.status == TaskStatus.RUNNING)

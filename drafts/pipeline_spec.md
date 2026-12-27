@@ -124,9 +124,9 @@ gets one clean list.
 
 After the last step the worker **assembles the work** (no model):
 title = `tasks.title`, the paragraphs under their headings, and a
-numbered source list. It writes the file (`works.file_path`) and inserts
-`works`, `work_sources` and `quotes` in **one transaction**. Then the
-task goes to `in_review`. With `evidence: required`, a work without any
+numbered source list. Control writes a new file, then commits
+`work_revisions.file_path`, `work_sources`, `quotes` and the transition
+to `in_review` in one SQL transaction. With `evidence: required`, a work without any
 fact is an error.
 
 `verify` checks a quote, not the truth (`ARCHITECTURE.md`): "does this
