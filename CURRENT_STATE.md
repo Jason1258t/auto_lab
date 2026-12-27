@@ -2,6 +2,41 @@
 
 Last updated 2026-12-27.
 
+## Deployed worker broker, workspace tools and task UX · PR #87
+
+- Deployed `e020632` on home-server on 2026-12-27. The API, Control
+  and worker use the same image `e96b689421cd`. CI passed on the
+  [PR](https://github.com/Jason1258t/auto_lab/actions/runs/52083179913)
+  and [main](https://github.com/Jason1258t/auto_lab/actions/runs/52083448299).
+  Python passed 273 tests with three optional skips. The client passed 141.
+- Rehearsed 0014 through 0019 on a temporary PostgreSQL 16 copy.
+  No queued or running tasks at cutover. The old API logged shutdown
+  but Docker reported exit 137 after the stop timeout, without an OOM
+  event. Backup checksums passed for PostgreSQL, data, MongoDB and the
+  environment in `~/autolab-backups/20261227-pr87`. Rollback needs that
+  backup, source `29be4cf` and the old API and worker images tagged
+  `autolab:20261227-before-pr87-api` and `autolab:20261227-before-pr87-worker`.
+- [Running stack](docs/RUNTIME.md) includes one worker in the default pool.
+  It mounts a read-only token and has no storage network. Control retried
+  twice while the API provisioned the first JetStream consumer. The queue
+  then worked without operator intervention. SearxNG returned results.
+  OpenBao, hosted tools and external MCP are outside this live check.
+- Chromium created private tasks through an SSH tunnel to the deployed app.
+  Local Ollama ran `qwen2.5:3b`. Search planning produced two revisions.
+  A stale review returned 409 and revision 2 was accepted. Satire waited
+  for capacity, ran and was accepted. Both tasks had readable MongoDB logs.
+  A separate draft blocked queueing until the headings input was corrected.
+  Live API paths and schemas matched the client. All 15 public articles
+  returned text.
+- Removed the test account and private data after verification. Control
+  cleaned the result files and 21 MongoDB call logs. Both cleanup queues
+  drained. Counts matched the backup, including 48 tasks, 31 works,
+  26 reviews, 15 publications, 107 sources, 152 quotes and 1059 call logs.
+- Watch external search availability. One repeated query returned HTTP 200
+  with no results during upstream timeouts. The same query returned five
+  usable links through the engine client on retry. Several upstream engines
+  reported limits or denied access. Check this before a research demo.
+
 ## Client and UX recheck · local source at 0019
 
 - [Recheck with screenshots](docs/audit-2026-12-27/UX-RECHECK.md),

@@ -128,8 +128,12 @@ docker exec postgres psql -U admin -d autolab -c 'SELECT version_num FROM alembi
 curl -fsS http://127.0.0.1:8000/api/v1/pipelines
 ```
 
-For PR #75 expect revision 0014, research 2.0.0, refactor 1.0.0 and
-search_plan 1.0.0. Check that the library loads after sign-in. If the
+For PR #87 expect revision 0019. Check that the library loads after
+sign-in. Confirm a live worker in the default pool and check one complete
+run with a review and a readable call log. On a new JetStream volume,
+Control can report a temporary delivery error until the API creates the
+consumer. It retries in three seconds. If this continues, check API
+startup and broker access before queueing work. If the
 upgrade fails, keep writes stopped and restore the matching database,
 files and image together. Synced pipeline versions can block downgrades.
 
