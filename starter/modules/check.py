@@ -1,4 +1,4 @@
-"""Exercise the worker with in-memory HTTP and no database."""
+"""Exercise Control with in-memory HTTP and no database."""
 
 import asyncio
 import json
@@ -10,8 +10,8 @@ from adapters import ROOT, server
 
 from autolab.api.routers.library import ItemIn
 from autolab.config import ModuleSettings
+from autolab.control.modules import task_services
 from autolab.db.models.tasks import WorkspaceResource
-from autolab.worker.modules import task_services
 from autolab_engine.run import Services
 
 

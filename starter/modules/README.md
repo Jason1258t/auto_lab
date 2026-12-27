@@ -8,8 +8,8 @@ uv run --offline --frozen python -B starter/modules/check.py
 
 The check passed for both tools. It validates the two version 1 ItemIn
 records in items.json and uses their content as suggested tool names.
-It simulates installation with worker aliases literature and project for
-workspace 7. The worker calls FastMCP through HTTPX ASGITransport in memory.
+It simulates installation with Control aliases literature and project for
+workspace 7. Control calls FastMCP through HTTPX ASGITransport in memory.
 The localhost log lines are simulated requests. No listener, database,
 model or external service is needed. Nothing is installed or published.
 
