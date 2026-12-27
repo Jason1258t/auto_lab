@@ -76,6 +76,7 @@ export function RemoveMemberButton({ workspaceId, member }: Props) {
     onSuccess: async () => {
       setOpen(false)
       await queryClient.invalidateQueries({ queryKey: memberKeys.list(workspaceId) })
+      await queryClient.invalidateQueries({ queryKey: ['tasks'] })
     },
   })
   return (

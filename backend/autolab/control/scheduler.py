@@ -22,6 +22,7 @@ from autolab.db.models import LlmCall, Model, Task
 from autolab.db.models.enums import TaskStatus
 from autolab.operations import Placement, TaskReading, WorkerReading
 from autolab.wire import Identifier, Registration
+from autolab_engine.gateway import RateLimited
 
 log = logging.getLogger(__name__)
 
@@ -30,6 +31,8 @@ class Window:
     def __init__(self, rpm: int | None = None):
         self.rpm = rpm
         self.starts = deque()
+        # A cancelled task releases its worker before an already sent HTTP call returns.
+        self.outstanding: set[asyncio.Task] = set()
         self.blocked_until = 0.0
 
     def delay(self):
@@ -65,7 +68,25 @@ class Lease:
     worker_api: str | None = None
     placement: Placement | None = None
     waiting_for_quota: bool = False
+    slot: asyncio.Semaphore | None = None
+    calling: bool = False
     wake: asyncio.Event = field(default_factory=asyncio.Event)
+
+    def retain_request(self, request: asyncio.Task) -> None:
+        self.window.outstanding.add(request)
+        self.calling = False
+        slot, self.slot = self.slot, None
+
+        def returned(finished: asyncio.Task):
+            self.window.outstanding.discard(finished)
+            if slot:
+                slot.release()
+            if not finished.cancelled():
+                error = finished.exception()
+                if isinstance(error, RateLimited):
+                    self.window.defer(error.retry_after)
+
+        request.add_done_callback(returned)
 
     async def wait_for_quota(self):
         delay = self.window.delay()
@@ -111,6 +132,10 @@ class Registry:
         self.settings = settings
         self.peers: dict[str, Peer] = {}
         self.active: dict[str, Lease] = {}
+        self.slots = {
+            key: asyncio.Semaphore(limit.concurrent)
+            for key, limit in settings.gateway_limits.items()
+        }
         self.windows = {
             key: Window(limit.rpm) for key, limit in settings.gateway_limits.items() if limit.rpm
         }
@@ -204,6 +229,8 @@ class Registry:
             await socket.close(1008, "registration rejected")
             return
         peer = Peer(hello, socket)
+        peer.turn_timeout = self.settings.worker_turn_timeout_seconds
+        peer.generation_timeout = self.settings.llm_timeout_seconds
         self.peers[peer.id] = peer
         self.offline.pop((peer.pool, peer.id), None)
         try:
@@ -223,7 +250,10 @@ class Registry:
             self.changed.set()
 
     def occupied(self, provider):
-        return sum(a.provider == provider for a in self.active.values())
+        window = self.windows.get(provider)
+        return (len(window.outstanding) if window else 0) + sum(
+            a.calling and a.provider == provider for a in self.active.values()
+        )
 
     def full(self, pool):
         return (
@@ -256,6 +286,7 @@ class Registry:
             task_id,
             model.provider_id,
             window,
+            slot=self.slots.get(model.provider_id),
             worker_api=adapter if placement.worker_side else None,
             placement=placement,
         )
@@ -304,7 +335,7 @@ class Registry:
                         if (limit := self.settings.gateway_limits.get(key))
                         else {}
                     ),
-                    active=sum(a.provider == key for a in self.active.values()),
+                    active=self.occupied(key),
                     retry_seconds=round(w.delay(), 2) if (w := self.windows.get(key)) else 0,
                 )
                 for key in self.windows.keys() | self.settings.gateway_limits.keys()

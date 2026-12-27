@@ -1,6 +1,169 @@
 # Current state
 
-Last updated 2026-12-26.
+Last updated 2026-12-27.
+
+## Client and UX recheck · local source at 0019
+
+- [Recheck with screenshots](docs/audit-2026-12-27/UX-RECHECK.md),
+  [user guide](docs/USER_GUIDE.md) and [upgrade](docs/TASK_LIFECYCLE.md).
+  The entries below describe earlier states. No CI or deployment.
+- Drafts start with a goal. Catalog installation and use are separate.
+  Authors can change attachments before queueing. The API validates the
+  full selection against the pinned version in one transaction. Invalid
+  plugin input includes a correction. Queue details link admins to placement.
+- The avatar groups profile, personal gateways and sign-out controls.
+  Workspace settings show grants. Admins can edit providers. Migration
+  0019 adds queue entry, MCP attempt and response times. Older unknown
+  times stay empty. Configuration checks do not verify remote services.
+- Local tests passed on PostgreSQL 14 and JetStream 2.15 with 272 Python
+  tests, four skips and 141 client tests. Chromium used a local model
+  fixture. A paused queue briefly lacked a reason under load. A repeat
+  showed the pause. Next check diagnostic latency on the target stack,
+  configured tools, touch and screen readers, then first-time user tasks.
+
+## Task lifecycle and follow-up audit · local source at 0018
+
+- [Follow-up audit](docs/audit-2026-12-27/RECHECK.md) and
+  [lifecycle and upgrade](docs/TASK_LIFECYCLE.md). These changes include
+  the earlier local work at 0016 and 0017. No deployment or CI run.
+- Each result revision keeps its text and evidence. Review requires the
+  revision on screen. Only the latest result can receive a decision.
+  The client checks pipeline versions and uses server action and wait states.
+- Archive requires an idle workspace. Public release revokes personal
+  gateways. Private archive retains them. Departures clear open assignments.
+  Task deletion checks the current claim. Control retries file cleanup.
+- Control checks cancellation without events, bounds each worker turn,
+  counts interruptions and tracks outstanding hosted requests separately.
+  Plugin input checks, saved context and task failure codes cover preparation.
+- Local tests passed on PostgreSQL 14 and JetStream 2.15 with 271 Python
+  tests, four skips and 137 client tests. Two Chromium sessions used an
+  HTTP fixture. Before rollout, back up data and check older transferred
+  grants. Rehearse on the target stack with live services and Linux workers.
+  See [UX](docs/audit-2026-12-27/UX.md) for separate usability work.
+
+## Historical architecture and UX audit · before 0018
+
+- [Backend, Control, worker and client findings](docs/audit-2026-12-27/README.md)
+  and [user paths with screenshots](docs/audit-2026-12-27/UX.md).
+  No application or schema changes. The audit includes the local cloud and
+  catalog work. The older deployment notes below describe separate builds.
+- First, bind review decisions to the displayed result revision. A rerun
+  showed the old text with Accept enabled until reload. Also fix cancellation
+  with live telemetry, archive writes, concurrent deletion and file cleanup.
+  Decide how to handle active tasks at archive and personal gateway grants
+  when a public workspace changes hands.
+- Local PostgreSQL and JetStream checks passed 249 Python tests with four
+  skips and 135 frontend tests. Chromium used the real local API, Control
+  and worker with a fixture model. No live gateway, Docker or server checks.
+
+## Particle drawings · PR #85
+
+- Deployed `d9fe685` on home-server on 2026-12-26. CI passed on the PR
+  and main. Only the API container changed. Image `5b5960398d0b` adds
+  the new web files to `33e7db917fd9`. The running worker kept that
+  earlier image and its start time. Task 48 was running during the update.
+- Rollback image `autolab:20261226-before-pr85` and previous HTML in
+  `~/autolab-backups/20261226-1719-particles-pr85`. No migrations.
+  Revision 0014, 48 tasks, 30 works, 15 publications, 19 pipeline
+  versions and the pipeline list checksum stayed the same.
+- The host had high disk wait and HTTP timeouts before the update.
+  After startup, live HTML, JS and CSS matched the release checksums.
+  Chromium checked the robot on Home, pointer scatter and return,
+  both themes at 1600 px and page width at 390 px.
+
+- Both layouts share [seven particle drawings](frontend/DESIGN.md#particle-drawings).
+  Half of page visits show one or two drawings. Canvas 2D handles shaded
+  sand, drift, pointer scatter and return. No new dependency, API or
+  schema change.
+- Passed 121 frontend tests, TypeScript, lint and the production build.
+  Existing Fast Refresh and bundle size warnings remain. Local Chromium
+  used simulated API responses at widths from 320 to 1500 px. Checked both
+  themes, reduced motion and pointer response.
+- Next, check motion and battery use on a low-power device.
+
+## Extension catalog · local branch, no deployment
+
+- [Library → Catalog](docs/EXTENSION_CATALOG.md) includes five adapted
+  skills, three agent profiles, three built-in manifest presets and one
+  external MCP search. Owners and editors can also install matching
+  instructions from a draft. Profiles are step-scoped skills. No agent
+  delegation, automatic package installation or change to migration 0017.
+- Passed 14 offline catalog tests, one live Cloudflare Docs search through
+  Control with the registration lookup replaced, and 25 targeted UI tests.
+  TypeScript and Ruff passed. Lint retains Fast Refresh warnings. The
+  combined research test used a fixture model, web and MCP responses.
+  No new database, Docker, browser, CI, deployment or model run here.
+- Next, test owner registration through a disposable database and the
+  intended host network. Recheck the remote tool before release. Its
+  service version can change independently of the Git source.
+
+## Workspace containers · local branch, no deployment
+
+- The working agreement below now requires documentation and checks for
+  schema and product changes. The general advance approval step is removed.
+- [Workspace containers](docs/CLOUD.md) add migration 0017 and a private
+  Unix socket between API, Control and the optional cloud host. The owner
+  can save Python code or select a reviewed local image, start, stop,
+  test and remove unused tools under Settings → Containers. The code
+  stays out of resource lists, drafts and worker payloads.
+- A hosted MCP process serves a single search or context tool over stdio.
+  Each manifest v2 plugin call gets a new container. The host checks
+  workspace ownership, image grants and start generation. Archive stops
+  the tools. Public release clears the owner binding. A failed MCP server
+  needs manual restart. No network, host mounts or credential injection.
+- Run scripts/cloud-dev.sh with explicit workspace IDs for development.
+  The Linux overlay is optional. Only the supervisor has engine access.
+  Provide a dedicated engine and a limited SQL login before enabling it.
+  The server, remote MCP, CI and model inference were not used.
+- Local checks passed with 245 Python tests including the opt-in Docker
+  test, 127 frontend tests in a serial run, Ruff, frontend build and
+  type checks. Lint and build retain the existing Fast Refresh and bundle
+  warnings. The schema demo passed with 219 columns and 51 foreign keys.
+- Chrome at 320, 390 and 1280 px exercised Python plugin and search
+  deployment, sample calls and a research draft. Control resolved both
+  tools for that draft. Two workspaces had isolated MCP processes.
+  Cross-workspace calls failed. Checked restart, timeout cleanup, the
+  prepared plugin image, the supervisor image build and Compose config.
+- After Docker Desktop recovery, rebuilt the [prepared FastMCP
+  image](docs/CLOUD.md#prepared-fastmcp-image) with MCP 1.30.0. Verified
+  initialization, tool discovery, two calls, the default 128 MiB limit,
+  network isolation and cleanup. The focused run passed eight repository
+  tests and one temporary integration test. The latter used the workspace
+  API, a disposable PostgreSQL database, the cloud host and the Control
+  context reader. Calls from a different workspace failed. All temporary
+  images and containers from the checks were removed.
+- Next, verify the Linux overlay with a dedicated engine and a sandbox
+  runtime before opening access to other users.
+
+## Workspace cloud · local branch, no deployment
+
+- Open **Settings** on an active workspace or select setup at creation.
+  The owner can edit the name and description there. Owners and editors
+  can create skills and context, copy library items and manage their own
+  API gateway grants. A new task can install a copy without closing the
+  draft. Selecting the copy is separate.
+- [Workspace cloud](docs/EXTENSIONS.md#workspace-cloud) groups the existing
+  workspace resources, API grants and tools. Control runs manifest v1
+  plugins locally and resolves approved or owner-registered MCP tools.
+  Only the owner can install plugins and connect MCP. Default search
+  still uses SearxNG directly. The shared catalog uses MCP_MODULES on
+  control. Set public to true only for installation-wide tools.
+- Migration 0016 adds workspace_mcp_servers and the plugin kind. Use
+  matching API, control and web builds. Owner-supplied endpoints need
+  public HTTPS and the Streamable HTTP search or context contract.
+  Bearer tokens use the existing OpenBao writer and reader roles.
+  Container hosting is separate in 0017. MCP OAuth remains open.
+- Passed 241 Python tests including quality and 126 UI tests. Ruff,
+  TypeScript, lint and build passed with existing Fast Refresh and
+  bundle warnings. The database demo passed with 213 columns and 49
+  foreign keys. Disposable OpenBao verified gateway and MCP bindings.
+  Local FastMCP used a test transport. Chrome used real FastAPI,
+  PostgreSQL, control and JetStream with a fixture catalog. Checked
+  320, 390 and 1280 px. Drafts pinned a skill, plugin and search module.
+  No external model or remote MCP calls, CI, image build or deployment.
+- Next, verify a trusted HTTPS MCP service with the operator's network
+  limits and an isolated token. Registration checks the address.
+  Authentication and the response contract are checked at invocation.
 
 ## Admin worker operations · local branch, no deployment
 
@@ -910,8 +1073,8 @@ stage) and the API serves it (`api/frontend.py`), so the whole app is at
 - Running locally: `docker compose up -d`, then the `api` and `web`
   configurations in `.claude/launch.json` (or the commands in
   `DEVELOPMENT.md`). Local test account: see `DEVELOPMENT.md`.
-- Ask the author before schema changes and new product rules; decide
-  small rules and list them in the PR description.
+- Document schema changes and product decisions in the same change.
+  Update migrations, diagrams and tests where needed.
 - Never type passwords. Server access is by SSH key (the key is in the
   macOS agent); the agent's command sandbox blocks the local network, so
   SSH commands need the sandbox turned off.

@@ -1,6 +1,6 @@
 # Local demonstration without the server
 
-For the current local source, migrate through 0015 before syncing 19
+For the current local source, migrate through 0019 before syncing 19
 built-in YAML files across seven runnable pipelines. Use [the database
 demo](database/README.md) for a disposable database. See [Format 2](PIPELINE_REVIEW.md)
 for resource selection. A local Ollama installation is optional if a
@@ -202,7 +202,7 @@ Logs use temporary files; these tests do not require MongoDB or SearxNG.
 4. With local Ollama, create a `code` task: “Write one Python file using
    only the standard library. Convert Celsius to Fahrenheit from one CLI
    argument. Include short usage notes.” Queue it and show its steps.
-   Generated code is checked statically and is never executed by Science Room.
+   The code pipeline checks generated files statically. Owner-managed containers run separately.
 5. Review the result; accept it or reject it with a short comment.
 6. If there is no local model, run the four mock tests and explain which
    boundaries are simulated. Use the UI for saved content.
@@ -214,13 +214,11 @@ without downloads. This rehearsal is still required.
 ## Stack and architecture
 
 ```text
-Browser -> FastAPI API -> PostgreSQL <- control
-               +---- JetStream ----------+
-               |                         |-> worker -> engine
-               |                         |-> model gateway -> provider
-               |                         |-> SearxNG -> public web
-               +---- MongoDB logs -------+
-               +---- data/ files --------+
+Browser -> API -> PostgreSQL <- Control <- outbound WebSocket from worker (engine)
+           API -> JetStream  -> Control -> model gateway -> provider
+           API -> MongoDB    <- Control -> SearxNG -> public web
+           API -> data/      <- Control
+Worker -> public source pages and optional local model endpoint
 ```
 
 - Python, FastAPI, SQLAlchemy and Alembic implement the API and services.
@@ -231,12 +229,13 @@ Browser -> FastAPI API -> PostgreSQL <- control
 - React 19, TypeScript 5.9 and Vite provide the frontend. React Router,
   TanStack Query, i18next, Tailwind and shadcn/ui support it. Fonts ship in
   the built assets and do not require a font CDN.
-- The API publishes to local JetStream. Workers pull one task at a time
-  and verify it against PostgreSQL. Personal gateways also need OpenBao.
+- The API publishes to local JetStream. Control pulls jobs, checks each
+  run in PostgreSQL and assigns steps to a connected worker. Workers
+  have no database connection. Personal gateways also need OpenBao.
   The engine package has no database dependency.
 - Pipeline YAML files are immutable versions, checked by SHA-256. Each
   LLM step is a small structured request. Review can queue revision steps.
-- Research evidence is stored as `works -> work_sources -> quotes`.
+- Research evidence is stored as `works -> work_revisions -> work_sources -> quotes`.
   Verification asks whether a quote supports a claim. `code` explicitly
   declares `evidence: none`; it does not produce research claims.
 - Works, uploads and temporary step outputs live in `data/`. Full logs
@@ -254,7 +253,7 @@ Browser -> FastAPI API -> PostgreSQL <- control
 | `backend/autolab/services/permissions.py` | Access rules |
 | `backend/autolab/services/` | Business rules and transactions |
 | `backend/autolab/db/models/` | SQLAlchemy models |
-| `migrations/versions/` | Schema source of truth; current head 0014 |
+| `migrations/versions/` | Schema source of truth; current head 0019 |
 | `workbench_schema.sql`, `workbench_schema.dbml`, `er_diagram.md` | Schema snapshots and diagram |
 | `backend/autolab/control/` | Queue, runner, model manager, recovery, assembly |
 | `backend/autolab/worker/` | Registration, telemetry, step execution and model client |

@@ -148,3 +148,17 @@ def require_task_editor(access: WorkspaceAccess) -> None:
 def require_not_archived(access: WorkspaceAccess) -> None:
     if access.is_archived:
         raise AppError(409, "workspace_archived", "The workspace is archived (read-only)")
+
+
+async def lock_workspace(
+    db: AsyncSession, access: WorkspaceAccess, *, active: bool = True
+) -> WorkspaceAccess:
+    """Serialize writes with archive and role changes. Lock the workspace before tasks."""
+    workspace_id = access.workspace.id
+    row = await db.get(Workspace, workspace_id, populate_existing=True, with_for_update=True)
+    if row is None:
+        raise workspace_not_found(workspace_id)
+    current = await load_access(db, workspace_id, access.user)
+    if active:
+        require_not_archived(current)
+    return current

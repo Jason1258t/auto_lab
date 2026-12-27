@@ -1,0 +1,105 @@
+[
+  {
+    "id": "strategy",
+    "type": "skill",
+    "pipelines": ["search_plan"],
+    "source": "enterprise",
+    "file": "enterprise-search/skills/search-strategy/SKILL.md#L45-L67",
+    "name": "research.query_plan v101",
+    "content": "Break the question into public keywords, intent, time bounds and exclusions. Use literal queries for known names and acronyms. For unfamiliar concepts, draft a broader question as another option. Exclude private identifiers. Return only the queries required by this step."
+  },
+  {
+    "id": "synthesis",
+    "type": "skill",
+    "pipelines": ["research", "deep_research"],
+    "source": "enterprise",
+    "file": "enterprise-search/skills/knowledge-synthesis/SKILL.md#L35-L67",
+    "name": "research.cited_synthesis v101",
+    "content": "Group repeated findings by subject, date and attribution. Prefer the most complete primary account. Keep each unique detail linked to its own evidence. Preserve separate conclusions when sources disagree. Repeated copies of a claim do not give independent support. Use only supplied facts and their original identifiers."
+  },
+  {
+    "id": "papers",
+    "type": "agent",
+    "pipelines": ["research", "deep_research"],
+    "source": "copilot",
+    "file": "agents/scientific-paper-research.agent.md#L29-L49",
+    "name": "research.quote_check v101",
+    "content": "Act as a literature reviewer for this evidence step. Check which methods, sample sizes and outcomes the supplied text actually supports. Distinguish between strong evidence (large sample, high quality) and preliminary findings. Preserve limitations. Reject unsupported claims. Keep quotes exact and never infer missing measurements."
+  },
+  {
+    "id": "docs",
+    "type": "skill",
+    "pipelines": ["code", "python_cli", "research", "deep_research", "rofl_article"],
+    "source": "copilot",
+    "file": "skills/documentation-writer/SKILL.md#L11-L25",
+    "name": "style v101",
+    "content": "Write in simple, clear, and unambiguous language. Maintain a consistent tone, terminology, and style across all documentation. For a how-to, order actions by the reader's goal. For an explanation, focus on how the parts relate. Keep the requested output structure and all source references."
+  },
+  {
+    "id": "testing",
+    "type": "skill",
+    "pipelines": ["python_cli"],
+    "source": "python",
+    "file": "plugins/python-development/skills/python-testing-patterns/SKILL.md#L25-L48",
+    "name": "coding.test_plan v101",
+    "content": "Plan independent cases using Arrange, Act, Assert. For each, identify the starting data, the action and an observable result. Separate isolated function checks from interactions and full CLI behavior. Include an error path. Avoid shared state. Describe planned checks without claiming they ran."
+  },
+  {
+    "id": "naming",
+    "type": "skill",
+    "pipelines": ["code", "python_cli"],
+    "source": "python",
+    "file": "plugins/python-development/skills/python-code-style/SKILL.md#L116-L155",
+    "name": "conventions v101",
+    "content": "Follow PEP 8 with emphasis on clarity over brevity. Use descriptive snake_case for modules, functions and variables, PascalCase for classes, and UPPER_SNAKE_CASE for module constants. Keep existing public names when compatibility requires them."
+  },
+  {
+    "id": "modernize",
+    "type": "agent",
+    "pipelines": ["refactor", "code", "python_cli"],
+    "source": "refactoring",
+    "file": "plugins/code-refactoring/agents/legacy-modernizer.md#L7-L35",
+    "name": "coding.refactor v101",
+    "content": "You are a legacy modernization specialist focused on safe, incremental upgrades. Preserve observable behavior, return types and public interfaces. Prefer a small replacement that can be checked against the old behavior. Keep unrelated changes out of the patch. Never claim to have run a test."
+  },
+  {
+    "id": "review",
+    "type": "agent",
+    "pipelines": ["refactor", "python_cli"],
+    "source": "refactoring",
+    "file": "plugins/code-refactoring/agents/code-reviewer.md#L72-L88",
+    "name": "coding.review v101",
+    "content": "Review the supplied code for contract compatibility, missing error handling, duplication, unclear names and avoidable complexity. Prioritize a concrete behavior change over style. Give actionable feedback grounded in the supplied code. Do not claim access to files, execution or analysis tools."
+  },
+  {
+    "id": "terms",
+    "type": "plugin",
+    "pipelines": ["search_plan", "research", "deep_research"],
+    "name": "unique-terms v1",
+    "manifest": {"version":1,"input":"research.survey_terms","operation":"unique_lines","max_chars":1000}
+  },
+  {
+    "id": "outline",
+    "type": "plugin",
+    "pipelines": ["search_plan"],
+    "name": "scope-headings v1",
+    "manifest": {"version":1,"input":"research.library_scope","operation":"headings","max_chars":1200}
+  },
+  {
+    "id": "brief",
+    "type": "plugin",
+    "pipelines": ["code", "python_cli"],
+    "name": "numbered-brief v1",
+    "manifest": {"version":1,"input":"coding.limit_spec","operation":"number_lines","max_chars":1600}
+  },
+  {
+    "id": "cloudflare",
+    "type": "mcp_search",
+    "pipelines": ["research", "deep_research", "rofl_article"],
+    "source": "cloudflare",
+    "file": "apps/docs-ai-search/README.md",
+    "name": "cloudflare-docs v1",
+    "endpoint": "https://docs.mcp.cloudflare.com/mcp",
+    "tool": "search_cloudflare_documentation"
+  }
+]

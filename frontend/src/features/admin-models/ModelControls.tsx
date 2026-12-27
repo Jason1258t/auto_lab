@@ -70,6 +70,7 @@ function ModelForm({ providers, model, onDone }: { providers: Provider[]; model?
     provider: String(model?.provider_id ?? providers[0]?.id ?? ''),
     name: model?.name ?? '',
     context: String(model?.context_length ?? 4096),
+    ram: text(model?.ram_mb),
     vram: text(model?.vram_mb),
     sizeClass: (model?.size_class ?? 'small') as SizeClass,
     reasoning: text(model?.reasoning_tokens),
@@ -81,6 +82,7 @@ function ModelForm({ providers, model, onDone }: { providers: Provider[]; model?
   const fields = () => ({
     name: values.name.trim(),
     context_length: Number(values.context),
+    ram_mb: optionalInt(values.ram),
     vram_mb: optionalInt(values.vram),
     size_class: values.sizeClass,
     reasoning_tokens: thinks ? optionalInt(values.reasoning) : null,
@@ -124,6 +126,7 @@ function ModelForm({ providers, model, onDone }: { providers: Provider[]; model?
       )}
       <FormField id="model-name" label={t('admin.modelName')} hint={t('admin.modelNameHint')} value={values.name} onChange={set('name')} maxLength={200} />
       <FormField id="model-context" label={t('admin.context')} type="number" value={values.context} onChange={set('context')} />
+      <FormField id="model-ram" label={t('admin.modelRam')} type="number" value={values.ram} onChange={set('ram')} required={false} />
       <FormField id="model-vram" label={t('admin.vram')} type="number" value={values.vram} onChange={set('vram')} required={false} />
       <SelectField
         id="model-size-class"

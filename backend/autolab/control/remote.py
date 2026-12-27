@@ -2,6 +2,8 @@
 
 import asyncio
 import json
+import logging
+import re
 import secrets
 from dataclasses import asdict
 from time import monotonic
@@ -21,8 +23,46 @@ class Disconnected(Exception):
     """The interrupted step needs a new worker."""
 
 
+class TurnTimeout(Disconnected):
+    """Telemetry alone is not progress."""
+
+
+class FrameLimit(StepFailed):
+    pass
+
+
+def step_outputs(step, outputs):
+    """Keep referenced steps and the small cross-round deduplication inputs."""
+    definition = step.model_dump_json(by_alias=True, exclude_unset=True)
+    # A template can iterate or index the whole map. Keep it intact in that case.
+    if re.search(r"\bsteps\b(?!\.[a-z])", definition):
+        return outputs
+    refs = set(
+        re.findall(r"\b[a-z][a-z0-9_]*\b", json.dumps([step.from_, step.for_each, step.config]))
+    )
+    refs.update(re.findall(r"\bsteps\.([a-z][a-z0-9_]*)", definition))
+    selected = {}
+    for key, output in outputs.items():
+        if key in refs:
+            selected[key] = output
+        elif step.kind == "gaps" and "queries" in output:
+            selected[key] = {"queries": output["queries"]}
+        elif step.kind == "search" and step.config.get("skip_seen"):
+            urls = [
+                {"url": item["url"]}
+                for field in ("sources", "results")
+                for item in output.get(field) or []
+                if isinstance(item, dict) and isinstance(item.get("url"), str)
+            ]
+            if urls:
+                selected[key] = {"results": urls}
+    return selected
+
+
 class Peer:
     def __init__(self, hello: Registration, socket):
+        self.generation_timeout = 300
+        self.turn_timeout = 300
         self.socket = socket
         self.id = hello.worker_id
         self.pool = hello.pool
@@ -64,12 +104,23 @@ class Peer:
             raise Disconnected
         self.turn = secrets.token_hex(16)
         data = json.dumps(dict(turn=self.turn, kind=kind, body=body), ensure_ascii=False)
-        if len(data.encode()) > MAX_FRAME:
-            raise StepFailed("worker message exceeds the size limit")
+        size = len(data.encode())
+        logging.getLogger(__name__).debug("worker %s turn %s bytes=%s", self.id, kind, size)
+        if size > MAX_FRAME:
+            raise FrameLimit("worker message exceeds the size limit")
         self.pending = asyncio.get_running_loop().create_future()
         try:
-            await self.socket.send(data)
-            return await self.pending
+            timeout = self.turn_timeout
+            if kind == "generate":
+                timeout = max(
+                    timeout, (body.get("timeout_seconds") or self.generation_timeout) + 15
+                )
+            async with asyncio.timeout(timeout):
+                await self.socket.send(data)
+                return await self.pending
+        except TimeoutError:
+            self.closed.set()
+            raise TurnTimeout from None
         except ConnectionClosed:
             raise Disconnected from None
         finally:
@@ -102,7 +153,7 @@ class Peer:
             pipeline=pipeline,
             step_id=step.id,
             step_index=step_index,
-            outputs=outputs,
+            outputs=step_outputs(step, outputs),
             model=model,
             note=note,
             instructions=instructions,
@@ -118,6 +169,8 @@ class Peer:
                 self.in_step = False
             if kind == "done":
                 return TypeAdapter(StepResult).validate_python(body)
+            if kind == "error" and body == "worker message exceeds the size limit":
+                raise FrameLimit(body)
             if kind == "error" and isinstance(body, str):
                 raise StepFailed(body[:1000])
             if kind == "search" and step.kind == "search":

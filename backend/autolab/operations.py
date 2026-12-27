@@ -1,4 +1,4 @@
-"""Private control requests and the admin read model. No workspace or credential data."""
+"""Private control requests. Responses never include credentials."""
 
 from datetime import datetime
 from typing import Annotated, Literal
@@ -7,6 +7,45 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from autolab.config import PoolName
 from autolab.wire import Identifier, Stats
+
+
+class ListModules(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    workspace_id: Annotated[int, Field(gt=0)]
+
+
+class ModuleOption(BaseModel):
+    alias: str
+    kind: Literal["mcp_search", "mcp_context"]
+    tool: str
+
+
+class ModuleCatalog(BaseModel):
+    modules: list[ModuleOption]
+
+
+class TaskWait(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    wait_for: int
+
+
+class WaitState(BaseModel):
+    reason: (
+        Literal[
+            "concurrency",
+            "rpm",
+            "rate_limited",
+            "pool_full",
+            "no_workers",
+            "paused",
+            "no_match",
+            "missing",
+            "locked",
+            "retry",
+            "quota",
+        ]
+        | None
+    ) = None
 
 
 class Inspect(BaseModel):

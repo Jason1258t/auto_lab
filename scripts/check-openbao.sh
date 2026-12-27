@@ -70,7 +70,18 @@ async def check():
     provider.base_url = "https://models.test/v1"
     await api.erase(provider.secret_id)
     await denied(control.read(provider, 3))
-    print("PASS: OpenBao role separation, owner and root binding, key erasure")
+    ref = uuid4().hex
+    binding = dict(workspace_id=7, resource_id=9, owner_id=3, endpoint="https://tools.test/mcp",
+                   tool="papers.search", kind="mcp_search")
+    await api.write_module(ref, binding, key)
+    assert await control.read_module(ref, binding) == key
+    await denied(api.read_module(ref, binding))
+    await denied(control.write_module(ref, binding, key))
+    for field in binding:
+        await denied(control.read_module(ref, {**binding, field: "another"}))
+    await api.erase(ref)
+    await denied(control.read_module(ref, binding))
+    print("PASS: OpenBao role separation, gateway and MCP bindings, key erasure")
 
 
 asyncio.run(check())

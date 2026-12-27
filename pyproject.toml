@@ -32,6 +32,7 @@ dependencies = [
 
 [project.scripts]
 autolab = "autolab.cli:main"
+autolab-cloud = "autolab.cloud_host:main"
 autolab-control = "autolab.control.main:main"
 autolab-worker = "autolab.worker.main:main"
 

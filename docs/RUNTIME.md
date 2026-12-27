@@ -3,7 +3,7 @@
 For the application and data-store boundaries, see the
 [C4 level 2 container diagram](C4_CONTAINERS.md).
 
-The first diagram is historical. The source diagrams include migration 0015. See [schema and decisions](../ARCHITECTURE.md),
+The first diagram is historical. The source diagrams include migration 0019. See [schema and decisions](../ARCHITECTURE.md),
 [image inventory](IMAGES.md) and [proposals](IMPROVEMENTS.md).
 
 ## Deployment on home-server (before the local extensions)
@@ -49,7 +49,7 @@ flowchart TD
   runner["Control / TaskRunner"] --> sql
   routes -->|Dispatch committed tasks| bus["NATS JetStream"]
   runner <-->|Pull jobs, publish status| bus
-  routes <-->|Admin requests and replies| bus
+  routes <-->|Admin and module catalog requests| bus
   bus <-->|Worker pause and diagnostics| monitor["Control / scheduler"]
   monitor --> runner
   routes -->|Write and revoke keys| vault["OpenBao"]
@@ -60,7 +60,13 @@ flowchart TD
   manager --> logs["LogStore / Mongo or files"]
   manager -->|Model gateway| model["Selected provider / Ollama, NVIDIA, Sybil or another API"]
   engine -.->|Optional registered endpoint| model
-  runner -->|selected resources| modules["Skills / context / approved MCP"]
+  runner -->|selected resources| modules["Workspace cloud / skills, context and plugins"]
+  routes -.->|Unix socket| host["Optional cloud host"]
+  modules -.->|Unix socket| host
+  host -->|Read active tools| sql
+  host -->|Docker and stdio| boxes["Workspace MCP and plugin containers"]
+  modules -->|Read bound token| vault
+  modules -->|Streamable HTTP| tools["Approved and owner-registered MCP tools"]
   engine -->|Services| web["HTTP client and DNS resolver"]
   runner --> assembly["assemble_work / DB and files"]
   assembly -->|build_work| engine
@@ -110,7 +116,7 @@ sequenceDiagram
   end
 ```
 
-For cited facts, follow `works → work_sources → quotes`. Each quote row
+For cited facts, follow `works → work_revisions → work_sources → quotes`. Each quote row
 contains the claim and source text. This does not prove that every
 sentence in generated prose has support. Check uncited sentences during
 review. Treat fetched text as data. Keep model steps small and structured.

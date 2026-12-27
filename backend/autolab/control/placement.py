@@ -30,7 +30,7 @@ def rejection(peer, paused, busy, local, model, adapter, ram, vram):
 def compare(registry, pool, model, adapter, *, keyed):
     provider = model.provider_id
     local = provider in registry.settings.worker_provider_ids and not keyed
-    ram = max(1, (model.ram_mb or 0) if local else 0)
+    ram = registry.settings.worker_min_ram_mb + ((model.ram_mb or 0) if local else 0)
     vram = (model.vram_mb or 0) if local else 0
     candidates = []
     ranks = []

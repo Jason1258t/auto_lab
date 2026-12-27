@@ -48,6 +48,7 @@
 
 :root {
     color-scheme: light;
+    --shell-max: 73rem;
     --background: #f7f8fc;
     --foreground: #141d36;
     --card: #ffffff;
@@ -58,7 +59,7 @@
     --accent: #e5e9ff;
     --destructive: #b13632;
     --border: #dee2ee;
-    --input: #a2acc0;
+    --input: #79859f;
     --chart-2: #007566;
     --chart-3: #7840ac;
     --chart-4: #9c490b;
@@ -128,7 +129,7 @@
 }
 
 @layer components {
-  .shell { width: min(100% - clamp(2rem, 9vw, 8rem), 73rem); margin-inline: auto; }
+  .shell { width: min(100% - clamp(2rem, 9vw, 8rem), var(--shell-max)); margin-inline: auto; }
   .page-title { @apply font-heading text-4xl font-semibold sm:text-[2.75rem] leading-tight; }
   .section-header {
     @apply flex flex-wrap items-center gap-4 border-b;
@@ -246,4 +247,13 @@
   --desk-rug: #435679;
   --desk-surface: #c09e7f;
   --desk-fill: #bbcaff;
+}
+
+/* Keep compact controls easy to reach on touch screens. */
+@media (pointer: coarse), (max-width: 40rem) {
+  :where(button, select, input:not([type="checkbox"], [type="radio"]), summary) {
+    min-height: 2.75rem;
+  }
+  :where(summary) { align-content: center; }
+  :where(input:not([type="checkbox"], [type="radio"]), textarea, select) { font-size: 1rem; }
 }

@@ -6,11 +6,12 @@ short guided tour see `docs/TRY_IT.md`.
 
 ## What Science Room does
 
-You give Science Room a task, for example "Why is the sky blue?". A small local
-language model works on it in many small steps: it plans web searches,
+You give Science Room a task, for example "Why is the sky blue?". The selected
+language model works on a research task in many small steps: it plans web searches,
 reads the pages, takes short facts **with exact quotes**, checks them, and
-writes a text. Every sentence of the text points to a fact, and every fact
-has a source and a quote, so you can check it.
+writes a text. Follow the numbered references to check a fact against its
+source and quote. Review sentences marked **no source** before accepting
+the result. The model can leave claims without a citation.
 
 A person then **reviews** the result: accept it, or reject it with a
 comment, and the model tries again. An accepted result can be
@@ -36,7 +37,7 @@ comment, and the model tries again. An accepted result can be
 - **Sign up** with email, username (3–32 letters, digits or `_`), name and
   a password of at least 8 characters.
 - You stay logged in on this browser for 30 days after your last visit.
-  **Log out** is at the top right.
+  Open the avatar at the top right and choose **Log out**.
 - Guests can read **Publications** and browse **Public labs**.
 - After login, choose a workspace on **Home**. Its recent tasks and the
   **New task** button use that workspace. Use **All tasks** to see more.
@@ -53,15 +54,15 @@ Open **Workspaces** to browse three tabs.
 
 **New workspace** creates a private workspace; you are its owner.
 
-On a workspace page the owner sees these buttons (each one asks first):
+Open **More actions** for visibility, archive and deletion. Confirm each change.
 
 | Button | What happens |
 |---|---|
-| Edit | Change name and description. |
+| Settings → Edit name and description | Change name and description. |
 | Make public | Everyone can see the name, the description and accepted works. **Cannot be undone.** |
-| Archive | Read-only. All members are removed. A *public* workspace also loses its owner and becomes free to take. |
+| Archive | Finish or cancel queued and running tasks first. All members are removed. Private archives keep personal gateway grants. Public archives release ownership and revoke grants. |
 | Unarchive | A private archived workspace becomes active again (members do not come back). |
-| Delete | Only a workspace without tasks. Its files are deleted too. |
+| Delete | Only an active workspace without tasks. Its files are deleted too. |
 
 Others may see **Take** (a free workspace: you become the owner) or
 **Leave** (you are a member and want to go).
@@ -71,6 +72,22 @@ Others may see **Take** (a free workspace: you become the owner) or
 People inside the workspace see tabs: **Tasks**, **Works**, **Files**,
 **Members**, and **Activity** (owner and editors). Visitors of a public
 workspace see only its accepted works.
+
+Owners and editors also see **Settings** in active workspaces. Open
+[Workspace cloud](EXTENSIONS.md#workspace-cloud) for skills, context,
+plugins, MCP servers and API gateways. Owners can also start and test
+[container tools](CLOUD.md) under **Settings → Containers**. Select the setup option when
+creating a workspace to open this tab immediately.
+
+## Account and connections
+
+Open your avatar to rename your profile, manage **My API gateways**,
+sign out here or confirm **Sign out everywhere**. Configure keys and
+models on the account page. The app checks local key storage configuration
+before showing key fields. This check cannot prove the vault is reachable
+or a provider accepts the key. Use **Settings → API gateways** to link
+or unlink a workspace. In **Containers**, copy the setup request if the
+host or approved images are missing.
 
 ## Members and roles
 
@@ -84,6 +101,8 @@ be added on top. The owner is not a role; there is one owner.
 | Create, queue, edit, cancel, delete tasks | ✓ | ✓ | | |
 | Upload and remove files | ✓ | ✓ | | |
 | Review any task | ✓ | ✓ | ✓ | only if assigned |
+| Add skills, context and personal gateway grants | ✓ | ✓ | | |
+| Connect MCP servers, install plugins and remove unused resources | ✓ | | | |
 | Read the activity log | ✓ | ✓ | | |
 | Give / take the reviewer role | ✓ | ✓ | | |
 | Give / take the editor role | ✓ | | | |
@@ -103,11 +122,13 @@ for the people of the workspace.)
 
 ## Tasks
 
-**Tasks → New task** asks for:
+Open **Tasks → New task** to create a draft.
 
-- **Title** and **Task**: what to research, in plain words.
-- **Pipeline**: what kind of task it is (see *Pipelines* below).
-- **Model**: only models an admin made available.
+- **What would you like to do?** Pick a goal and check the pipeline version.
+- **Title** and **Task** describe the work in plain words.
+- **Provider and model**. Select an installation provider or a personal
+  gateway connected to this workspace, then choose an available model.
+- **Workspace resources**. Check skills, context, tools and plugins for this pipeline.
 - **Reviewer**: who must review the result (default: you).
 
 ### Pipelines
@@ -118,6 +139,9 @@ for the people of the workspace.)
 | `deep_research` | a big topic | 25-40 min | sub-questions, 3 search rounds that fill the gaps, up to ~65 pages, one section per sub-question |
 | `code` | a small program (1-2 files) | 1-2 min | the files, static check results, usage notes |
 | `python_cli` | a Python command-line tool | 3-6 min | requirements, 2-4 files with tests, two check-and-fix rounds, review notes, usage |
+| `search_plan` | prepare a search for manual review | varies | queries without a web request |
+| `rofl_article` | write satire | varies | a comic article without fact checking |
+| `refactor` | improve a small Python file | varies | revised code, static checks and review |
 
 Code is **checked statically only** (syntax and `ruff`): it is never run.
 Read it and its review notes before you accept it. Code works have no
@@ -129,16 +153,22 @@ model to write in it. Quotes stay in the language of their source (they
 must be exact), so a Russian report can quote English pages. If a
 section still comes back in another language, its step summary says so.
 
-Under **Workspace resources**, expand **Accepted inputs and steps** to
-see which skills, context and tools the chosen Format 2 pipeline uses.
-To add a skill or context, open it in **Library**. Choose a workspace.
-You can match a pipeline input and check the new copy's name before
-installing it. Only the copy gets that name. Return to the workspace
-and select the resource in **New task**. Changing the pipeline clears
-the selection. Check it again before saving.
+Use **Accepted inputs and steps** to check which steps see each resource.
 
-A new task is a **draft**: nothing runs yet. Check it, **Edit** it if
-needed, then press **Queue**.
+- **Use installed** shows workspace items and explains blocked choices.
+- **Browse compatible** lists matching [catalog](EXTENSION_CATALOG.md)
+  items. Installation shares a copy with the workspace. Select **Use in
+  this task** separately to attach it.
+- **Add my own** accepts a new resource or a library copy. Open **Set up
+  tools in another tab** for servers, plugins, containers and gateways.
+- Check **Before you save** for the destination, reviewer and resources.
+  Changing the pipeline keeps compatible selections. Detach highlighted
+  items or switch back. Escape asks before discarding changes.
+
+**Save draft** saves without running. Use **Edit** to adjust attachments,
+text and model within the pinned version. **Queue** starts execution.
+If a task waits, check the reason and elapsed time. Copy the task number
+for an admin if needed.
 
 ```mermaid
 stateDiagram-v2
@@ -146,7 +176,8 @@ stateDiagram-v2
     draft --> queued: Queue
     queued --> running: the worker starts
     running --> in_review: the work is written
-    running --> failed: a step failed
+    running --> failed: preparation, execution or assembly failed
+    running --> queued: retry after interruption
     in_review --> done: Accept
     in_review --> queued: Reject (with a comment)
     queued --> cancelled: Cancel
@@ -157,14 +188,17 @@ stateDiagram-v2
 | Status | Meaning |
 |---|---|
 | Draft | Created, not started. Can be edited. |
-| Queued | Waiting for the worker (one task at a time on a small GPU). |
+| Queued | Waiting for a compatible worker and capacity. The task shows the latest known reason. |
 | Running | The worker is doing the steps. The page updates every 3 seconds. |
 | In review | The work is ready; the reviewer decides. |
 | Done | Accepted. Can be published. |
-| Failed | A step could not finish. The steps show where it stopped. |
+| Failed | Check the task reason and any failed step. **Copy to draft** carries over text and selections. Check the current version and replace unavailable choices. |
 | Cancelled | Stopped by a person. Cannot be started again. |
 
-A running task cannot be deleted: cancel it first.
+Cancel a running task before deleting it. A published task links to its publication.
+For failed tasks, use **Copy to draft** and check the inputs before queueing again.
+If the pipeline changed during creation, refresh the plan and check
+attachments. Your input stays in the form. A headings plugin needs a line starting with `#`.
 
 ### Watching a task
 
@@ -200,8 +234,12 @@ reviewer, the owner, editors and reviewers.
   The last steps run again with your comment; the new steps appear under
   *Revision after a rejected review*.
 
-All reviews stay listed with name, date and comment. The owner and
-editors can change the reviewer in the task header until the task is done.
+Read the numbered revision before deciding. **Result history** shows
+earlier texts and their own quotes. Only **Latest** can be reviewed. If
+another tab has already changed the result, read the new text before
+trying again. An unavailable file blocks decisions. Contact an administrator.
+The owner and editors can change or clear an open assignment. A departing
+member loses open assignments. Previous decisions stay in the review list.
 
 ## Publishing and the feed
 
@@ -242,7 +280,11 @@ least three main headings are present. Click the publisher for more works.
   models that reason before they answer, like `deepseek-r1`), **tokens
   to think** (thinking classes only, empty = 1024) and **max output
   tokens** (the model's own limit, empty = none).
-- **Providers**: where models run. Only `ollama` works today.
+- **Providers**: where models run. Choose Ollama, OpenAI-compatible Chat Completions or Anthropic Messages. Credential IDs refer to Control configuration. **Edit** changes a provider.
+  A blank reference keeps the existing one. Use the removal checkbox to clear it.
+- **Workers** shows capacity and placement. Follow **Check worker assignment**
+  on a queued task to filter by ID. Resume only after checking the reason
+  for a pause. Model RAM and VRAM requirements apply to worker inference.
 - **Pipelines**: every pipeline and its versions (built-in or uploaded,
   how many tasks use each); click a version to read its YAML. **Upload
   pipeline**: a new version or a new pipeline from a YAML file; **Check**
@@ -257,14 +299,15 @@ The first admin is made on the server: `autolab create-admin <user_id>`.
 
 ## Known limits (now)
 
-- One small local model: a research task takes 3-4 minutes, a deep research up to 40.
+- Times above are examples from a small local model. Worker pool limits,
+  provider quotas, network speed and the model affect completion time.
 - `opinion_survey`, `study_notes` and `creative_writing` have no file
   yet (planned).
-- Generated code is never run (a sandbox is planned).
+- Model-generated code is checked statically. Only the owner can submit code for a workspace container.
 - English only (all texts are ready for translation).
 - No user search, no list of admins.
 - Progress is polled every 3 seconds (no live push yet).
 - No password reset or email confirmation.
-- The test server has no HTTPS and is reachable only on the home network.
+- Use HTTPS or localhost for credentials. See [deployment](../DEPLOY.md).
 
 Ideas for later: `BACKLOG.md`.

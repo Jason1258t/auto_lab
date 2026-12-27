@@ -55,6 +55,7 @@ export function TaskGuide({ heading, context, hasTitle, hasInput }: {
   function tip() {
     const { pipeline } = context
     if (!context.editing && context.missing && !context.loading) return t(context.missing)
+    if (!pipeline && !context.editing) return t('draft.select')
     if (!hasInput) {
       switch (pipeline) {
         case 'refactor': return t('taskGuide.refactor')
@@ -96,7 +97,7 @@ export function TaskGuide({ heading, context, hasTitle, hasInput }: {
           <ChevronRight aria-hidden="true" className="size-4 group-aria-expanded:rotate-90 motion-safe:transition-transform" />
         </button>
       </div>
-      <p className="text-sm text-muted-foreground">{t('task.beforeQueue')}</p>
+      <p className="text-sm text-muted-foreground">{t(context.editing ? 'draft.editHint' : 'task.beforeQueue')}</p>
       <p id={id} hidden={!open} aria-live="polite" className="border-l-2 border-primary bg-sky px-3 py-2 text-sm">
         {open && tip()}
       </p>

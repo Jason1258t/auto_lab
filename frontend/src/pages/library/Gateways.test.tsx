@@ -62,3 +62,14 @@ test('a private key, model selection and workspace access are separate actions',
   await card.findByRole('option', { name: 'Lab' })
   expect(linked).toBe(false)
 })
+
+test('key storage must be configured before the app asks for a key', async () => {
+  server.use(...signedIn,
+    http.get(API + '/gateways/storage', () => HttpResponse.json({ configured: false, secure_origin: true })),
+    http.get(API + '/gateways', () => HttpResponse.json([])),
+    http.get(API + '/gateways/endpoints', () => HttpResponse.json([])),
+  )
+  renderApp('/library?tab=gateways')
+  expect(await screen.findByText(/Key storage is not configured/)).toBeVisible()
+  expect(document.querySelector('input[type=password]')).toBeNull()
+})

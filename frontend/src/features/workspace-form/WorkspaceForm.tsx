@@ -27,16 +27,19 @@ function WorkspaceDialog(props: {
   submitLabel: string
   trigger: ReactElement
   initial: Values
-  save: (values: Values) => Promise<unknown>
+  setup?: boolean
+  save: (values: Values, setup: boolean) => Promise<unknown>
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [values, setValues] = useState(props.initial)
-  const mutation = useMutation({ mutationFn: props.save, onSuccess: () => setOpen(false) })
+  const [setup, setSetup] = useState(false)
+  const mutation = useMutation({ mutationFn: (values: Values) => props.save(values, setup), onSuccess: () => setOpen(false) })
 
   const onOpenChange = (next: boolean) => {
     if (next) {
       setValues(props.initial) // start from the saved values every time
+      setSetup(false)
       mutation.reset()
     }
     setOpen(next)
@@ -69,6 +72,12 @@ function WorkspaceDialog(props: {
             multiline
             required={false}
           />
+          {props.setup && (
+            <label className="flex items-start gap-2 rounded-lg bg-sky p-3">
+              <input type="checkbox" className="mt-1 accent-primary" checked={setup} onChange={(e) => setSetup(e.target.checked)} />
+              <span>{t('workspace.setup')}</span>
+            </label>
+          )}
           <FormError error={mutation.isError ? errorText(mutation.error) : null} />
           <DialogFooter>
             <Button type="submit" disabled={mutation.isPending}>
@@ -90,14 +99,15 @@ export function CreateWorkspaceButton({ secondary = false }: { secondary?: boole
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const save = async (values: Values) => {
+  const save = async (values: Values, setup: boolean) => {
     const created = await call(api.POST('/api/v1/workspaces', { body: body(values) }))
     queryClient.setQueryData(workspaceKeys.detail(created.id), created) // no "Loading…" on the new page
     await queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
-    void navigate(`/workspaces/${created.id}`)
+    void navigate(`/workspaces/${created.id}${setup ? '?tab=settings' : ''}`)
   }
   return (
     <WorkspaceDialog
+      setup
       title={t('workspace.createTitle')}
       submitLabel={t('workspace.create')}
       trigger={<Button variant={secondary ? 'outline' : 'default'}><FolderPlus />{t('workspace.create')}</Button>}
@@ -124,7 +134,7 @@ export function EditWorkspaceButton({ workspace }: { workspace: Workspace }) {
     <WorkspaceDialog
       title={t('workspace.editTitle')}
       submitLabel={t('workspace.save')}
-      trigger={<Button variant="outline">{t('workspace.edit')}</Button>}
+      trigger={<Button variant="outline">{t('workspace.rename')}</Button>}
       initial={{ name: workspace.name, description: workspace.description ?? '' }}
       save={save}
     />

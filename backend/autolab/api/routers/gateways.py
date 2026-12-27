@@ -12,7 +12,12 @@ from autolab.db.models import AccountGateway, Model, ModelProvider, WorkspaceGat
 from autolab.errors import AppError
 from autolab.gateway_store import GatewayStore
 from autolab.services import catalog, gateways
-from autolab.services.permissions import load_access, require_not_archived, require_task_editor
+from autolab.services.permissions import (
+    load_access,
+    lock_workspace,
+    require_not_archived,
+    require_task_editor,
+)
 
 router = APIRouter(prefix="/gateways", tags=["gateways"])
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -71,6 +76,21 @@ class EndpointOut(BaseModel):
     adapter: str
     base_url: str
     discover: bool
+
+
+class KeyStorageOut(BaseModel):
+    configured: bool
+    secure_origin: bool
+
+
+@router.get("/storage")
+async def storage(request: Request, _: CurrentPrincipal, settings: SettingsDep) -> KeyStorageOut:
+    try:
+        require_secure_origin(request)
+        secure = True
+    except AppError:
+        secure = False
+    return KeyStorageOut(configured=GatewayStore(settings).configured(), secure_origin=secure)
 
 
 @router.get("/endpoints")
@@ -172,6 +192,7 @@ async def attach(
 ) -> None:
     provider = await gateways.owned(db, principal.user.id, provider_id)
     access = await load_access(db, workspace_id, principal.user)
+    access = await lock_workspace(db, access)
     require_task_editor(access)
     require_not_archived(access)
     if not provider.secret_id:

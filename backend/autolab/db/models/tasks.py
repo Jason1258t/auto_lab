@@ -68,6 +68,11 @@ class Task(Base):
     model_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("models.id", ondelete="RESTRICT"))
     title: Mapped[str] = mapped_column(Text)
     input: Mapped[str] = mapped_column(Text)
+    interruptions: Mapped[int] = mapped_column(server_default=text("0"))
+    failure_code: Mapped[str | None] = mapped_column(Text)
+    failure_resource_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("workspace_resources.id", ondelete="SET NULL")
+    )
     # 'done' <=> an accepted row in task_reviews (kept in sync by services).
     status: Mapped[TaskStatus] = mapped_column(
         pg_enum(TaskStatus, "task_status"), server_default=text("'draft'")
@@ -80,9 +85,17 @@ class Task(Base):
     )
     created_at: Mapped[datetime] = created_at()
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
+        CheckConstraint("interruptions >= 0", name="tasks_interruptions_check"),
+        CheckConstraint(
+            "failure_code IN ('pipeline','preparation','plugin_input','plugin_failed',"
+            "'tool_busy','step','assembly','internal','interrupted',"
+            "'worker_timeout','frame_limit')",
+            name="tasks_failure_code_check",
+        ),
         UniqueConstraint("workspace_id", "id"),
         Index("tasks_workspace_created_idx", "workspace_id", text("created_at DESC")),
         # Partial indexes: the API repairs queued tasks, a reviewer looks for
@@ -177,6 +190,14 @@ class LlmResponse(Base):
     )
 
 
+class TaskFileDeletion(Base):
+    __tablename__ = "task_file_deletions"
+
+    task_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    include_work: Mapped[bool]
+    created_at: Mapped[datetime] = created_at()
+
+
 class LogDeletion(Base):
     """Outbox for the log cleanup worker. Filled by a DB trigger when an
     llm_calls row is deleted. No FK: the call row is already gone."""
@@ -203,7 +224,7 @@ class WorkspaceResource(Base):
         UniqueConstraint("workspace_id", "id"),
         UniqueConstraint("workspace_id", "name"),
         CheckConstraint(
-            "kind IN ('skill', 'context', 'mcp_search', 'mcp_context')",
+            "kind IN ('skill', 'context', 'mcp_search', 'mcp_context', 'plugin')",
             name="workspace_resources_kind_check",
         ),
         CheckConstraint(
@@ -312,4 +333,52 @@ class CommunityRelease(Base):
         CheckConstraint(
             "length(content) BETWEEN 1 AND 100000", name="community_releases_content_check"
         ),
+    )
+
+
+class WorkspaceMcpServer(Base):
+    """The resource owns the workspace, name and contract. Keep tokens in OpenBao."""
+
+    __tablename__ = "workspace_mcp_servers"
+    resource_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("workspace_resources.id", ondelete="RESTRICT"), primary_key=True
+    )
+    owner_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    endpoint: Mapped[str] = mapped_column(Text)
+    tool: Mapped[str] = mapped_column(Text)
+    secret_id: Mapped[str | None] = mapped_column(Text, unique=True)
+    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_response_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        CheckConstraint("endpoint LIKE 'https://%'", name="workspace_mcp_servers_endpoint_check"),
+        CheckConstraint("length(tool) BETWEEN 1 AND 128", name="workspace_mcp_servers_tool_check"),
+    )
+
+
+class WorkspaceContainer(Base):
+    """The owner can deploy code or use an approved image. Only the cloud host runs it."""
+
+    __tablename__ = "workspace_containers"
+    resource_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("workspace_resources.id", ondelete="CASCADE"), primary_key=True
+    )
+    owner_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    image_id: Mapped[str] = mapped_column(Text)
+    source: Mapped[str | None] = mapped_column(Text)
+    enabled: Mapped[bool] = mapped_column(server_default=text("false"))
+    generation: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
+
+    __table_args__ = (
+        CheckConstraint(
+            "image_id ~ '^sha256:[0-9a-f]{64}$'", name="workspace_containers_image_id_check"
+        ),
+        CheckConstraint(
+            "length(source) BETWEEN 1 AND 65536", name="workspace_containers_source_check"
+        ),
+        CheckConstraint("generation >= 0", name="workspace_containers_generation_check"),
     )

@@ -2,6 +2,8 @@ import { ChevronRight, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Link, useSearchParams } from 'react-router'
+
 import { pageSize, useOperations, type Operations } from '@/entities/admin'
 import { ApiError, errorText } from '@/shared/api'
 import { formatDuration } from '@/shared/lib/format'
@@ -71,8 +73,13 @@ export function WorkersPanel() {
   const { t, i18n } = useTranslation()
   const [offset, setOffset] = useState(0)
   const [recent, setRecent] = useState(false)
-  const [input, setInput] = useState('')
-  const [taskId, setTaskId] = useState<number>()
+  const [params, setParams] = useSearchParams()
+  const number = Number(params.get('task'))
+  const taskId = Number.isSafeInteger(number) && number > 0 ? number : undefined
+  const [input, setInput] = useState(taskId ? String(taskId) : '')
+  function setTaskId(id?: number) {
+    setParams({ tab: 'workers', ...(id ? { task: String(id) } : {}) }, { replace: true })
+  }
   const query = useOperations(recent, offset, taskId)
   const denied = query.error instanceof ApiError && [401, 403].includes(query.error.status)
   const data = denied ? undefined : query.data
@@ -93,6 +100,7 @@ export function WorkersPanel() {
       {query.isError && <FormError error={errorText(query.error)} />}
       {stale && data && <p role="alert" className="text-destructive">{t('ops.stale')}</p>}
       {data && <>
+        {taskId && <Link className="text-link w-fit" to={'/tasks/' + taskId}>{t('ops.back', { id: taskId })}</Link>}
         <Workers workers={data.workers} stale={stale} />
         <Card>
           <CardHeader>

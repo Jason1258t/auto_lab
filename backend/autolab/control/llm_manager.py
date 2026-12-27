@@ -1,5 +1,6 @@
 """The backend records each attempt and owns all hosted model credentials."""
 
+import asyncio
 import json
 import logging
 from collections.abc import Callable
@@ -104,7 +105,21 @@ class LlmManager:
             while True:
                 if lease:
                     await lease.wait_for_quota()
-                result = await self._run(model_id, job)
+                if lease and lease.slot:
+                    lease.waiting_for_quota = True
+                    try:
+                        await lease.slot.acquire()
+                    finally:
+                        lease.waiting_for_quota = False
+                try:
+                    if lease:
+                        lease.calling = True
+                    result = await self._run(model_id, job)
+                finally:
+                    if lease:
+                        lease.calling = False
+                        if lease.slot:
+                            lease.slot.release()
                 if result is not None:
                     return result
         except (TaskCancelled, LlmCallFailed, Disconnected):
@@ -116,10 +131,40 @@ class LlmManager:
 
     async def _set_status(self, call_id: int, status: LlmCallStatus, **values: Any) -> None:
         async with self.session_factory() as db:
-            await db.execute(
-                update(LlmCall).where(LlmCall.id == call_id).values(status=status, **values)
+            result = await db.execute(
+                update(LlmCall)
+                .where(
+                    LlmCall.id == call_id,
+                    LlmCall.status.in_([LlmCallStatus.QUEUED, LlmCallStatus.RUNNING]),
+                )
+                .values(status=status, **values)
             )
+            if status == LlmCallStatus.RUNNING and not result.rowcount:
+                raise TaskCancelled
             await db.commit()
+
+    async def _generate(self, adapter, request, lease):
+        if lease is None or lease.worker_api:
+            return await adapter.generate(request)
+
+        async def send():
+            timeout = request.timeout_seconds or (
+                self.settings.llm_timeout_seconds if self.settings else 300
+            )
+            try:
+                async with asyncio.timeout(timeout + 15):
+                    return await adapter.generate(request)
+            except TimeoutError:
+                raise GatewayError("Model deadline expired") from None
+
+        # The provider may still be working after the caller stops waiting.
+        # Keep the attempt in its provider budget, discard any late result.
+        pending = asyncio.create_task(send())
+        try:
+            return await asyncio.shield(pending)
+        except asyncio.CancelledError:
+            lease.retain_request(pending)
+            raise
 
     async def _run(self, model_id: int, job: _Job) -> CallResult | None:
         async with self.session_factory() as db:
@@ -234,7 +279,7 @@ class LlmManager:
         await self.log_store.create(job.call_id, request.as_log())
 
         try:
-            result = await adapter.generate(request)
+            result = await self._generate(adapter, request, job.lease)
             # Never persist an upstream response that echoes a personal credential.
             if key and (key in result.text or json.dumps(key)[1:-1] in json.dumps(result.raw)):
                 raise GatewayError("unsafe gateway response")
@@ -252,11 +297,18 @@ class LlmManager:
             raise LlmCallFailed("The model did not answer") from exc
 
         self.speeds[model_id].learn(result)
-        await self.log_store.add_response(job.call_id, {"text": result.text, "raw": result.raw})
         data, valid = parse_answer(result.text, job.schema)
         async with self.session_factory() as db:
-            if job.lease:
-                await job.lease.verify(db)
+            if job.lease and await job.lease.verify(db) == TaskStatus.CANCELLED:
+                raise TaskCancelled
+            if (
+                not job.lease
+                and await db.scalar(
+                    select(Task.status).where(Task.id == job.task_id).with_for_update()
+                )
+                != TaskStatus.RUNNING
+            ):
+                raise TaskCancelled
             # The response row and status 'done' together (schema_design.md,
             # "Normalization": done <=> a response row exists).
             db.add(
@@ -274,6 +326,10 @@ class LlmManager:
                 .values(status=LlmCallStatus.DONE, finished_at=datetime.now(UTC))
             )
             await db.commit()
+        try:
+            await self.log_store.add_response(job.call_id, {"text": result.text, "raw": result.raw})
+        except Exception:
+            log.exception("Could not save response log for call %s", job.call_id)
         return CallResult(job.call_id, result.text, data, result.finish_reason)
 
 

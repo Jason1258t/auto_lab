@@ -682,3 +682,249 @@ async def test_worker_side_compatible_api(
         assert adapter.requests[0].secret_id is None
     finally:
         await control.http.aclose()
+
+
+async def test_cancel_stalled_worker_without_event(
+    pool, broker, start_workers, settings, monkeypatch
+):
+    """Real JetStream and socket. Telemetry continues but no step reply or cancel event."""
+    import asyncio
+
+    from autolab.dispatch import Dispatcher
+    from autolab.recovery import cancel_steps
+    from autolab.worker.main import Channel
+    from tests.test_control import registration
+
+    workers, _, release, _, sessions, ids = pool
+    control = workers[0]
+    stalled = asyncio.Event()
+    real = Channel.execute
+
+    async def execute(channel):
+        if channel.settings.worker_id != "worker0":
+            return await real(channel)
+        await channel.receive()
+        stalled.set()
+        while True:
+            await channel.socket.send(json.dumps({"stats": registration("worker0")["stats"]}))
+            await asyncio.sleep(0.05)
+
+    monkeypatch.setattr(Channel, "execute", execute)
+    await start_workers(control, 2)
+    control.registry.peers["worker0"].stats.cpu_percent = 0
+    control.registry.peers["worker1"].stats.cpu_percent = 100
+    sub = await broker.js.pull_subscribe_bind(stream=broker.jobs, consumer="default")
+
+    async def deliver(tid):
+        await Dispatcher().publish_queued(sessions, broker, settings, tid)
+        (msg,) = await sub.fetch(1, timeout=1)
+        await control.handle(broker, msg)
+
+    async with asyncio.timeout(7):
+        first = asyncio.create_task(deliver(ids[0]))
+        try:
+            await stalled.wait()
+            async with sessions() as db:
+                task = await db.get(Task, ids[0], with_for_update=True)
+                await cancel_steps(db, task.id)
+                task.status = TaskStatus.CANCELLED
+                await db.commit()
+            await asyncio.wait_for(first, 3.5)
+            assert not control.registry.active
+            release.set()
+            await deliver(ids[1])
+            async with sessions() as db:
+                assert (await db.get(TaskStep, (ids[0], 0))).status == TaskStepStatus.PENDING
+                assert (await db.get(Task, ids[1])).status == TaskStatus.IN_REVIEW
+        finally:
+            first.cancel()
+            await asyncio.gather(first, return_exceptions=True)
+
+
+async def test_repeated_loss_stops_requeue(setup, db):
+    worker, _, tid = await setup([PLAN_STEP], lambda _: QUERIES)
+    for count in range(1, 4):
+        assert await claim_next_task(db) == tid
+        await recover_tasks(db, timeout_task=tid)
+        task = await db.get(Task, tid, populate_existing=True)
+        assert task.interruptions == count
+    assert task.status == TaskStatus.FAILED and task.failure_code == "worker_timeout"
+    assert await claim_next_task(db) is None
+    await worker.http.aclose()
+
+
+async def test_missing_pipeline_has_failure_before_first_step(setup, db):
+    worker, _, tid = await setup([PLAN_STEP], lambda _: QUERIES)
+    task = await db.get(Task, tid)
+    version = await db.get(PipelineVersion, task.pipeline_version_id)
+    Path(version.file_path).unlink()
+    await worker.run_once()
+    await db.refresh(task)
+    assert task.failure_code == "pipeline" and task.status == TaskStatus.FAILED
+    await worker.http.aclose()
+
+
+async def test_delete_uses_current_state_in_both_commit_orders(pool):
+    from autolab.db.models import User
+    from autolab.errors import AppError
+    from autolab.services import tasks
+
+    _, _, _, _, sessions, ids = pool
+    async with sessions() as reader, sessions() as writer:
+        owner = User(email="race@example.test", username="test-race", display_name="Owner")
+        reader.add(owner)
+        await reader.flush()
+        task = await reader.get(Task, ids[0])
+        ws = await reader.get(Workspace, task.workspace_id)
+        ws.owner_id = owner.id
+        await reader.commit()
+        try:
+            view, access = await tasks.load_task(reader, ids[0], owner)
+            assert await claim_next_task(writer) == ids[0]
+            with pytest.raises(AppError) as conflict:
+                await tasks.delete_task(reader, view, access)
+            assert conflict.value.code == "task_running"
+            await reader.commit()
+            view, access = await tasks.load_task(reader, ids[1], owner)
+            await tasks.delete_task(reader, view, access)
+            assert await claim_next_task(writer) is None
+        finally:
+            await reader.delete(owner)
+            await reader.commit()
+
+
+async def test_shared_provider_slot_only_during_calls(pool, broker, start_workers, settings):
+    import asyncio
+
+    from autolab.config import GatewayLimit
+    from autolab.control.scheduler import Registry
+    from autolab.dispatch import Dispatcher
+
+    workers, _, release, seen, sessions, ids = pool
+    control = workers[0]
+    settings.pool_limits = {"default": 2}
+    settings.gateway_limits = {1: GatewayLimit(concurrent=1)}
+    control.registry = Registry(settings)
+    await start_workers(control, 2)
+    sub = await broker.js.pull_subscribe_bind(stream=broker.jobs, consumer="default")
+    for tid in ids:
+        await Dispatcher().publish_queued(sessions, broker, settings, tid)
+    # Both tasks reach their first question before either may start a model call.
+    first = asyncio.Event()
+    real = control.llm.call
+
+    async def synchronized(**kwargs):
+        if not first.is_set():
+            first.set()
+            while len(control.registry.active) < 2:
+                await asyncio.sleep(0.01)
+        return await real(**kwargs)
+
+    control.llm.call = synchronized
+    async with asyncio.timeout(7), asyncio.TaskGroup() as jobs:
+        for _ in ids:
+            (msg,) = await sub.fetch(1, timeout=1)
+            jobs.create_task(control.handle(broker, msg))
+        while not seen or not any(a.waiting_for_quota for a in control.registry.active.values()):
+            await asyncio.sleep(0.01)
+        assert len(seen) == 1 and control.registry.occupied(1) == 1
+        release.set()
+    assert len(seen) == 2 and control.registry.occupied(1) == 0
+
+
+async def test_cancel_during_hosted_generation_keeps_only_provider_slot(
+    pool, broker, start_workers, settings
+):
+    import asyncio
+
+    from autolab.config import GatewayLimit
+    from autolab.control.scheduler import Registry
+    from autolab.dispatch import Dispatcher
+    from autolab.recovery import cancel_steps
+
+    workers, _, release, seen, sessions, ids = pool
+    control = workers[0]
+    settings.gateway_limits = {1: GatewayLimit(concurrent=1)}
+    control.registry = Registry(settings)
+    await start_workers(control, 1)
+    sub = await broker.js.pull_subscribe_bind(stream=broker.jobs, consumer="default")
+    await Dispatcher().publish_queued(sessions, broker, settings, ids[0])
+    (msg,) = await sub.fetch(1, timeout=1)
+    async with asyncio.timeout(6), asyncio.TaskGroup() as jobs:
+        handle = jobs.create_task(control.handle(broker, msg))
+        while not seen:
+            await asyncio.sleep(0.01)
+        async with sessions() as db:
+            task = await db.get(Task, ids[0], with_for_update=True)
+            task.status = TaskStatus.CANCELLED
+            await cancel_steps(db, task.id)
+            await db.commit()
+        await handle
+        assert not control.registry.active and control.registry.occupied(1) == 1
+        release.set()
+        while control.registry.occupied(1):
+            await asyncio.sleep(0.01)
+        async with sessions() as db:
+            call = await db.scalar(select(LlmCall).where(LlmCall.task_id == ids[0]))
+            assert call.status == LlmCallStatus.CANCELLED
+            assert await db.get(LlmResponse, call.id) is None
+            assert (await control.log_store.get(call.id))["response"] is None
+
+
+@pytest.mark.parametrize("archive_first", [True, False])
+@pytest.mark.parametrize("reject", [True, False], ids=["reject", "queue"])
+async def test_archive_serializes_with_queue(pool, archive_first, reject, settings, tmp_path):
+    """Both requests read the original workspace. Whichever locks it first wins."""
+    import asyncio
+
+    from autolab.db.models import User, Work, WorkRevision
+    from autolab.db.models.enums import ReviewResult
+    from autolab.errors import AppError
+    from autolab.services import reviews, tasks, workspaces
+    from autolab.services.permissions import lock_workspace
+
+    async def submit(db, view, access):
+        if reject:
+            return await reviews.add_review(
+                db, settings, view, access, ReviewResult.REJECTED, "Revise", 1
+            )
+        return await tasks.queue(db, view, access)
+
+    _, _, _, _, sessions, ids = pool
+    async with sessions() as left, sessions() as right:
+        owner = User(email="archive@example.test", username="archive", display_name="Owner")
+        left.add(owner)
+        await left.flush()
+        task = await left.get(Task, ids[0])
+        task.status = TaskStatus.IN_REVIEW if reject else TaskStatus.DRAFT
+        if reject:
+            path = tmp_path / "revision.md"
+            path.write_text("Ready for review")
+            left.add(Work(task_id=task.id))
+            await left.flush()
+            left.add(WorkRevision(task_id=task.id, revision=1, file_path=str(path)))
+        (await left.get(Task, ids[1])).status = TaskStatus.DRAFT
+        ws = await left.get(Workspace, task.workspace_id)
+        ws.owner_id = owner.id
+        await left.commit()
+        try:
+            view, access = await tasks.load_task(left, ids[0], owner)
+            other, second = await tasks.load_task(right, ids[0], await right.get(User, owner.id))
+            await lock_workspace(left, access)
+            contender = asyncio.create_task(
+                submit(right, other, second) if archive_first else workspaces.archive(right, second)
+            )
+            await asyncio.sleep(0.02)
+            assert not contender.done()
+            if archive_first:
+                await workspaces.archive(left, access)
+            else:
+                await submit(left, view, access)
+            with pytest.raises(AppError) as error:
+                await asyncio.wait_for(contender, 2)
+            assert error.value.code == ("workspace_archived" if archive_first else "workspace_busy")
+        finally:
+            await right.rollback()
+            await left.execute(delete(Task).where(Task.id == ids[0]))
+            await left.delete(owner)
+            await left.commit()

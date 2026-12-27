@@ -14,9 +14,25 @@ npm run api:types  # after a backend API change (needs uv in the repo root)
 [Design system and interaction rules](DESIGN.md) cover the theme tokens,
 reading layout, task controls and browser checks.
 
-The signed-in `/library` page separates Personal, Workspace and Community.
+The signed-in `/library` page separates Personal, Catalog, Workspace,
+Gateways and Community. The [extension catalog](../docs/EXTENSION_CATALOG.md)
+uses static reviewed data and the existing workspace APIs.
 See [resources and privacy](../docs/EXTENSIONS.md). The task form only
 sends explicitly selected workspace resource IDs.
+
+## Task contract
+
+Follow [task lifecycle](../docs/TASK_LIFECYCLE.md). Task detail provides
+allowed actions. Work queries include the revision. Render review controls
+only for the matching current result. The preview and create requests
+carry the selected pipeline version. When editing a draft, preview with
+`draft_id` and the pinned `pipeline_version_id`. Send `resource_ids` on PATCH
+only for a changed selection. An empty list clears optional items.
+A catalog suggestion requires explicit selection. Keep incompatible choices
+visible until the user removes them or changes back. Save draft and Queue
+are separate actions. Keep unsaved prompts in memory only.
+
+Routes for tasks, workspaces, the library, admin and publications load on demand.
 
 ## Structure: Feature-Sliced Design, light version
 
@@ -36,8 +52,8 @@ What is where (2026-10-07):
 |---|---|
 | pages | `home`, `library`, `login`, `signup`, `workspaces`, `workspace`, `task`, `work`, `feed`, `publication`, `publisher`, `admin`, `not-found` |
 | widgets | `app-header`, `auth-layout`, `workspace-tasks`, `workspace-works`, `workspace-files`, `workspace-members`, `workspace-activity` |
-| features | `auth`, `theme-toggle`, `workspace-form`, `workspace-actions`, `member-add`, `member-manage`, `file-upload`, `file-actions`, `task-form`, `task-actions`, `task-review`, `publish-work`, `remove-publication`, `admin-models`, `admin-providers`, `admin-admins`, `admin-workers` |
-| entities | `session`, `workspace`, `member`, `file`, `task`, `call`, `work`, `review`, `publication`, `catalog`, `activity`, `admin` |
+| features | `auth`, `theme-toggle`, `workspace-form`, `workspace-actions`, `member-add`, `member-manage`, `file-upload`, `file-actions`, `task-form`, `workspace-resources`, `gateways`, `task-actions`, `task-review`, `publish-work`, `remove-publication`, `admin-models`, `admin-providers`, `admin-admins`, `admin-workers` |
+| entities | `session`, `workspace`, `library`, `member`, `file`, `task`, `call`, `work`, `review`, `publication`, `catalog`, `activity`, `admin` |
 
 Routes (`app/routes/AppRoutes.tsx`): login needed for `/workspaces`, `/library`, `/tasks/:id`,
 `/admin`; open to everyone for `/`, `/labs`, `/workspaces/:id`, `/works/:id`, `/feed`,

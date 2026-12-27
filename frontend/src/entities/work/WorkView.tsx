@@ -8,7 +8,7 @@ import { Alert, AlertDescription, Button, Card, CardContent, CardHeader, CardTit
 import { unsourcedCount, type Source, type Work } from './model'
 
 /** Every source with the exact quotes taken from it (the evidence chain:
- *  works → work_sources → quotes). */
+ *  works → work_revisions → work_sources → quotes). */
 function Evidence({ sources }: { sources: Source[] }) {
   const { t } = useTranslation()
   return (

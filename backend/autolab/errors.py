@@ -45,6 +45,10 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
         # Invalid inputs may contain credentials, including malformed request bodies.
+        if "/cloud/containers" in request.url.path:
+            return error_response(422, "validation_error", "Check the container settings")
+        if "/cloud/servers" in request.url.path:
+            return error_response(422, "validation_error", "Check the MCP server settings")
         if request.url.path.startswith("/api/v1/gateways"):
             return error_response(422, "validation_error", "Check the gateway settings")
         return error_response(422, "validation_error", "Invalid request", exc.errors())

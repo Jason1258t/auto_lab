@@ -28,6 +28,7 @@ export function useTaskModel(workspaceId: number, initial?: Selection) {
   return {
     selection,
     label: selected?.name,
+    provider: providers.get(providerId),
     changed,
     loading: catalog.isPending,
     empty: catalog.isSuccess && !available.length,

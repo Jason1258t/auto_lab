@@ -125,6 +125,11 @@ async def test_queue_and_recorded_explanation(monitor, client, admin, db, catalo
         assert "private-" not in response.text and "token" not in response.text
         return response.json()
 
+    from autolab.dispatch import Dispatcher
+
+    observer = Dispatcher()
+    observer.broker = broker
+    assert await observer.wait_reason(task.id) == "no_workers"
     missing = (await read())["tasks"][0]
     assert missing["delivery"] == "missing"
     assert missing["placement"]["blocker"] == "no_workers"
@@ -181,6 +186,8 @@ def test_rejections_do_not_change_capacity(settings):
     registry.peers["alpha"].stats.ram_mb = 3000
     first = registry.reserve("default", 5, model, "openai_compatible")
     assert first.placement.criterion == "only"
+    assert registry.occupied(1) == 0
+    first.calling = True
     assert explain().blocker == "concurrency"
     assert first.window.try_start()
     registry.release(first)
@@ -214,3 +221,36 @@ def test_ties_and_local_capabilities(settings):
     model.name = "missing"
     report = compare(registry, "default", model, "ollama", keyed=False)
     assert report.candidates[1].reason == "model"
+
+
+async def test_workspace_module_catalog(client, make_user, settings, monitor):
+    from autolab.config import ModuleSettings
+    from tests.test_tasks import add_member, workspace
+
+    owner = await make_user("owner")
+    member = await make_user("member")
+    ws = await workspace(client, owner)
+    url = f"/api/v1/workspaces/{ws}/modules"
+    await add_member(client, ws, owner, member)
+    settings.mcp_modules = {
+        alias: ModuleSettings(
+            url="https://private.example/mcp",
+            token="private-token",
+            tool="papers.search",
+            kind="mcp_search",
+            workspaces=[allowed],
+        )
+        for alias, allowed in [("papers", ws), ("private-alias", ws + 1)]
+    }
+    assert (await client.get(url)).status_code == 401
+    assert (await client.get(url, headers=member.headers)).status_code == 403
+    response = await client.get(url, headers=owner.headers)
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {
+        "modules": [{"alias": "papers", "tool": "papers.search", "kind": "mcp_search"}]
+    }
+    resource = {"name": "Search", "kind": "mcp_search", "content": "private-alias"}
+    install = f"/api/v1/workspaces/{ws}/resources"
+    assert (await client.post(install, headers=owner.headers, json=resource)).status_code == 422
+    settings.mcp_modules["private-alias"].public = True
+    assert (await client.post(install, headers=owner.headers, json=resource)).status_code == 201

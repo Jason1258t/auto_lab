@@ -21,6 +21,7 @@ export function WorkspaceFiles({ workspace }: { workspace: Workspace }) {
         <CardTitle>{t('files.title')}</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
+        <p className="text-sm text-muted-foreground">{t('files.contextHint')}</p>
         {canEdit && <UploadFileButton workspaceId={workspace.id} />}
         {files.isPending && <p className="text-muted-foreground">{t('common.loading')}</p>}
         {files.isError && <FormError error={errorText(files.error)} onRetry={() => void files.refetch()} />}

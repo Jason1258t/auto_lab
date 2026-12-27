@@ -11,7 +11,7 @@ from autolab.db.models.enums import TaskStatus, TaskStepStatus
 class ResourceIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    kind: Literal["skill", "context", "mcp_search", "mcp_context"]
+    kind: Literal["skill", "context", "mcp_search", "mcp_context", "plugin"]
     name: str = Field(min_length=1, max_length=100)
     content: str = Field(min_length=1, max_length=8000)
 
@@ -36,6 +36,7 @@ class InputPreviewOut(BaseModel):
 
 
 class TaskIn(BaseModel):
+    pipeline_version_id: int | None = Field(default=None, ge=1)
     resource_ids: list[int] = Field(default_factory=list, max_length=12)
     title: str = Field(min_length=1, max_length=300)
     input: str = Field(min_length=1, max_length=20_000)
@@ -50,6 +51,7 @@ class TaskIn(BaseModel):
 class TaskUpdate(BaseModel):
     """Only the fields that are sent are changed."""
 
+    resource_ids: list[int] | None = Field(default=None, max_length=12)
     title: str | None = Field(default=None, min_length=1, max_length=300)
     input: str | None = Field(default=None, min_length=1, max_length=20_000)
     provider_id: int | None = None
@@ -99,6 +101,14 @@ class PlanStepOut(BaseModel):
 
 
 class TaskDetailOut(TaskOut):
+    allowed_actions: list[str]
+    blocked_actions: dict[str, str]
+    work_revision: int | None
+    publication_id: int | None
+    failure_code: str | None = None
+    failure_resource_id: int | None = None
+    wait_reason: str | None = None
+    queued_at: datetime | None = None
     provider_name: str | None = None
     model_name: str | None = None
     resources: list[ResourceOut] = Field(default_factory=list)

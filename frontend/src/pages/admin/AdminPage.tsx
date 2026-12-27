@@ -76,12 +76,13 @@ function ProvidersTab() {
         {providers.isError && <FormError error={errorText(providers.error)} />}
         <ul className="divide-y divide-border">
           {providers.data?.map((p) => (
-            <li key={p.id} className="grid py-3">
+            <li key={p.id} className="grid justify-items-start gap-2 py-3 wrap-anywhere">
               <span className="font-medium">{p.name}</span>
               <span className="text-sm text-muted-foreground">
                 {p.adapter}
                 {p.base_url && ` · ${p.base_url}`}
               </span>
+              <AddProviderButton provider={p} />
             </li>
           ))}
         </ul>

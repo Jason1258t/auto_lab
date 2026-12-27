@@ -19,9 +19,9 @@ class GatewayStore:
         self.settings = settings
         self.transport = transport
 
-    async def _request(self, method: str, ref: str | None, body: dict | None = None):
+    def _configuration(self) -> tuple[httpx.URL, str]:
         token_file = self.settings.gateway_token_file
-        if not token_file or not ref or not re.fullmatch("[a-f0-9]{32}", ref):
+        if not token_file:
             raise StoreError()
         try:
             root = httpx.URL(self.settings.gateway_store_url or "")
@@ -40,6 +40,22 @@ class GatewayStore:
             token = Path(token_file).read_text().strip()
             if not token:
                 raise StoreError()
+            return root, token
+        except (httpx.InvalidURL, ValueError, OSError):
+            raise StoreError() from None
+
+    def configured(self) -> bool:
+        try:
+            self._configuration()
+            return True
+        except StoreError:
+            return False
+
+    async def _request(self, method: str, ref: str | None, body: dict | None = None):
+        if not ref or not re.fullmatch("[a-f0-9]{32}", ref):
+            raise StoreError()
+        try:
+            root, token = self._configuration()
             section = "metadata" if method == "DELETE" else "data"
             url = root.join(f"/v1/secret/{section}/autolab/{ref}")
             async with httpx.AsyncClient(
@@ -79,3 +95,15 @@ class GatewayStore:
 
     async def erase(self, ref: str) -> None:
         await self._request("DELETE", ref)
+
+    async def write_module(self, ref: str, binding: dict, token: SecretStr) -> None:
+        await self._request("POST", ref, {"data": {**binding, "token": token.get_secret_value()}})
+
+    async def read_module(self, ref: str, binding: dict) -> SecretStr:
+        data = await self._request("GET", ref)
+        if not isinstance(data, dict):
+            raise StoreError()
+        token = data.pop("token", None)
+        if data != binding or not isinstance(token, str) or not token:
+            raise StoreError()
+        return SecretStr(token)

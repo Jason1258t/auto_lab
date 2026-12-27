@@ -1,16 +1,17 @@
 # Task delivery and personal gateways
 
 The [runtime](RUNTIME.md) and [container diagram](C4_CONTAINERS.md)
-describe the local source. Use migration 0015. The control service adds
-no tables or workspace permissions.
+describe the local source. Use migration 0019 and the [task contract](TASK_LIFECYCLE.md). See the [workspace cloud](EXTENSIONS.md#workspace-cloud)
+for tool permissions and MCP token bindings.
 
 ## Decision and scope
 
 JetStream keeps durable delivery and operational events. A private backend
 process, `autolab-control`, selects a worker for each job. Moving admission
 out of the broker lets us use a fresh memory sample and share a provider
-limit across models. PostgreSQL still owns tasks and evidence. Only the API
-and control service share that database, data files and the log store.
+limit across models. PostgreSQL still owns tasks and evidence. API and Control share the
+database, data files and log store. The optional [cloud host](CLOUD.md)
+needs read access to deployment rows and selected resource and workspace columns.
 Only control reads personal credentials from OpenBao.
 
 Workers are trusted computers that can read assigned task data, fetch
@@ -197,27 +198,33 @@ PROVIDER_POOLS={"1":"dedicated"}
 GATEWAY_LIMITS={"1":{"concurrent":1},"7":{"concurrent":2,"rpm":30}}
 ```
 
-- A worker runs one task. Control reserves a worker, pool slot and
-  provider slot together for the entire pipeline. A model never changes
-  during placement. Supply a registered worker for each pool.
+- A worker runs one task. The worker and pool slot stay reserved during
+  the run. Control checks provider saturation at admission, then shares
+  a semaphore per provider across pools. Each attempt takes a slot after
+  its quota wait. On cancellation a pending Control-side HTTP request
+  keeps its provider slot until reply or timeout. The worker becomes free
+  independently. A late reply cannot complete the cancelled call.
+  Fetch, search and waiting for RPM use no provider slot. The slot includes
+  call setup and recording. Supply a registered worker for each pool.
 - The worker sends CPU load and free RAM every five seconds. Linux
   cgroup v2 memory limits reduce reported RAM. Workers with endpoints
   can also report VRAM, the largest free amount on one GPU seen by `nvidia-smi`. Missing GPU telemetry cannot
   satisfy a positive VRAM requirement. Make the GPU utility and device
   visible in the container for those models. Set realistic catalog
   requirements for worker-side providers. Backend endpoints ignore
-  worker model memory requirements. CPU load ranks eligible workers, then free required GPU
+  worker model memory requirements. All tasks require `WORKER_MIN_RAM_MB`
+  (default 128 MiB) in addition to any local model RAM. CPU load ranks eligible workers, then free required GPU
   memory, free RAM and oldest assignment. Several processes on one host
   can report the same resources. Use a shared pool cap for that host.
 - A session expires after 20 seconds without a valid sample. The
   `workers` command shows the current sample, age, task, provider,
-  active assignments and rate delay through private NATS request/reply.
+  active calls and rate delay through private NATS request/reply.
   See [worker operations](#worker-operations) for the admin view.
 - `concurrent` is a hard provider cap. Optional `rpm` limits attempts
   in a rolling minute, including retries. Control restores recent starts
   from `llm_calls`. Hosted HTTP 429 pauses that provider according to
   `Retry-After` (default 60 seconds, maximum one day). This extra delay
-  lives in memory. An active task waiting to retry still uses its slots.
+  lives in memory. An active task waiting to retry keeps its worker and pool slot.
   Quotas are per provider ID. Usage outside this installation or via
   another gateway for the same key is unknown.
 - Drain jobs and restart API and control together when changing pools.
@@ -238,7 +245,7 @@ suppresses duplicate outstanding jobs. The stream rejects writes over
 
 Control checks the ID, run, route and queued state under a row lock.
 It acknowledges stale jobs. When the task does not fit, control requests
-redelivery after five seconds. JetStream counts delayed jobs as unacked,
+redelivery after 2, 4, 8, 16 and then 30 seconds. A locked task retries after two seconds. JetStream counts delayed jobs as unacked,
 so the consumer has no pending cap. Control bounds active work separately.
 The `queues` command distinguishes unacked deliveries from pool capacity.
 A large incompatible backlog can cause repeated checks.
@@ -251,6 +258,20 @@ outputs survive. Replies must match the current socket and random turn.
 Control verifies the task start before accepting step writes. An external
 call can still repeat after an interruption. Cancellation cannot recall
 sent requests. Each WebSocket frame is limited to 32 MiB.
+
+Control checks DB status and the start timestamp every second, even
+without cancel events. An interrupted conversation closes before another
+assignment. Heartbeats cannot extend a turn. `WORKER_TURN_TIMEOUT_SECONDS`
+defaults to 300. Worker-side generation gets at least its request deadline
+plus 15 seconds. `WORKER_MAX_INTERRUPTIONS` defaults to three per review
+cycle. Set the same value on API and Control. Capacity deferrals do not
+count as interruptions. The final loss ends the task with `interrupted`
+or `worker_timeout`. Already submitted external work can still finish.
+
+Assignments carry referenced outputs and the URLs or queries needed to
+skip duplicates. Dynamic templates can require the full output map.
+Control logs outbound frame sizes at debug level. Check the largest
+step and available memory when choosing a worker budget.
 
 Status events on `autolab_v1_events.<status>` carry task ID, status, time
 and optional pool, worker and run. Retention is 24 hours or 16 MiB. They
@@ -273,7 +294,8 @@ isolated tests and the course demo.
    They can send task data to the provider and spend your quota. The task
    selector shows the endpoint and gateway owner. Other workspaces and the
    public catalog cannot use the private model by ID.
-4. Disconnect a workspace to stop further use there. The gateway owner can
+4. Public release removes workspace grants. A private archive preserves them.
+   Disconnect a workspace to stop further use there. The gateway owner can
    withdraw a grant even after leaving. Replace a key without restarting
    workers. Removing it destroys all stored versions and clears grants.
    Revoke the upstream key separately. Previously submitted requests may
@@ -327,7 +349,8 @@ docker compose -f compose.server.yaml -f compose.gateways.yaml config -q
 docker compose -f compose.server.yaml -f compose.gateways.yaml up -d --build
 ```
 
-The API writes a random reference in PostgreSQL. OpenBao stores the key
+Workspace MCP tokens use the same policies. Their binding includes the
+workspace, resource, owner, endpoint, contract and tool. The API writes a random reference in PostgreSQL. OpenBao stores the key
 and the owner ID, provider ID, protocol and HTTPS root under that reference.
 Control checks the workspace grant and binding on every call. Missing
 configuration or access fails closed. Never log request bodies at a proxy.

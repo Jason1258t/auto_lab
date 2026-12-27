@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import shutil
 from pathlib import Path
 
 import httpx
@@ -14,11 +15,11 @@ from autolab.broker import Broker, connect, generation
 from autolab.config import Settings
 from autolab.control.llm_manager import LlmManager, SessionFactory
 from autolab.control.operations import Monitor
-from autolab.control.remote import Disconnected
+from autolab.control.remote import Disconnected, TurnTimeout
 from autolab.control.runner import TaskRunner, now
 from autolab.control.scheduler import Lease, Registry
 from autolab.control.sync import sync_pipelines
-from autolab.db.models import LogDeletion, Model, ModelProvider, Task
+from autolab.db.models import LogDeletion, Model, ModelProvider, Task, TaskFileDeletion
 from autolab.db.models.enums import TaskStatus
 from autolab.dispatch import Dispatcher
 from autolab.logstore import LogStore
@@ -74,6 +75,44 @@ async def clean_up_logs(db: AsyncSession, log_store: LogStore, batch: int = 500)
     return len(call_ids)
 
 
+def remove_files(root: Path, task_id: int, include_work: bool) -> None:
+    folders = [root / "tasks" / str(task_id)]
+    if include_work:
+        folders.append(root / "works" / "by-task" / str(task_id))
+        for legacy in (root / "works").glob(f"[0-9][0-9][0-9][0-9]/[0-9][0-9]/{task_id}.md"):
+            legacy.unlink(missing_ok=True)
+    for folder in folders:
+        try:
+            shutil.rmtree(folder)
+        except FileNotFoundError:
+            pass
+
+
+async def clean_up_files(db: AsyncSession, settings: Settings, batch: int = 50) -> int:
+    rows = await db.scalars(
+        select(TaskFileDeletion)
+        .order_by(TaskFileDeletion.created_at)
+        .limit(batch)
+        .with_for_update(skip_locked=True)
+    )
+    removed = 0
+    for row in rows:
+        if not await db.scalar(select(func.pg_try_advisory_xact_lock(row.task_id))):
+            continue
+        try:
+            await asyncio.to_thread(
+                remove_files, Path(settings.data_dir), row.task_id, row.include_work
+            )
+        except OSError:
+            log.exception("Task %s cleanup deferred", row.task_id)
+            row.created_at = now()
+            continue
+        await db.delete(row)
+        removed += 1
+    await db.commit()
+    return removed
+
+
 class Executor:
     def __init__(
         self,
@@ -97,7 +136,7 @@ class Executor:
 
     async def start(self) -> None:
         async with self.session_factory() as db:
-            requeued = await recover_tasks(db)
+            requeued = await recover_tasks(db, self.settings.worker_max_interruptions)
         async with self.session_factory() as db:
             # Negative keys are reserved for maintenance, positive keys for tasks.
             await db.execute(select(func.pg_advisory_xact_lock(-1)))
@@ -167,8 +206,9 @@ class Executor:
                         )
                         if not lease:
                             await db.rollback()
-                            self.registry.defer(msg.subject, "retry", 5)
-                            await msg.nak(delay=5)
+                            delay = min(30, 2 ** min(5, msg.metadata.num_delivered))
+                            self.registry.defer(msg.subject, "retry", delay)
+                            await msg.nak(delay=delay)
                             return
                         row.Task.status = TaskStatus.RUNNING
                         row.Task.started_at = lease.started_at = now()
@@ -177,18 +217,27 @@ class Executor:
                         self.registry.record(lease, model_id)
                         self.registry.deferrals.pop(msg.subject, None)
                     await self.execute(broker, lease, previous)
-        except Disconnected:
+        except Disconnected as exc:
             log.warning("worker lost during task %s", task_id)
             async with self.session_factory() as db:
-                await recover_tasks(db)
+                await recover_tasks(
+                    db,
+                    self.settings.worker_max_interruptions,
+                    task_id if isinstance(exc, TurnTimeout) else None,
+                )
             await Dispatcher().publish_queued(self.session_factory, broker, self.settings, task_id)
         finally:
             if lease:
+                # Do not expose an aborted conversation to the next task.
                 if lease.peer.in_step:
-                    # An aborted conversation cannot be reused for a different task.
                     lease.peer.closed.set()
-                    await lease.peer.socket.close()
                 self.registry.release(lease)
+                if lease.peer.in_step:
+                    try:
+                        async with asyncio.timeout(2):
+                            await lease.peer.socket.close()
+                    except TimeoutError:
+                        lease.peer.socket.transport.abort()
         await msg.ack_sync()
 
     async def execute(self, broker: Broker, lease: Lease, previous: str):
@@ -196,7 +245,29 @@ class Executor:
         meta = dict(pool=lease.peer.pool, worker=lease.peer.id, run=previous)
         log.info("worker %s: task %s started", lease.peer.id, task_id)
         await broker.event(task_id, TaskStatus.RUNNING, **meta)
-        await self.runner.run(task_id, lease)
+        run = asyncio.create_task(self.runner.run(task_id, lease))
+        try:
+            while not run.done():
+                done, _ = await asyncio.wait([run], timeout=1)
+                if done:
+                    break
+                async with self.session_factory() as db:
+                    current = await db.scalar(
+                        select(Task.status).where(
+                            Task.id == task_id, Task.started_at == lease.started_at
+                        )
+                    )
+                if current != TaskStatus.RUNNING:
+                    run.cancel()
+                    break
+                if lease.peer.closed.is_set():
+                    raise Disconnected
+            if run.done():
+                await run
+        finally:
+            if not run.done():
+                run.cancel()
+                await asyncio.gather(run, return_exceptions=True)
         async with self.session_factory() as db:
             status = await db.scalar(select(Task.status).where(Task.id == task_id))
         if status in {TaskStatus.IN_REVIEW, TaskStatus.FAILED, TaskStatus.CANCELLED}:
@@ -249,6 +320,16 @@ class Executor:
                 except Exception:
                     log.exception("delivery interrupted, retrying in 3 seconds")
                     await asyncio.sleep(3)
+
+    async def _cleanup_files_forever(self) -> None:
+        while True:
+            try:
+                async with self.session_factory() as db:
+                    count = await clean_up_files(db, self.settings)
+            except Exception:
+                log.exception("task file cleanup failed")
+                count = 0
+            await asyncio.sleep(0 if count == 50 else min(15, self.settings.log_cleanup_seconds))
 
     async def _cleanup_forever(self) -> None:
         while True:

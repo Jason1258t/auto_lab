@@ -432,6 +432,206 @@
     "title": "CatalogEntry",
     "type": "object"
    },
+   "CloudOverview": {
+    "properties": {
+     "deployments": {
+      "items": {
+       "$ref": "#/components/schemas/Deployment"
+      },
+      "title": "Deployments",
+      "type": "array"
+     },
+     "images": {
+      "items": {
+       "$ref": "#/components/schemas/Image"
+      },
+      "title": "Images",
+      "type": "array"
+     },
+     "online": {
+      "title": "Online",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "online",
+     "images",
+     "deployments"
+    ],
+    "title": "CloudOverview",
+    "type": "object"
+   },
+   "ContainerIn": {
+    "additionalProperties": false,
+    "properties": {
+     "image_id": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Image Id",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "mcp_search",
+       "mcp_context",
+       "plugin"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "manifest": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ContainerManifest"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "maxLength": 65536,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "tool": {
+      "anyOf": [
+       {
+        "pattern": "^[a-zA-Z0-9_.-]{1,128}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tool"
+     }
+    },
+    "required": [
+     "name",
+     "kind",
+     "image_id"
+    ],
+    "title": "ContainerIn",
+    "type": "object"
+   },
+   "ContainerManifest": {
+    "additionalProperties": false,
+    "properties": {
+     "input": {
+      "pattern": "^[a-zA-Z0-9_.-]{1,100}$",
+      "title": "Input",
+      "type": "string"
+     },
+     "max_chars": {
+      "maximum": 8000.0,
+      "minimum": 1.0,
+      "title": "Max Chars",
+      "type": "integer"
+     },
+     "version": {
+      "const": 2,
+      "default": 2,
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "input",
+     "max_chars"
+    ],
+    "title": "ContainerManifest",
+    "type": "object"
+   },
+   "Deployment": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "image_id": {
+      "title": "Image Id",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "mcp_search",
+       "mcp_context",
+       "plugin"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "manifest": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ContainerManifest"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "resource_id": {
+      "title": "Resource Id",
+      "type": "integer"
+     },
+     "state": {
+      "enum": [
+       "stopped",
+       "starting",
+       "running",
+       "ready",
+       "failed",
+       "offline",
+       "stopping",
+       "busy"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "tool": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tool"
+     }
+    },
+    "required": [
+     "name",
+     "kind",
+     "image_id",
+     "tool",
+     "manifest",
+     "resource_id",
+     "enabled",
+     "state"
+    ],
+    "title": "Deployment",
+    "type": "object"
+   },
    "EndpointOut": {
     "properties": {
      "adapter": {
@@ -733,6 +933,39 @@
     "title": "HTTPValidationError",
     "type": "object"
    },
+   "Image": {
+    "additionalProperties": false,
+    "properties": {
+     "image_id": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Image Id",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "python",
+       "plugin",
+       "mcp_search",
+       "mcp_context"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "image_id",
+     "kind"
+    ],
+    "title": "Image",
+    "type": "object"
+   },
    "InputPreviewOut": {
     "properties": {
      "format": {
@@ -855,6 +1088,24 @@
      "api_key"
     ],
     "title": "KeyIn",
+    "type": "object"
+   },
+   "KeyStorageOut": {
+    "properties": {
+     "configured": {
+      "title": "Configured",
+      "type": "boolean"
+     },
+     "secure_origin": {
+      "title": "Secure Origin",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "configured",
+     "secure_origin"
+    ],
+    "title": "KeyStorageOut",
     "type": "object"
    },
    "LlmCallStatus": {
@@ -1515,6 +1766,49 @@
      }
     },
     "title": "ModelUpdate",
+    "type": "object"
+   },
+   "ModuleCatalog": {
+    "properties": {
+     "modules": {
+      "items": {
+       "$ref": "#/components/schemas/ModuleOption"
+      },
+      "title": "Modules",
+      "type": "array"
+     }
+    },
+    "required": [
+     "modules"
+    ],
+    "title": "ModuleCatalog",
+    "type": "object"
+   },
+   "ModuleOption": {
+    "properties": {
+     "alias": {
+      "title": "Alias",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "mcp_search",
+       "mcp_context"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "tool": {
+      "title": "Tool",
+      "type": "string"
+     }
+    },
+    "required": [
+     "alias",
+     "kind",
+     "tool"
+    ],
+    "title": "ModuleOption",
     "type": "object"
    },
    "Operations": {
@@ -2420,7 +2714,8 @@
        "skill",
        "context",
        "mcp_search",
-       "mcp_context"
+       "mcp_context",
+       "plugin"
       ],
       "title": "Kind",
       "type": "string"
@@ -2457,7 +2752,8 @@
        "skill",
        "context",
        "mcp_search",
-       "mcp_context"
+       "mcp_context",
+       "plugin"
       ],
       "title": "Kind",
       "type": "string"
@@ -2494,9 +2790,15 @@
      },
      "result": {
       "$ref": "#/components/schemas/ReviewResult"
+     },
+     "revision": {
+      "minimum": 1.0,
+      "title": "Revision",
+      "type": "integer"
      }
     },
     "required": [
+     "revision",
      "result"
     ],
     "title": "ReviewIn",
@@ -2538,6 +2840,17 @@
       ],
       "title": "Reviewer Id"
      },
+     "revision": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Revision"
+     },
      "task_id": {
       "title": "Task Id",
       "type": "integer"
@@ -2546,6 +2859,7 @@
     "required": [
      "id",
      "task_id",
+     "revision",
      "reviewer_id",
      "result",
      "comment",
@@ -2561,6 +2875,121 @@
     ],
     "title": "ReviewResult",
     "type": "string"
+   },
+   "Sample": {
+    "properties": {
+     "text": {
+      "default": "",
+      "maxLength": 8000,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "title": "Sample",
+    "type": "object"
+   },
+   "ServerIn": {
+    "additionalProperties": false,
+    "properties": {
+     "endpoint": {
+      "maxLength": 2048,
+      "minLength": 1,
+      "title": "Endpoint",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "mcp_search",
+       "mcp_context"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "token": {
+      "anyOf": [
+       {
+        "format": "password",
+        "type": "string",
+        "writeOnly": true
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Token"
+     },
+     "tool": {
+      "pattern": "^[a-zA-Z0-9_.-]{1,128}$",
+      "title": "Tool",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "endpoint",
+     "kind",
+     "tool"
+    ],
+    "title": "ServerIn",
+    "type": "object"
+   },
+   "ServerOut": {
+    "properties": {
+     "endpoint": {
+      "title": "Endpoint",
+      "type": "string"
+     },
+     "has_token": {
+      "title": "Has Token",
+      "type": "boolean"
+     },
+     "last_attempt_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Attempt At"
+     },
+     "last_response_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Response At"
+     },
+     "resource_id": {
+      "title": "Resource Id",
+      "type": "integer"
+     },
+     "tool": {
+      "title": "Tool",
+      "type": "string"
+     }
+    },
+    "required": [
+     "resource_id",
+     "endpoint",
+     "tool",
+     "has_token"
+    ],
+    "title": "ServerOut",
+    "type": "object"
    },
    "SignupIn": {
     "properties": {
@@ -2673,8 +3102,35 @@
     "title": "Stats",
     "type": "object"
    },
+   "Switch": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "Switch",
+    "type": "object"
+   },
    "TaskDetailOut": {
     "properties": {
+     "allowed_actions": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Allowed Actions",
+      "type": "array"
+     },
+     "blocked_actions": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Blocked Actions",
+      "type": "object"
+     },
      "created_at": {
       "format": "date-time",
       "title": "Created At",
@@ -2690,6 +3146,28 @@
        }
       ],
       "title": "Created By"
+     },
+     "failure_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failure Code"
+     },
+     "failure_resource_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failure Resource Id"
      },
      "finished_at": {
       "anyOf": [
@@ -2760,6 +3238,29 @@
       ],
       "title": "Provider Name"
      },
+     "publication_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Publication Id"
+     },
+     "queued_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Queued At"
+     },
      "resources": {
       "items": {
        "$ref": "#/components/schemas/ResourceOut"
@@ -2804,6 +3305,28 @@
       "title": "Title",
       "type": "string"
      },
+     "wait_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wait Reason"
+     },
+     "work_revision": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Work Revision"
+     },
      "workspace_id": {
       "title": "Workspace Id",
       "type": "integer"
@@ -2825,6 +3348,10 @@
      "created_at",
      "started_at",
      "finished_at",
+     "allowed_actions",
+     "blocked_actions",
+     "work_revision",
+     "publication_id",
      "plan",
      "steps"
     ],
@@ -2846,6 +3373,18 @@
      "pipeline_id": {
       "title": "Pipeline Id",
       "type": "integer"
+     },
+     "pipeline_version_id": {
+      "anyOf": [
+       {
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pipeline Version Id"
      },
      "provider_id": {
       "title": "Provider Id",
@@ -3244,6 +3783,21 @@
       ],
       "title": "Provider Id"
      },
+     "resource_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "maxItems": 12,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Resource Ids"
+     },
      "reviewer_id": {
       "anyOf": [
        {
@@ -3377,6 +3931,10 @@
    },
    "WorkListItem": {
     "properties": {
+     "revision": {
+      "title": "Revision",
+      "type": "integer"
+     },
      "summary": {
       "anyOf": [
        {
@@ -3406,6 +3964,7 @@
      }
     },
     "required": [
+     "revision",
      "task_id",
      "title",
      "task_status",
@@ -3417,6 +3976,10 @@
    },
    "WorkOut": {
     "properties": {
+     "revision": {
+      "title": "Revision",
+      "type": "integer"
+     },
      "sources": {
       "items": {
        "$ref": "#/components/schemas/SourceOut"
@@ -3461,6 +4024,7 @@
      }
     },
     "required": [
+     "revision",
      "task_id",
      "workspace_id",
      "title",
@@ -5106,6 +5670,32 @@
     ]
    }
   },
+  "/api/v1/gateways/storage": {
+   "get": {
+    "operationId": "storage_api_v1_gateways_storage_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KeyStorageOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Storage",
+    "tags": [
+     "gateways"
+    ]
+   }
+  },
   "/api/v1/gateways/{provider_id}/key": {
    "delete": {
     "operationId": "erase_key_api_v1_gateways__provider_id__key_delete",
@@ -6350,6 +6940,23 @@
        "title": "Task Id",
        "type": "integer"
       }
+     },
+     {
+      "in": "query",
+      "name": "revision",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Revision"
+      }
      }
     ],
     "responses": {
@@ -6765,6 +7372,454 @@
      }
     ],
     "summary": "Archive",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/cloud/containers": {
+   "get": {
+    "operationId": "overview_api_v1_workspaces__workspace_id__cloud_containers_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CloudOverview"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Overview",
+    "tags": [
+     "workspaces"
+    ]
+   },
+   "post": {
+    "operationId": "create_api_v1_workspaces__workspace_id__cloud_containers_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ContainerIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResourceOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/cloud/containers/{resource_id}": {
+   "put": {
+    "operationId": "switch_api_v1_workspaces__workspace_id__cloud_containers__resource_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "resource_id",
+      "required": true,
+      "schema": {
+       "title": "Resource Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Switch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Switch",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/cloud/containers/{resource_id}/source": {
+   "get": {
+    "operationId": "read_source_api_v1_workspaces__workspace_id__cloud_containers__resource_id__source_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "resource_id",
+      "required": true,
+      "schema": {
+       "title": "Resource Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ],
+         "title": "Response Read Source Api V1 Workspaces  Workspace Id  Cloud Containers  Resource Id  Source Get"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Read Source",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/cloud/containers/{resource_id}/test": {
+   "post": {
+    "operationId": "test_run_api_v1_workspaces__workspace_id__cloud_containers__resource_id__test_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "resource_id",
+      "required": true,
+      "schema": {
+       "title": "Resource Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Sample"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Test Run Api V1 Workspaces  Workspace Id  Cloud Containers  Resource Id  Test Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Test Run",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/cloud/servers": {
+   "get": {
+    "operationId": "servers_api_v1_workspaces__workspace_id__cloud_servers_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ServerOut"
+         },
+         "title": "Response Servers Api V1 Workspaces  Workspace Id  Cloud Servers Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Servers",
+    "tags": [
+     "workspaces"
+    ]
+   },
+   "post": {
+    "operationId": "register_api_v1_workspaces__workspace_id__cloud_servers_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ServerIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResourceOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Register",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/cloud/servers/{resource_id}": {
+   "delete": {
+    "operationId": "disconnect_api_v1_workspaces__workspace_id__cloud_servers__resource_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "resource_id",
+      "required": true,
+      "schema": {
+       "title": "Resource Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Disconnect",
     "tags": [
      "workspaces"
     ]
@@ -7349,6 +8404,53 @@
     ]
    }
   },
+  "/api/v1/workspaces/{workspace_id}/modules": {
+   "get": {
+    "operationId": "workspace_modules_api_v1_workspaces__workspace_id__modules_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModuleCatalog"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Workspace Modules",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
   "/api/v1/workspaces/{workspace_id}/pipelines/{pipeline_id}/inputs": {
    "get": {
     "operationId": "preview_inputs_api_v1_workspaces__workspace_id__pipelines__pipeline_id__inputs_get",
@@ -7369,6 +8471,38 @@
       "schema": {
        "title": "Pipeline Id",
        "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "pipeline_version_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pipeline Version Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "draft_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Draft Id"
       }
      }
     ],
@@ -7506,6 +8640,55 @@
      }
     ],
     "summary": "Add Resource",
+    "tags": [
+     "tasks"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/resources/{resource_id}": {
+   "delete": {
+    "operationId": "remove_resource_api_v1_workspaces__workspace_id__resources__resource_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "resource_id",
+      "required": true,
+      "schema": {
+       "title": "Resource Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Remove Resource",
     "tags": [
      "tasks"
     ]

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { api, call, type components } from '@/shared/api'
@@ -17,14 +17,14 @@ export const workspaceKeys = {
   detail: (id: number) => ['workspaces', 'detail', id] as const,
 }
 
-export function useInputPreview(workspaceId: number, pipelineId: number) {
+export function useInputPreview(workspaceId: number, pipelineId: number, version?: number | null, draftId?: number) {
   return useQuery({
-    queryKey: ['resources', workspaceId, 'inputs', pipelineId],
+    queryKey: ['resources', workspaceId, 'inputs', pipelineId, version, draftId],
     enabled: workspaceId > 0 && pipelineId > 0,
     retry: false,
     staleTime: 0,
     queryFn: () => call(api.GET('/api/v1/workspaces/{workspace_id}/pipelines/{pipeline_id}/inputs', {
-      params: { path: { workspace_id: workspaceId, pipeline_id: pipelineId } },
+      params: { path: { workspace_id: workspaceId, pipeline_id: pipelineId }, query: { pipeline_version_id: version, draft_id: draftId } },
     })),
   })
 }
@@ -32,10 +32,20 @@ export function useInputPreview(workspaceId: number, pipelineId: number) {
 export function useResources(id: number) {
   return useQuery({
     queryKey: ['resources', id],
+    staleTime: 0,
     enabled: id > 0,
     queryFn: () => call(api.GET('/api/v1/workspaces/{workspace_id}/resources', {
       params: { path: { workspace_id: id } },
     })),
+  })
+}
+
+export function useKeyStorage() {
+  return useQuery({
+    queryKey: ['gateway-storage'],
+    queryFn: () => call(api.GET('/api/v1/gateways/storage')),
+    staleTime: 0,
+    retry: false,
   })
 }
 
@@ -68,7 +78,7 @@ export function workspaceRights(w: Workspace) {
     makePublic: w.is_owner && !archived && !isPublic,
     take: isPublic && archived && w.owner_id === null,
     leave: !w.is_owner && isMember,
-    delete: w.is_owner,
+    delete: w.is_owner && !archived,
     /** Members, tasks, files (admins too, see `Me.is_admin`). */
     seeInside: w.is_owner || isMember,
     addMembers: w.is_owner && !archived,
@@ -96,4 +106,41 @@ export function useWorkspaceFacts(workspace: Workspace): string {
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+export function useRegisterServer(workspaceId: number, definition: () => components['schemas']['ServerIn']) {
+  const cache = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      call(api.POST('/api/v1/workspaces/{workspace_id}/cloud/servers', {
+        params: { path: { workspace_id: workspaceId } },
+        body: definition(),
+      })),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['resources', workspaceId] }),
+  })
+}
+
+export function useAddResource(workspaceId: number) {
+  const cache = useQueryClient()
+  return useMutation({
+    mutationFn: (body: components['schemas']['ResourceIn']) =>
+      call(api.POST('/api/v1/workspaces/{workspace_id}/resources', {
+        params: { path: { workspace_id: workspaceId } },
+        body,
+      })),
+    // Adding a copy changes both the list and the inputs that can use it.
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['resources', workspaceId] }),
+  })
+}
+
+export function useModuleCatalog(id: number) {
+  return useQuery({
+    queryKey: ['modules', id],
+    enabled: id > 0,
+    retry: false,
+    staleTime: 0,
+    queryFn: () => call(api.GET('/api/v1/workspaces/{workspace_id}/modules', {
+      params: { path: { workspace_id: id } },
+    })),
+  })
 }

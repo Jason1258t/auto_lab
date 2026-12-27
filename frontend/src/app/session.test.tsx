@@ -153,6 +153,7 @@ test('logout ends the session', async () => {
   )
   renderApp('/workspaces')
   const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: /Account settings/ }))
   await user.click(await screen.findByRole('button', { name: 'Log out' }))
   expect(await screen.findByRole('heading', { name: 'Log in to Science Room' })).toBeInTheDocument()
   await waitFor(() => expect(loggedOut).toBe(true))
@@ -246,4 +247,27 @@ test('a failed workspace request can be retried without signing in again', async
   server.use(workspacesAnswer())
   await userEvent.setup().click(retry)
   expect(await screen.findByText('Sky research')).toBeInTheDocument()
+})
+
+test('profile changes refresh the avatar and global logout requires confirmation', async () => {
+  let revoked = false
+  server.use(...signedIn, workspacesAnswer(),
+    http.patch(API + '/me', async ({ request }) => HttpResponse.json({ ...ME, ...await request.json() as object })),
+    http.post(API + '/auth/logout-all', () => {
+      revoked = true
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const user = userEvent.setup()
+  renderApp('/workspaces')
+  await user.click(await screen.findByRole('button', { name: 'Account settings for Ann' }))
+  expect(screen.getByRole('link', { name: 'My API gateways' })).toHaveAttribute('href', '/library?tab=gateways')
+  await user.type(screen.getByLabelText('Display name'), ' Lee')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  await user.click(await screen.findByRole('button', { name: 'Account settings for Ann Lee' }))
+  await user.click(screen.getByRole('button', { name: 'Sign out everywhere' }))
+  expect(revoked).toBe(false)
+  await user.click(screen.getByRole('button', { name: 'Sign out on all devices' }))
+  await screen.findByRole('heading', { name: 'Log in to Science Room' })
+  expect(revoked).toBe(true)
 })

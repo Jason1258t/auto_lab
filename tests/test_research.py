@@ -21,7 +21,7 @@ from autolab.db.models import (
     Quote,
     Task,
     TaskStep,
-    Work,
+    WorkRevision,
     WorkSource,
     Workspace,
 )
@@ -232,7 +232,7 @@ async def test_research_pipeline(
         "1 paragraphs written; 1 sentences without a source",
     ]
 
-    work = await db.get(Work, task_id)
+    work = await db.get(WorkRevision, (task_id, 1))
     assert work.summary == "The sky is blue because of Rayleigh scattering."
     text = Path(work.file_path).read_text()
     # [5] is removed; the sentence left without a mark is flagged.

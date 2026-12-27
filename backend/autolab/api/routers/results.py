@@ -25,6 +25,7 @@ LogStoreDep = Annotated[LogStore, Depends(get_log_store)]
 
 
 class ReviewIn(BaseModel):
+    revision: int = Field(ge=1, strict=True)
     result: ReviewResult
     comment: str | None = Field(default=None, max_length=5000)
 
@@ -34,6 +35,7 @@ class ReviewOut(BaseModel):
 
     id: int
     task_id: int
+    revision: int | None
     reviewer_id: int | None
     result: ReviewResult
     comment: str | None
@@ -59,6 +61,7 @@ class SourceOut(BaseModel):
 
 
 class WorkOut(BaseModel):
+    revision: int
     task_id: int
     workspace_id: int
     title: str
@@ -70,6 +73,7 @@ class WorkOut(BaseModel):
 
 
 class WorkListItem(BaseModel):
+    revision: int
     task_id: int
     title: str
     task_status: TaskStatus
@@ -149,16 +153,24 @@ async def add_review(
     settings: SettingsDep,
 ) -> ReviewOut:
     view, access = await load_task(db, task_id, principal.user)
-    review = await reviews_service.add_review(db, settings, view, access, body.result, body.comment)
+    review = await reviews_service.add_review(
+        db, settings, view, access, body.result, body.comment, body.revision
+    )
     request.app.state.dispatcher.committed(view.task)
     return ReviewOut.model_validate(review)
 
 
 @router.get("/tasks/{task_id}/work")
-async def get_work(task_id: int, db: DbSession, user: OptionalUser) -> WorkOut:
-    view = await works_service.get_work(db, task_id, user)
+async def get_work(
+    task_id: int,
+    db: DbSession,
+    user: OptionalUser,
+    revision: Annotated[int | None, Query(ge=1)] = None,
+) -> WorkOut:
+    view = await works_service.get_work(db, task_id, user, revision)
     return WorkOut(
         task_id=view.task.id,
+        revision=view.work.revision,
         workspace_id=view.task.workspace_id,
         title=view.task.title,
         task_status=view.task.status,
@@ -191,6 +203,7 @@ async def list_works(
     return [
         WorkListItem(
             task_id=task.id,
+            revision=work.revision,
             title=task.title,
             task_status=task.status,
             summary=work.summary,

@@ -1,7 +1,130 @@
 # Workspaces, community and execution
 
-These instructions apply after migrations 0010 through 0015 and the
+These instructions apply after migrations 0010 through 0019 and the
 matching API, control, worker and frontend update. See [deployment checks](../DEPLOY.md).
+
+## Workspace cloud
+
+Open **Workspaces → your workspace → Settings**. Select **Open settings
+after creation** in the new workspace dialog to start there. A workspace
+cloud consists of the resources, service connections and gateway grants
+available to one workspace. Control runs the built-in operations and
+contacts connected services. Workspaces share the installation's compute
+and network. Creating a workspace does not provision a VM or start a server.
+
+- **Skills & context** lets an owner or editor write a new item or copy a
+  Personal or Community revision. Select a pipeline first to see the input
+  names, size limits and steps. Members can read the saved copy. An owner
+  can remove unused copies. A task pins its selected copies.
+- **Containers** lets the owner [run isolated tools](CLOUD.md). Save Python
+  code or choose an approved image. Start, stop and test tools here.
+- **Plugins** accepts a JSON manifest from the owner. See the example below.
+- **MCP servers** shows built-in search, approved tools and the owner's
+  server registrations. The owner connects tools. Editors can use them.
+- **API gateways** shows providers and models available here. Owners and
+  editors can grant access to their own [account gateways](DISPATCH.md#personal-gateways).
+  Public archive revokes the grant. Private archive keeps it.
+  A grant applies to this workspace. Changing a key or adding a model
+  changes that account gateway across all its workspaces.
+
+In **New task**, choose a goal. **Use installed** lists workspace copies.
+**Browse compatible** shows matching skills, profiles and plugin presets.
+**Add my own** creates a resource or copies a library item. Tool setup
+links open the matching settings section in a separate tab. Return to the
+form and refresh choices. Confirm **Use in this task** to attach an item.
+Changing the pipeline preserves choices. Remove incompatible items or
+switch back before saving. **Edit** can replace draft attachments within
+the pinned version. Queueing freezes that selection.
+
+### Catalog
+
+Open [Library → Catalog](EXTENSION_CATALOG.md) to review and install
+skills, agent profiles, local plugin presets and Cloudflare Docs search.
+Profiles are step instructions. They have no tools of their own.
+
+### Plugin manifest v1
+
+Try this in **Settings → Plugins**. Name it `Distinct terms`, then install.
+
+```json
+{
+  "version": 1,
+  "input": "research.survey_terms",
+  "operation": "unique_lines",
+  "max_chars": 1000
+}
+```
+
+Choose `research` or `search_plan` and tick the plugin in a new task.
+Control reads the task text and runs the named operation. The result
+occupies one declared Format 2 context input. A second plugin or a note
+cannot occupy the same input. Only steps that declare this input receive
+the result as reference data. The original task text stays unchanged.
+
+| Operation | Output |
+|---|---|
+| `unique_lines` | Trim each line, skip empty lines and keep the first occurrence of each line. |
+| `number_lines` | Prefix each line with its number, starting at 1. |
+| `headings` | Keep lines starting with a hash after leading whitespace. |
+
+The output is cut to `max_chars`, between 1 and 8000 and within the
+pipeline input limit. The API blocks queueing if a local plugin produces
+empty output. Edit the input and try again. Unknown fields and
+operations are rejected. Version 1 plugins have no file, network, shell, model
+or credential access. Version 1 accepts workspace manifests only.
+
+### Register your MCP server
+
+1. Run a trusted read-only MCP tool that follows one of the
+   [two contracts](#mcp-module-contract). Use a public HTTPS Streamable
+   HTTP endpoint with a valid certificate. Keep secrets out of the URL,
+   including its path. Queries, fragments and embedded credentials are
+   rejected. The web app itself needs HTTPS or localhost for registration.
+2. In **Settings → MCP servers**, enter a unique name, endpoint, exact
+   tool name and contract. Register each tool separately. For bearer
+   authentication enter only the token. This needs the same
+   [OpenBao roles](DISPATCH.md#openbao-setup) as personal API gateways.
+   A server without credentials needs no vault.
+3. **Register server** checks the address and stores the connection.
+   The first selected task makes the MCP request. Registration does
+   not test authentication or call any tools. Use a search module with
+   `research` or a context module with `code` or `python_cli`.
+   Owners see the last attempted call and the last structured MCP response
+   recorded by Control. This does not certify the returned data or prove
+   the server is online now. Existing connections start with unknown times.
+4. **Disconnect** deletes the stored token and connection. Revoke the
+   credential at its issuer separately. An in-flight request may finish.
+   Earlier tasks keep their tool labels and saved results. Future calls
+   to a disconnected server fail. Use a fresh name when an older task
+   retains the old one. Disconnect before deleting a workspace or archiving
+   a public one, which releases ownership.
+
+The API returns endpoint details only to the owner. Members see the
+resource name, contract and tool label. Control checks the owner,
+workspace and token binding at call time. For owner-provided endpoints
+it resolves the address again, connects to a checked public IP with
+the original TLS server name, rejects redirects and limits each response
+to 2 MiB without compression. Operators should also enforce network
+egress limits for control. Only connect trusted services. A tool name
+and contract cannot guarantee that a remote implementation is read-only.
+
+### Approved catalog
+
+An operator can host tools alongside Science Room or elsewhere. Configure
+`MCP_MODULES` on control and restart it. For example, grant the first
+tool to all workspaces and the second only to workspace 7.
+
+```dotenv
+MCP_MODULES={"papers":{"url":"https://papers.example/mcp","kind":"mcp_search","tool":"papers.search","public":true},"notes":{"url":"https://notes.example/mcp","kind":"mcp_context","tool":"notes.read","workspaces":[7]}}
+```
+
+Use lowercase aliases starting with a letter, up to 63 characters with
+digits, dots, underscores or hyphens. Public means available for workspace
+installation. Anonymous users cannot browse the catalog. The API asks
+control for aliases, contracts and tool names over NATS. Only the owner
+can connect a tool. Control checks access again on execution. Keep
+credentials in the control environment. SearxNG uses its built-in JSON
+adapter and needs no MCP registration.
 
 ## Three explicit scopes
 
@@ -105,7 +228,7 @@ certificate, optional bearer token, allowed workspace IDs, tool name and
 one contract below. The operator must verify the server and its side
 effects. Bind only trusted read-only tools. A library entry describes
 the contract and suggested tool name. It does not select a server or
-grant access. On install, the owner enters their own control alias, e.g.
+grant access. For a library copy, the owner selects an approved alias such as
 `docs`. Control resolves the alias and checks workspace ID and type
 before connecting. The configured tool name is authoritative.
 
@@ -129,7 +252,7 @@ call and time budgets, and an approval rule for writes. Intersect the list
 with workspace permissions. Let the model propose a typed call. Validate
 it in the worker, require approval for side effects, record the decision
 and treat the result as data. This general tool loop, OAuth onboarding,
-hosted provisioning and automatic plugin installation are not implemented.
+automatic image downloads and automatic plugin installation are not implemented.
 
 Protocol references: [MCP transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports),
 [MCP tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools),

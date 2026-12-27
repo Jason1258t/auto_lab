@@ -41,9 +41,10 @@ INSERT INTO tasks (workspace_id, pipeline_version_id, model_id, title, input, st
 VALUES (:lab, :pipeline, :model, 'Reading room', 'Check opening times', 'in_review')
 RETURNING id AS task \gset
 INSERT INTO task_steps (task_id, step_index, status) VALUES (:task, 0, 'done');
-INSERT INTO works (task_id, file_path) VALUES (:task, 'fixture.md');
-INSERT INTO work_sources (work_id, title, kind, location, accessed_at)
-VALUES (:task, 'Library rules', 'file', 'rules.txt', now()) RETURNING id AS source \gset
+INSERT INTO works (task_id) VALUES (:task);
+INSERT INTO work_revisions (task_id, revision, file_path) VALUES (:task, 1, 'fixture.md');
+INSERT INTO work_sources (work_id, revision, title, kind, location, accessed_at)
+VALUES (:task, 1, 'Library rules', 'file', 'rules.txt', now()) RETURNING id AS source \gset
 INSERT INTO quotes (work_source_id, claim, quote)
 VALUES (:source, 'Closing time is 18:00', 'The reading room closes at 18:00.'),
        (:source, 'Opening time is 09:00', 'Doors open at 09:00.');
@@ -89,10 +90,12 @@ JOIN (SELECT package_id, max(version) AS latest FROM community_releases GROUP BY
 LEFT JOIN (SELECT package_id, count(*) AS stars FROM package_stars GROUP BY package_id) s
   ON s.package_id = p.id;
 
-\echo '3. Trace claims through four tables'
-SELECT t.title, s.location, q.claim, q.quote
+\echo '3. Trace claims through five tables'
+SELECT t.title, v.revision, s.location, q.claim, q.quote
 FROM tasks t JOIN works w ON w.task_id = t.id
-JOIN work_sources s ON s.work_id = w.task_id JOIN quotes q ON q.work_source_id = s.id
+JOIN work_revisions v ON v.task_id = w.task_id
+JOIN work_sources s ON s.work_id = v.task_id AND s.revision = v.revision
+JOIN quotes q ON q.work_source_id = s.id
 ORDER BY q.id;
 
 \echo '4. A failed call has no response. A retry succeeds.'

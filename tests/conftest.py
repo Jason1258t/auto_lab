@@ -160,6 +160,7 @@ async def catalog(db: AsyncSession) -> Catalog:
     from sqlalchemy import select
 
     from autolab.db.models import Model, Pipeline, PipelineVersion
+    from autolab_engine.pipelines import file_hash
 
     pipeline_id = await db.scalar(select(Pipeline.id).where(Pipeline.name == "research"))
     version = PipelineVersion(
@@ -167,7 +168,7 @@ async def catalog(db: AsyncSession) -> Catalog:
         version_name="1.0.0",
         version_code=1,
         file_path="pipelines/research/1.0.0.yaml",
-        file_hash="test",
+        file_hash=file_hash(Path("pipelines/research/1.0.0.yaml")),
     )
     model = Model(provider_id=1, name="test-model", context_length=4096)
     db.add_all([version, model])

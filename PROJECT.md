@@ -19,7 +19,11 @@ static checks and creative writing.
 2. Share a copy with a workspace or publish a reviewed revision to the
    community. Neither action implies the other. The signed-in catalog
    is separate from the feed of finished works.
-3. Choose a runnable pipeline, provider, one of its models, reviewer and optional
+3. Open **Settings → Workspace cloud** to connect tools and API gateways
+   and install [declarative plugins](docs/EXTENSIONS.md#plugin-manifest-v1).
+   In [Containers](docs/CLOUD.md), owners can run a Python tool or a prepared
+   image as a plugin or an MCP server.
+   Choose a runnable pipeline, provider, one of its models, reviewer and optional
    workspace resources when creating a task. A skill supplies instructions.
    Context supplies reference material. Modules supply external services.
 4. Workers run versioned steps and record attempts, results and usage.
@@ -36,12 +40,15 @@ static checks and creative writing.
   and Anthropic Messages have adapters. Other protocols require an adapter.
   Accounts can connect [personal gateways](docs/DISPATCH.md) to workspaces.
   Per-step model selection and agent delegation are design goals.
-- SearxNG is the default search service. A workspace can bind approved
-  MCP search or context tools. Operators can run a service beside Science Room
-  or elsewhere. Science Room does not provision servers or run downloaded plugins.
+- SearxNG is the default search service. The owner can bind approved tools
+  or register an HTTPS MCP search or context tool. Operators can host
+  tools beside Science Room or elsewhere. Server provisioning and
+  downloaded code are outside this scope.
 - Evidence-required pipelines link claims to exact quotes and sources.
   A quote proves what a source said. It does not prove the claim is true.
   Code and creative pipelines can omit evidence. Untrusted text is data.
+- Each completed result has a numbered revision with its own evidence.
+  Decisions refer to the displayed revision. See [task lifecycle](docs/TASK_LIFECYCLE.md).
 - The owner is a workspace field. Memberships assign member, editor and
   reviewer roles. An owner may work alone or with a team.
 

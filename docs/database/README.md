@@ -34,7 +34,7 @@ local course environment. The test server runs PostgreSQL 16.
 | Time | Show | Explain |
 |---|---|---|
 | 0:00 | Diagram 1 | One user can have two roles. The key is the whole triple. |
-| 0:40 | Diagram 4 and query 3 | Follow task → work → source → quote. A URL is unique within one work. |
+| 0:40 | Diagram 4 and query 3 | Follow task → work → revision → source → quote. A URL is unique within one revision. |
 | 1:25 | Report 4 | Two attempts, one response. LEFT JOIN preserves failures. AVG ignores NULL. The mean is 60 tokens, not 30. |
 | 2:00 | Checks 5 | Duplicate role, missing step and rejection without a comment fail inside PostgreSQL. Read SQLSTATE. |
 | 2:45 | Savepoint 6 | Deleting a task removes evidence and queues two log deletions. Rollback restores two quotes and removes both requests. |
@@ -71,7 +71,7 @@ The schema alone cannot force every Markdown sentence to have a quote.
 
 **Why use a trigger?** Deleting a call can happen through a cascade.
 The trigger writes its ID to log_deletions in the same transaction. An FK
-back to the deleted call would defeat that purpose. The worker deletes the
+back to the deleted call would defeat that purpose. Control deletes the
 external log after commit and can retry. No distributed transaction is assumed.
 
 **Why different delete actions?** A workspace with tasks cannot disappear
@@ -100,7 +100,7 @@ The [diagram checker](../../scripts/check_db_diagrams.py) checks table and
 column names in both formats and FK endpoints and delete rules in DBML.
 It does not parse every type, annotation or Mermaid cardinality.
 The final tests compare ORM metadata, exercise downgrade and upgrade,
-verify role seeds and run concurrent sessions and workers. See [sample output](run.txt).
+verify role seeds and run concurrent sessions and workers. See [historical sample output](run.txt). For current counts use the schema section below.
 
 ## Extension exercise · migrations 0010 through 0012
 
@@ -123,11 +123,16 @@ The demo attempts an illegal cross-workspace attachment and catches 23503.
 ## Pipeline versions and starter resources
 
 Migrations 0013 and 0014 seed refactor and search_plan. Migration 0015 adds account_gateways
-and workspace_gateways for 36 tables in total. The sample run predates 0015. The worker registers 19 built-in YAML
+and workspace_gateways for 36 tables. Migration 0016 adds workspace_mcp_servers
+and a plugin kind for 37 tables. Migration 0017 adds workspace_containers
+for 38 tables, 219 columns and 51 foreign keys. Migration 0018 adds
+work_revisions and task_file_deletions. At 0018 there are 40
+tables, 229 columns and 54 foreign keys. Migration 0019 adds a queue timestamp and two MCP timestamps for **40 tables, 232 columns and 54 foreign keys**. See [retention and rollback](../TASK_LIFECYCLE.md).
+The sample run predates 0015. Control registers 19 built-in YAML
 files for seven runnable pipelines. Three additional catalog names have
 no built-in file. A task pins one release and zero or more workspace
 copies. The release defines which steps can receive each copy.
-Use the following query after worker sync on a fresh installation.
+Use the following query after Control sync on a fresh installation.
 
 ```sql
 SELECT p.name, count(v.id) AS releases,

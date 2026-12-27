@@ -34,6 +34,7 @@ const OWNED: Workspace = {
   my_roles: [],
 }
 const DONE: TaskDetail = {
+  allowed_actions: ['publish'], blocked_actions: {}, work_revision: 1, publication_id: null,
   id: 11,
   workspace_id: 7,
   title: 'Why is the sky blue?',
@@ -52,12 +53,12 @@ const DONE: TaskDetail = {
   plan: [],
   steps: [],
 }
-const WORK: Work = { task_id: 11, workspace_id: 7, title: DONE.title, task_status: 'done', summary: null, text: DETAIL.text, updated_at: '2026-10-07T11:00:00Z', sources: [] }
+const WORK: Work = { revision: 1, task_id: 11, workspace_id: 7, title: DONE.title, task_status: 'done', summary: null, text: DETAIL.text, updated_at: '2026-10-07T11:00:00Z', sources: [] }
 
 function doneTask(workspace: Workspace = OWNED) {
   return [
     ...signedIn,
-    http.get(`${API}/tasks/11`, () => HttpResponse.json(DONE)),
+    http.get(`${API}/tasks/11`, () => HttpResponse.json(workspace.is_owner ? DONE : { ...DONE, allowed_actions: [] })),
     http.get(`${API}/tasks/11/calls`, () => HttpResponse.json([])),
     http.get(`${API}/tasks/11/reviews`, () => HttpResponse.json([])),
     http.get(`${API}/tasks/11/work`, () => HttpResponse.json(WORK)),
@@ -112,7 +113,7 @@ test('a first-time owner creates a publisher and publishes in one dialog', async
 test('only the owner sees Publish', async () => {
   server.use(...doneTask({ ...OWNED, owner_id: 9, is_owner: false, my_roles: ['editor', 'member'] }))
   renderApp('/tasks/11')
-  expect(await screen.findByRole('heading', { name: 'Result' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Result · Revision 1' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument()
 })
 

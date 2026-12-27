@@ -12,6 +12,8 @@ from autolab.api.frontend import install_frontend
 from autolab.api.routers import (
     auth,
     catalog,
+    cloud,
+    containers,
     files,
     gateways,
     library,
@@ -65,6 +67,7 @@ def create_app() -> FastAPI:
         auth.router,
         me.router,
         operations.router,
+        operations.workspace_router,
         workspaces.router,
         files.router,
         gateways.router,
@@ -74,6 +77,8 @@ def create_app() -> FastAPI:
         publications.router,
         publications.admin_router,
         catalog.router,
+        cloud.router,
+        containers.router,
         catalog.admin_router,
     ):
         app.include_router(router, prefix="/api/v1")

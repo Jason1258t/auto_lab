@@ -6,6 +6,7 @@ import { usePublications } from '@/entities/publication'
 import { useSession } from '@/entities/session'
 import { TaskList, useTasks } from '@/entities/task'
 import { useWorkspaces, workspaceRights, type Workspace } from '@/entities/workspace'
+import { AddResourceButton } from '@/features/workspace-resources'
 import { CreateTaskButton } from '@/features/task-form'
 import { CreateWorkspaceButton } from '@/features/workspace-form'
 import { errorText } from '@/shared/api'
@@ -86,7 +87,9 @@ function LabHome() {
             <p className="mt-4">{t(spaces.isPending ? 'common.loading' : 'home.first')}</p>
           )}
           <div className="mt-4 flex flex-wrap gap-2">
-            {canCreate && <CreateTaskButton key={current.id} workspace={current} />}
+            {canCreate && <CreateTaskButton key={current.id} workspace={current} addResource={(pipelineId, onAdded, version) => (
+              <AddResourceButton workspace={current} pipelineId={pipelineId} version={version} onAdded={onAdded} />
+            )} />}
             <CreateWorkspaceButton secondary={canCreate} />
           </div>
         </div>

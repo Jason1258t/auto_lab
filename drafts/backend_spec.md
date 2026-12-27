@@ -6,6 +6,10 @@ suggestions and are not decided yet. Open questions are at the end.
 
 Delivery and gateway update 2026-12-26
 
+The [extension catalog](../docs/EXTENSION_CATALOG.md) reuses the resource
+and cloud server endpoints. Agent profiles are skills. Plugin presets use
+manifest v1. The [lifecycle contract](../docs/TASK_LIFECYCLE.md) updates the schema to 0018.
+
 Not in this spec: the pipeline YAML format and what each step kind
 (`plan`, `search`, ...) does. That is a separate spec, written together
 with the orchestrator logic.
@@ -105,7 +109,7 @@ rules and the transaction. Models only describe tables.
   - `tasks.status = 'done'` ⇔ an `accepted` review.
   - `llm_calls.status = 'done'` ⇔ an `llm_responses` row.
   - Archiving a workspace deletes its `memberships`; archiving a public
-    one also sets `owner_id = NULL`.
+    one also sets `owner_id = NULL` and revokes gateway grants. Active jobs block archive.
 - Seed data (roles, providers, pipelines) moves from the SQL file into
   the first migration.
 
@@ -196,10 +200,12 @@ the API does not reveal that it exists.
 | Me | `GET /me`, `PATCH /me` (display name) |
 | Workspaces | `GET /workspaces` (mine + public), `POST /workspaces`, `GET /workspaces/{id}`, `PATCH /workspaces/{id}`, `POST /workspaces/{id}/archive`, `POST /workspaces/{id}/make-public`, `POST /workspaces/{id}/take` |
 | Members | `GET /workspaces/{id}/members`, `POST /workspaces/{id}/members` (by username or email, with role), `DELETE /workspaces/{id}/members/{user_id}/roles/{role}` |
-| Task preview | `GET /workspaces/{workspace_id}/pipelines/{pipeline_id}/inputs` shows editors the latest version's input names, limits, step IDs and compatible workspace resource IDs. Saving a task checks the selection again. |
+| Workspace cloud | `GET /workspaces/{id}/modules` returns the allowed catalog. `GET/POST /workspaces/{id}/cloud/servers` and `DELETE /workspaces/{id}/cloud/servers/{resource_id}` are owner-only. |
+| Resources | `GET/POST /workspaces/{id}/resources` includes declarative plugins. Only the owner can install plugins or modules and `DELETE /workspaces/{id}/resources/{resource_id}` for unused copies. |
+| Task preview | `GET /workspaces/{workspace_id}/pipelines/{pipeline_id}/inputs` shows editors the latest version's input names, limits, step IDs and compatible workspace resource IDs. Preview and create accept `pipeline_version_id` to detect a changed version. |
 | Tasks | `GET /workspaces/{id}/tasks`, `POST /workspaces/{id}/tasks`, `GET /tasks/{id}` (with the pipeline `plan` and the steps, each named by `step_id` / `kind`), `PATCH /tasks/{id}` (only `draft`), `POST /tasks/{id}/queue`, `POST /tasks/{id}/cancel`, `DELETE /tasks/{id}` |
 | Calls | `GET /tasks/{id}/calls` (metadata + `error`), `GET /calls/{id}/log` (full prompt and output from the log store) |
-| Reviews | `GET /tasks/{id}/reviews`, `POST /tasks/{id}/reviews` |
+| Reviews | `GET /tasks/{id}/reviews`, `POST /tasks/{id}/reviews` requires `revision` |
 | Works | `GET /tasks/{id}/work` (summary, text, sources, quotes), `GET /workspaces/{id}/works` |
 | Publishers | `GET /publishers/mine`, `POST /publishers`, `GET /publishers/{id}` |
 | Publications | `GET /publications` (public feed), `GET /publications/{id}`, `POST /publications` |
@@ -230,16 +236,15 @@ current comparison and running tasks show the original selection.
 **Running steps:** the orchestrator creates `task_steps` rows and sends
 each request to the LLM manager. What each step does: separate spec.
 
-**Cancel:** the API sets `tasks.status = 'cancelled'`. The orchestrator
-checks the status before each step and before each model call. If the
-task is cancelled, it stops, sets the running step back to `pending`
-(decided), and marks the waiting `llm_calls` as `cancelled`.
+**Cancel:** the API sets `tasks.status = 'cancelled'`. The same transaction
+resets running steps and cancels outstanding calls. Control checks
+the run every second and closes an interrupted worker conversation.
 
 **LLM manager:** control checks the shared gateway window on every attempt.
 For each call: insert the `llm_calls` row (gets the id) → write the
-request to the log store → call the gateway → write the response to the
-log store → insert `llm_responses` and set the call to `done` in one
-transaction. On error: `failed` with a short, safe `error` message; the
+request to the log store → call the gateway → insert `llm_responses` and set
+the call to `done` in one transaction → append the response to the log store.
+A log write failure after commit leaves the call completed. On error: `failed` with a short, safe `error` message; the
 full error goes to the system log with `call_id`.
 
 **Gateway:** `generate(model, messages, schema=None) -> result`
@@ -332,6 +337,9 @@ Validate input bindings first, then test the worker and task form with fake tool
     in protocol v2 and select placement independently of API format.
 14. Admin worker controls, queue and gateway counters, and task placement
     explanations. No new migration.
+
+15. Workspace cloud, MCP registrations and scoped plugin manifests (0016).
+16. Owner-managed Python and prepared Docker tools via the private cloud host (0017).
 
 ## Open questions
 

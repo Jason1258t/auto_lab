@@ -1,9 +1,12 @@
 """Tasks API: who can do what, and which status changes are allowed."""
 
+from pathlib import Path
+
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from autolab.db.models import Pipeline, PipelineVersion, Publication, Publisher, Work
+from autolab_engine.pipelines import file_hash
 from tests.conftest import ApiUser, Catalog
 
 API = "/api/v1"
@@ -147,7 +150,7 @@ async def test_newest_pipeline_version(
             version_name="1.1.0",
             version_code=2,
             file_path="pipelines/research/1.1.0.yaml",
-            file_hash="test2",
+            file_hash=file_hash(Path("pipelines/research/1.1.0.yaml")),
         )
     )
     await db.commit()
@@ -213,7 +216,7 @@ async def test_delete(
     # A published work protects its task.
     published = (await new_task(client, ws, ann, catalog)).json()["id"]
     publisher = Publisher(name="Ann Lab", owner_id=ann.id)
-    db.add_all([Work(task_id=published, file_path="w.md"), publisher])
+    db.add_all([Work(task_id=published), publisher])
     await db.flush()
     db.add(Publication(work_id=published, publisher_id=publisher.id, title="Public"))
     await db.commit()
@@ -276,3 +279,68 @@ async def test_workspace_provider_and_model_must_match(client, make_user, catalo
     assert updated.json()["provider_id"] == 1
     assert (await client.post(f"{url}/queue", headers=owner.headers)).json()["provider_id"] == 1
     assert (await client.patch(url, json=pair, headers=owner.headers)).status_code == 409
+
+
+async def test_departing_reviewers_and_version_change(client, make_user, catalog, db):
+    ann, bob = await make_user("ann"), await make_user("bob")
+    ws = await workspace(client, ann)
+    root = f"{API}/workspaces/{ws}"
+    await add_member(client, ws, ann, bob)
+    task = (
+        await new_task(
+            client, ws, ann, catalog, reviewer_id=bob.id, pipeline_version_id=catalog.version_id
+        )
+    ).json()
+    path = f"{API}/tasks/{task['id']}"
+    assert (await client.post(root + "/leave", headers=bob.headers)).status_code == 204
+    assert (await client.get(path, headers=ann.headers)).json()["reviewer_id"] is None
+    await add_member(client, ws, ann, bob)
+    assert (
+        await client.patch(path, headers=ann.headers, json={"reviewer_id": bob.id})
+    ).status_code == 200
+    assert (await client.delete(f"{root}/members/{bob.id}", headers=ann.headers)).status_code == 204
+    assert (await client.get(path, headers=ann.headers)).json()["reviewer_id"] is None
+    preview = (
+        f"{root}/pipelines/{catalog.pipeline_id}/inputs?pipeline_version_id={catalog.version_id}"
+    )
+    assert (await client.get(preview, headers=ann.headers)).status_code == 200
+    file = Path("pipelines/research/1.1.0.yaml")
+    db.add(
+        PipelineVersion(
+            pipeline_id=catalog.pipeline_id,
+            version_name="1.1.0",
+            version_code=2,
+            file_path=str(file),
+            file_hash=file_hash(file),
+        )
+    )
+    await db.commit()
+    assert code(await client.get(preview, headers=ann.headers)) == "pipeline_changed"
+    assert (
+        code(await new_task(client, ws, ann, catalog, pipeline_version_id=catalog.version_id))
+        == "pipeline_changed"
+    )
+
+
+async def test_public_transfer_clears_grants_and_assignment(client, make_user, catalog, db):
+    from sqlalchemy import select
+
+    from autolab.db.models import AccountGateway, WorkspaceGateway
+
+    ann, bob = await make_user("ann"), await make_user("bob")
+    ws = await workspace(client, ann)
+    root = f"{API}/workspaces/{ws}"
+    task = (await new_task(client, ws, ann, catalog)).json()
+    db.add(AccountGateway(provider_id=1, name="fixture", owner_id=bob.id))
+    await db.flush()
+    db.add(WorkspaceGateway(provider_id=1, workspace_id=ws))
+    await db.commit()
+    grants = select(WorkspaceGateway.provider_id).where(WorkspaceGateway.workspace_id == ws)
+    for action in ["archive", "unarchive", "make-public", "archive"]:
+        assert (await client.post(root + "/" + action, headers=ann.headers)).status_code == 200
+        if action == "unarchive":
+            assert await db.scalar(grants) == 1
+    assert await db.scalar(grants) is None
+    assert (await client.post(root + "/take", headers=bob.headers)).status_code == 200
+    detail = (await client.get(f"{API}/tasks/{task['id']}", headers=bob.headers)).json()
+    assert detail["reviewer_id"] is None and "queue" not in detail["allowed_actions"]

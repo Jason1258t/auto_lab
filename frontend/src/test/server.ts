@@ -28,5 +28,6 @@ export const signedIn = [
 ]
 
 export const server = setupServer(
+  http.get(API + '/gateways/storage', () => HttpResponse.json({ configured: true, secure_origin: true })),
   http.post(`${API}/auth/refresh`, () => apiError(401, 'invalid_refresh_token', 'Please log in again')),
 )

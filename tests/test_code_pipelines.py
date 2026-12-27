@@ -13,7 +13,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from autolab.config import Settings
 from autolab.control.executor import Executor
-from autolab.db.models import Model, Pipeline, PipelineVersion, Task, TaskStep, Work, Workspace
+from autolab.db.models import (
+    Model,
+    Pipeline,
+    PipelineVersion,
+    Task,
+    TaskStep,
+    WorkRevision,
+    Workspace,
+)
 from autolab.db.models.enums import TaskStatus
 from autolab.db.models.tasks import TaskResource, WorkspaceResource
 from autolab.logstore import FileLogStore
@@ -212,7 +220,7 @@ async def test_python_cli_pipeline(
         "1 review notes",
         "usage notes written",
     ]
-    work = await db.get(Work, task.id)
+    work = await db.get(WorkRevision, (task.id, 1))
     assert work.summary == "Counts words in text."
     text = Path(work.file_path).read_text()
     assert "### `cli.py`" in text and "from core import count_words" in text
@@ -249,5 +257,5 @@ async def test_code_pipeline_shows_problems_left(
         "1 files fixed",
         "1 problems left; 1 problems in 1 files",
     ]
-    text = Path((await db.get(Work, task.id)).file_path).read_text()
+    text = Path((await db.get(WorkRevision, (task.id, 1))).file_path).read_text()
     assert "- `hello.py`: line 1: F821 Undefined name `greeting`" in text

@@ -8,6 +8,7 @@ The coordinator and reviews move a task further (later steps).
 
 import logging
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from autolab.config import Settings
 from autolab.control.runner import rerun_start
 from autolab.db.models import (
     Membership,
@@ -27,16 +29,21 @@ from autolab.db.models import (
 )
 from autolab.db.models.enums import TaskStatus
 from autolab.errors import AppError
+from autolab.recovery import cancel_steps
 from autolab.services import activity, resources
 from autolab.services.gateways import visible_provider
 from autolab.services.permissions import (
     WorkspaceAccess,
+    can_review,
     load_access,
+    lock_workspace,
     require_inside,
     require_not_archived,
     require_task_editor,
 )
+from autolab.services.plugins import Manifest, parse_manifest
 from autolab_engine.pipelines import PipelineError, PipelineFile, load_pipeline
+from autolab_engine.pipelines import file_hash as hash_file
 
 log = logging.getLogger(__name__)
 
@@ -125,9 +132,10 @@ class Plan:
         return self.steps[self.rerun_start + (step_index - n) % tail]
 
 
-@lru_cache(maxsize=64)
 def _definition(file_path: str, file_hash: str) -> PipelineFile:
     """Immutable version. The coordinator also verifies its hash before execution."""
+    if hash_file(Path(file_path)) != file_hash:
+        raise PipelineError("Pipeline hash mismatch")
     return load_pipeline(Path(file_path))
 
 
@@ -148,7 +156,7 @@ async def pipeline_plan(db: AsyncSession, version_id: int) -> Plan:
         return Plan((), 0)
     try:
         return _read_plan(version.file_path, version.file_hash)
-    except PipelineError as exc:
+    except (PipelineError, OSError) as exc:
         log.warning("Cannot read the plan of pipeline version %s: %s", version_id, exc)
         return Plan((), 0)
 
@@ -158,7 +166,9 @@ async def list_steps(db: AsyncSession, task_id: int) -> list[TaskStep]:
     return list(await db.scalars(query))
 
 
-async def _newest_version(db: AsyncSession, pipeline_id: int) -> PipelineVersion:
+async def _newest_version(
+    db: AsyncSession, pipeline_id: int, expected: int | None = None
+) -> PipelineVersion:
     version = await db.scalar(
         select(PipelineVersion)
         .where(PipelineVersion.pipeline_id == pipeline_id)
@@ -172,26 +182,49 @@ async def _newest_version(db: AsyncSession, pipeline_id: int) -> PipelineVersion
         raise AppError(
             409, "pipeline_has_no_versions", f"Pipeline {exists.name} has no versions yet"
         )
+    if expected is not None and version.id != expected:
+        raise AppError(409, "pipeline_changed", "Check the inputs for the new pipeline version")
     return version
 
 
 def task_definition(version: PipelineVersion) -> PipelineFile:
     try:
         return _definition(version.file_path, version.file_hash)
-    except PipelineError as exc:
+    except (PipelineError, OSError) as exc:
         raise AppError(409, "pipeline_unavailable", "Cannot load pipeline definition") from exc
 
 
 async def preview_inputs(
-    db: AsyncSession, access: WorkspaceAccess, pipeline_id: int
+    db: AsyncSession,
+    access: WorkspaceAccess,
+    pipeline_id: int,
+    settings: Settings,
+    expected: int | None = None,
+    draft_id: int | None = None,
 ) -> tuple[PipelineFile, dict[str, list[int]]]:
     """Read only. Show compatible choices without running steps or calling tools."""
     require_task_editor(access)
     require_not_archived(access)
-    pipeline = task_definition(await _newest_version(db, pipeline_id))
+    if draft_id is None:
+        version = await _newest_version(db, pipeline_id, expected)
+    else:
+        version = await db.scalar(
+            select(PipelineVersion)
+            .join(Task, Task.pipeline_version_id == PipelineVersion.id)
+            .where(
+                Task.id == draft_id,
+                Task.workspace_id == access.workspace.id,
+                Task.status == TaskStatus.DRAFT,
+                PipelineVersion.pipeline_id == pipeline_id,
+                PipelineVersion.id == expected,
+            )
+        )
+        if not version:
+            raise AppError(409, "task_not_draft", "Reload the draft and check its version")
+    pipeline = task_definition(version)
     options: dict[str, list[int]] = {key: [] for key in pipeline.inputs}
     if pipeline.format == 2:
-        for row in await resources.available(db, access):
+        for row in await resources.available(db, access, settings):
             try:
                 key = resources.match_input(pipeline, row)
             except ValueError:
@@ -239,15 +272,17 @@ async def create_task(
     model_id: int,
     reviewer_id: int | None,
     reviewer_given: bool,
+    settings: Settings,
     resource_ids: list[int] | None = None,
+    expected: int | None = None,
 ) -> TaskView:
     """New tasks use the newest pipeline version. Reviewer = the creator
     unless another one is given."""
+    access = await lock_workspace(db, access)
     require_task_editor(access)
-    require_not_archived(access)
     user = access.user
     assert user is not None  # require_task_editor needs a logged-in user
-    version = await _newest_version(db, pipeline_id)
+    version = await _newest_version(db, pipeline_id, expected)
     await check_model(db, model_id, access.workspace.id, provider_id)
     if not reviewer_given:
         reviewer_id = user.id
@@ -266,7 +301,9 @@ async def create_task(
     definition = task_definition(version)
     if resource_ids or definition.inputs:
         await db.flush()
-        await resources.attach(db, task.workspace_id, task.id, resource_ids or [], definition)
+        await resources.attach(
+            db, task.workspace_id, task.id, resource_ids or [], definition, settings
+        )
     await db.commit()
     await db.refresh(task)
     pipeline = await db.get(Pipeline, pipeline_id)
@@ -274,20 +311,20 @@ async def create_task(
 
 
 async def update_task(
-    db: AsyncSession, view: TaskView, access: WorkspaceAccess, changes: dict
+    db: AsyncSession, view: TaskView, access: WorkspaceAccess, changes: dict, settings: Settings
 ) -> TaskView:
-    """title, input and model only while the task is a draft; the
+    """Text, resources and model only while the task is a draft; the
     reviewer until the task is done or cancelled."""
+    access = await lock_workspace(db, access)
     require_task_editor(access)
-    require_not_archived(access)
     task = await lock_task(db, view.task.id)
     if ("provider_id" in changes) != ("model_id" in changes):
         raise AppError(422, "model_provider_mismatch", "Send both provider_id and model_id")
-    content = {"title", "input", "model_id"} & changes.keys()
+    content = {"title", "input", "model_id", "resource_ids"} & changes.keys()
     if content and task.status != TaskStatus.DRAFT:
         raise AppError(409, "task_not_draft", "Only a draft can be edited")
     if "reviewer_id" in changes:
-        if task.status in (TaskStatus.DONE, TaskStatus.CANCELLED):
+        if task.status in (TaskStatus.DONE, TaskStatus.CANCELLED, TaskStatus.FAILED):
             raise AppError(409, "task_finished", "The task is finished")
         await _check_reviewer(db, access, changes["reviewer_id"])
     if "model_id" in changes:
@@ -296,10 +333,74 @@ async def update_task(
         )
         view = replace(view, provider_id=provider)
         changes = {key: value for key, value in changes.items() if key != "provider_id"}
+    if "resource_ids" in changes:
+        definition = task_definition(await db.get(PipelineVersion, task.pipeline_version_id))
+        await resources.attach(
+            db,
+            task.workspace_id,
+            task.id,
+            changes.pop("resource_ids"),
+            definition,
+            settings,
+            replace=True,
+        )
     for field, value in changes.items():
         setattr(task, field, value)
     await db.commit()
     return view
+
+
+def invalid_plugin(task: Task, attached) -> int | None:
+    for resource in attached:
+        if resource.kind == "plugin":
+            manifest = parse_manifest(resource.content)
+            if isinstance(manifest, Manifest) and not manifest.run(task.input):
+                return resource.id
+    return None
+
+
+def task_actions(
+    access: WorkspaceAccess,
+    task: Task,
+    publication_id: int | None,
+    revision: int | None,
+    model_ok: bool,
+    invalid_input: bool,
+):
+    editor = access.can_edit_tasks
+    reviewer = can_review(access, task.reviewer_id)
+    status = task.status
+    rules = {
+        "edit": (editor, status == TaskStatus.DRAFT),
+        "queue": (editor, status == TaskStatus.DRAFT),
+        "cancel": (editor, status in CANCELLABLE),
+        "delete": (editor, status != TaskStatus.RUNNING),
+        "assign": (
+            editor,
+            status not in (TaskStatus.DONE, TaskStatus.CANCELLED, TaskStatus.FAILED),
+        ),
+        "accept": (reviewer, status == TaskStatus.IN_REVIEW),
+        "reject": (reviewer, status == TaskStatus.IN_REVIEW),
+        "publish": (access.is_owner, status == TaskStatus.DONE),
+        "copy": (editor, status == TaskStatus.FAILED),
+    }
+    blocked = {}
+    for action, (permission, valid) in rules.items():
+        if access.is_archived:
+            blocked[action] = "workspace_archived"
+        elif not permission:
+            blocked[action] = "forbidden"
+        elif not valid:
+            blocked[action] = "task_status"
+        elif publication_id and action in ("delete", "publish"):
+            blocked[action] = "task_published"
+        elif not revision and action in ("accept", "reject", "publish"):
+            blocked[action] = "work_unavailable"
+        elif invalid_input and action == "queue":
+            blocked[action] = "plugin_input"
+        elif not model_ok and action in ("queue", "reject"):
+            blocked[action] = "model_unavailable"
+    return [action for action in rules if action not in blocked], blocked
 
 
 async def lock_task(db: AsyncSession, task_id: int) -> Task:
@@ -311,26 +412,33 @@ async def lock_task(db: AsyncSession, task_id: int) -> Task:
 
 
 async def queue(db: AsyncSession, view: TaskView, access: WorkspaceAccess) -> TaskView:
+    access = await lock_workspace(db, access)
     require_task_editor(access)
-    require_not_archived(access)
     await lock_task(db, view.task.id)
     if view.task.status != TaskStatus.DRAFT:
         raise AppError(409, "task_not_draft", "Only a draft can be queued")
+    if invalid_plugin(view.task, await resources.attached(db, view.task.id)) is not None:
+        raise AppError(
+            422, "plugin_input", "Provide input matching the plugin. Headings start with #."
+        )
     provider = await check_model(db, view.task.model_id, view.task.workspace_id)
     view = replace(view, provider_id=provider)
     view.task.status = TaskStatus.QUEUED
+    view.task.queued_at = datetime.now(UTC)
     await db.commit()
     return view
 
 
 async def cancel(db: AsyncSession, view: TaskView, access: WorkspaceAccess) -> TaskView:
     """The coordinator sees the new status before its next step and stops."""
+    access = await lock_workspace(db, access)
     require_task_editor(access)
     await lock_task(db, view.task.id)
     if view.task.status not in CANCELLABLE:
         raise AppError(
             409, "task_not_cancellable", f"A {view.task.status} task cannot be cancelled"
         )
+    await cancel_steps(db, view.task.id)
     view.task.status = TaskStatus.CANCELLED
     view.task.finished_at = func.now()
     await db.commit()
@@ -341,8 +449,9 @@ async def cancel(db: AsyncSession, view: TaskView, access: WorkspaceAccess) -> T
 async def delete_task(db: AsyncSession, view: TaskView, access: WorkspaceAccess) -> None:
     """Steps, calls, reviews and the work go with it (CASCADE). A
     published work blocks the delete (RESTRICT)."""
+    access = await lock_workspace(db, access)
     require_task_editor(access)
-    task = view.task
+    task = await lock_task(db, view.task.id)
     if task.status == TaskStatus.RUNNING:
         raise AppError(409, "task_running", "Cancel the task first")
     try:

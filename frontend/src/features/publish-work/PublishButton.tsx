@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
 import { publicationKeys, useMyPublishers } from '@/entities/publication'
-import type { TaskDetail } from '@/entities/task'
+import { taskKeys, type TaskDetail } from '@/entities/task'
 import { api, call, errorText } from '@/shared/api'
 import {
   Button,
@@ -64,6 +64,7 @@ function PublishForm({ task }: { task: TaskDetail }) {
     },
     onSuccess: async (publication) => {
       await queryClient.invalidateQueries({ queryKey: ['publications'] })
+      await queryClient.invalidateQueries({ queryKey: taskKeys.detail(task.id) })
       void navigate(`/publications/${publication.id}`)
     },
   })

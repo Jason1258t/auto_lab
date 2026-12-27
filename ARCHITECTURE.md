@@ -50,14 +50,34 @@ step kinds, model gateway, web search and download) is its own package,
 a layer over it. Local Compose runs dependencies. On the server, Compose
 also runs the API, control, worker and migrations. See [runtime diagrams](docs/RUNTIME.md).
 
+## Lifecycle
+
+The [task lifecycle](docs/TASK_LIFECYCLE.md) defines approval, recovery,
+retention and transfer. Workspace changes lock the workspace before the
+task and reload permissions. Archive waits for the owner to resolve active
+jobs. Releasing a public workspace ends personal gateway grants. Control
+commits each immutable revision with its evidence and reviewable state.
+A review names the revision that the person read. A task guard protects
+runs and deferred file cleanup. Model concurrency applies per call.
+
 ## Data model
 
 Alembic migrations in `migrations/` define the schema. After each change,
-rebuild `workbench_schema.sql` with `pg_dump --schema-only` and update
+compare `workbench_schema.sql` with `pg_dump --schema-only` and update
 `workbench_schema.dbml` and `er_diagram.md`.
 
 Naming: tables are `snake_case` and plural. A table's own key is `id`.
 A link to another table is `<entity>_id` (`user_id`, `workspace_id`).
+
+### Draft and operation state
+
+A draft can replace its resource IDs under the workspace and task locks.
+The server checks them against the exact saved pipeline version. Saving
+a new draft still requires the latest version. See [the task contract](docs/TASK_LIFECYCLE.md).
+`tasks.queued_at` marks the latest queue entry. The owner sees
+`last_attempt_at` and `last_response_at` on a registered MCP connection.
+Control records a structured MCP response before pipeline-specific output
+checks. There are no synthetic calls to test the connection.
 
 ### Entity groups
 
@@ -65,13 +85,15 @@ A link to another table is `<entity>_id` (`user_id`, `workspace_id`).
 |---|---|---|---|
 | 1 | People and access | `users`, `workspaces`, `roles`, `memberships`, `workspace_files` | done (workspace visibility added 2026-10-01) |
 | 2 | Model catalog | `model_providers`, `models`, `capabilities`, `model_capabilities` | done |
-| 3 | Tasks | `pipelines`, `pipeline_versions`, `tasks`, `task_steps`, `llm_calls`, `llm_responses`, `log_deletions` | done |
-| 4 | Results and evidence | `works`, `work_sources`, `quotes`, `task_reviews`, `publishers`, `publications` | done |
+| 3 | Tasks | `pipelines`, `pipeline_versions`, `tasks`, `task_steps`, `llm_calls`, `llm_responses`, `log_deletions`, `task_file_deletions` | 0019 |
+| 4 | Results and evidence | `works`, `work_revisions`, `work_sources`, `quotes`, `task_reviews`, `publishers`, `publications` | done |
 | 5 | Audit and logging | `activity_events` (system logs live in files) | done |
 | 6 | Auth | `password_credentials`, `user_identities`, `auth_providers`, `admins`, `sessions` | done |
 | 7 | Workspace resources | `workspace_resources`, `task_resources` | 0010 |
 | 8 | Sharing | `library_items`, `community_packages`, `community_releases`, `package_stars` | 0011–0012 |
 | 9 | Personal gateways | `account_gateways`, `workspace_gateways` | 0015 |
+| 10 | Workspace cloud | `workspace_mcp_servers`, plugin kind on `workspace_resources` | 0019 |
+| 11 | Workspace containers | `workspace_containers` | 0017 |
 
 ### Key design decisions
 
@@ -120,8 +142,42 @@ A link to another table is `<entity>_id` (`user_id`, `workspace_id`).
 - **Provenance is mandatory, not optional.** A claim is only meaningful
   together with its evidence (source + exact quote). This is the feature
   that distinguishes Science Room from a plain summarizer. Don't design a path
-  that skips it. Tables: `works` → `work_sources` → `quotes` (claim +
+  that skips it. Tables: `works` → `work_revisions` → `work_sources` → `quotes` (claim +
   exact quote).
+
+## Workspace cloud
+
+The [cloud](docs/EXTENSIONS.md#workspace-cloud) is a logical set of
+workspace tools, services and grants. Control runs local plugins and
+calls remote services. The same worker pool serves multiple workspaces.
+A plugin is an immutable resource with a versioned JSON manifest. It
+derives a single Format 2 context value from the task input. The existing
+task links and input limits still apply.
+
+Operators manage shared tools through the control catalog. Owner-supplied
+MCP tools use a one-to-one connection row keyed by the resource ID. Its
+workspace follows from the resource. The resource stores an `@` tool label
+instead of a catalog alias. Only the connection stores its endpoint and
+an optional OpenBao reference. The owner FK uses SET NULL and control
+requires a matching live owner. RESTRICT prevents implicit connection
+deletion before secret cleanup. A public archive releases ownership, so
+the owner disconnects custom servers first. Disconnecting preserves
+referenced resources for history and removes them from new task choices.
+
+Hosted MCP servers and v2 plugins use [workspace containers](docs/CLOUD.md).
+Each deployment extends one immutable resource. Its workspace and kind follow
+from the resource. Hosted MCP content starts with `!` and stores a tool name.
+Plugins store the input contract in JSON. Only the deployment stores the
+pinned local image ID and optional Python source. NULL source selects a
+prepared image. Deleting the resource cascades to its deployment. A task
+still restricts resource deletion. The owner FK uses SET NULL. Archive stops
+all deployments and public release clears their owner binding.
+
+The enabled flag and start generation are durable. The supervisor reports
+observed state through a Unix socket. A ready generation must match for new
+task bindings. The supervisor checks live ownership before every call.
+It runs MCP over container stdio and starts a fresh container per plugin call.
+Only the trusted supervisor can control the dedicated Docker engine.
 
 ## Task types and pipelines
 
@@ -223,7 +279,8 @@ Structured data lives in PostgreSQL. Everything else lives on disk:
 
 ```
 data/
-  works/<year>/<month>/<task_id>.md   # finished result, path stored in works.file_path
+  works/by-task/<task_id>/<revision>-<uuid>.md  # work_revisions.file_path
+  works/<year>/<month>/<task_id>.md             # legacy revision 1 only
   logs/<call_id>.json                 # full prompt/response of one LLM call (FileLogStore)
   workspaces/<id>/files/<id>_<name>   # user files, rows in workspace_files
   tasks/<task_id>/<index>_<step>.json # step outputs while a task runs (pipeline_spec.md)

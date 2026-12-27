@@ -1,4 +1,4 @@
-"""Admin-only access to the private control service."""
+"""Admin diagnostics and workspace-scoped module discovery through control."""
 
 import asyncio
 from typing import Annotated
@@ -7,14 +7,23 @@ import nats
 from fastapi import APIRouter, Query, Response
 from pydantic import ValidationError
 
-from autolab.api.deps import AdminPrincipal, SettingsDep
+from autolab.api.deps import AdminPrincipal, CurrentPrincipal, DbSession, SettingsDep
 from autolab.broker import connect
 from autolab.config import PoolName
 from autolab.errors import AppError
-from autolab.operations import Inspect, Operations, SetWorker, WorkerState
+from autolab.operations import (
+    Inspect,
+    ListModules,
+    ModuleCatalog,
+    Operations,
+    SetWorker,
+    WorkerState,
+)
+from autolab.services.permissions import load_access, require_task_editor
 from autolab.wire import Identifier
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+workspace_router = APIRouter(tags=["workspaces"])
 
 
 async def request_control(settings, command, response_type):
@@ -28,6 +37,19 @@ async def request_control(settings, command, response_type):
             return response_type.model_validate_json(reply.data)
     except (TimeoutError, nats.errors.Error, OSError, ValidationError):
         raise AppError(503, "control_unavailable", "Worker control is unavailable") from None
+
+
+@workspace_router.get("/workspaces/{workspace_id}/modules")
+async def workspace_modules(
+    workspace_id: int,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    settings: SettingsDep,
+    response: Response,
+) -> ModuleCatalog:
+    require_task_editor(await load_access(db, workspace_id, principal.user))
+    response.headers["Cache-Control"] = "no-store"
+    return await request_control(settings, ListModules(workspace_id=workspace_id), ModuleCatalog)
 
 
 @router.get("/operations")

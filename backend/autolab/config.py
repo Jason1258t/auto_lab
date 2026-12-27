@@ -19,8 +19,12 @@ class ModuleSettings(BaseModel):
     url: HttpUrl
     tool: str
     kind: Literal["mcp_search", "mcp_context"]
-    workspaces: list[int]
+    workspaces: list[int] = []
+    public: bool = Field(default=False, strict=True)
     token: SecretStr | None = None
+
+    def allows(self, workspace_id: int) -> bool:
+        return self.public or workspace_id in self.workspaces
 
     @field_validator("url")
     @classmethod
@@ -46,6 +50,7 @@ class GatewayLimit(BaseModel):
 
 
 class Settings(BaseSettings):
+    cloud_socket: str | None = None
     mcp_modules: dict[str, ModuleSettings] = {}
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -84,6 +89,9 @@ class Settings(BaseSettings):
     pool_limits: dict[PoolName, PositiveInt] = {"default": 1}
     provider_pools: dict[PositiveInt, PoolName] = {}
     # Only these providers run on worker hosts. Protocol does not imply placement.
+    worker_min_ram_mb: PositiveInt = 128
+    worker_turn_timeout_seconds: PositiveInt = 300
+    worker_max_interruptions: PositiveInt = 3
     worker_provider_ids: set[PositiveInt] = set()
     gateway_limits: dict[PositiveInt, GatewayLimit] = {}
     control_host: str = "127.0.0.1"

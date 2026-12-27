@@ -1,5 +1,11 @@
 import { useTranslation } from 'react-i18next'
 
+import { useState, useEffect } from 'react'
+import { Link } from 'react-router'
+
+import { useSession } from '@/entities/session'
+import { formatDuration } from '@/shared/lib/format'
+import { CopyButton } from '@/shared/ui'
 import type { LlmCall } from '@/entities/call'
 import type { TaskDetail, TaskStep } from '@/entities/task'
 
@@ -8,8 +14,19 @@ import styles from './TaskDesk.module.css'
 
 type Props = { task: TaskDetail; calls?: LlmCall[]; hasResult: boolean; progress: TaskStep[] }
 
+function QueueAge({ since }: { since: string }) {
+  const { t } = useTranslation()
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 5000)
+    return () => clearInterval(timer)
+  }, [])
+  return <span>{t('task.elapsed', { duration: formatDuration(Math.max(0, Math.floor((now - Date.parse(since)) / 1000))) })}</span>
+}
+
 export function TaskRun({ task, calls, hasResult, progress }: Props) {
   const { t } = useTranslation()
+  const { me } = useSession()
   const { status, steps } = task
   const done = progress.filter((s) => s.status === 'done').length
   const label = t('task.progress', { done, total: progress.length })
@@ -53,6 +70,18 @@ export function TaskRun({ task, calls, hasResult, progress }: Props) {
             </span>
           )}
         </p>
+        {task.failure_code && <p>{t('task.failure.' + task.failure_code)}{' '}
+          {task.resources?.find((r) => r.id === task.failure_resource_id)?.name}</p>}
+        {status === 'queued' && task.queued_at && <QueueAge since={task.queued_at} />}
+        {task.wait_reason && <p>{t('task.wait.' + task.wait_reason)}{' '}
+          {task.wait_reason === 'paused' && me?.is_admin ? t('task.resumeHint')
+            : t(['unknown', 'no_workers', 'no_match', 'paused'].includes(task.wait_reason) ? 'task.askAdmin' : 'task.autoRetry')}</p>}
+        {['queued', 'running', 'failed'].includes(status) && <div className="flex flex-wrap items-center gap-3">
+          <CopyButton label={t('task.copyId', { id: task.id })} text={String(task.id)} />
+          {me?.is_admin && status !== 'failed' && <Link className="text-link" to={'/admin?tab=workers&task=' + task.id}>
+            {t('task.placement')}
+          </Link>}
+        </div>}
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {hasResult && <a className="text-link" href="#work-text">{t('task.jumpResult')}</a>}
           {status === 'in_review' && <a className="text-link" href="#review">{t('task.jumpReview')}</a>}

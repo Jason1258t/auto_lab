@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { TaskList, useTasks } from '@/entities/task'
 import { workspaceRights, type Workspace } from '@/entities/workspace'
+import { AddResourceButton } from '@/features/workspace-resources'
 import { CreateTaskButton } from '@/features/task-form'
 import { errorText } from '@/shared/api'
 import { EmptyState, FormError, LoadMore, NativeSelect, NoMatches, SearchBox } from '@/shared/ui'
@@ -22,7 +23,14 @@ export function WorkspaceTasks({ workspace }: { workspace: Workspace }) {
     <section className="panel grid gap-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="section-title">{t('tasks.title')}</h2>
-        {workspaceRights(workspace).editTasks && <CreateTaskButton workspace={workspace} />}
+        {workspaceRights(workspace).editTasks && (
+          <CreateTaskButton
+            workspace={workspace}
+            addResource={(pipelineId, onAdded, version) => (
+              <AddResourceButton workspace={workspace} pipelineId={pipelineId} version={version} onAdded={onAdded} />
+            )}
+          />
+        )}
       </div>
       {tasks.isPending && <p>{t('common.loading')}</p>}
       {tasks.isError && <FormError error={errorText(tasks.error)} onRetry={() => void tasks.refetch()} />}

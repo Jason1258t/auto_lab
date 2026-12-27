@@ -1,7 +1,7 @@
 -- AutoLab database schema (PostgreSQL 14+).
 -- Snapshot for the course and the ER diagram. The source of truth for the
 -- DDL is the Alembic migrations (migrations/versions/). This file matches
--- migrations 0001-0015 (see scripts/db-demo.sh). After
+-- migrations 0001-0019 (see scripts/db-demo.sh). After
 -- each new migration, update it and check it the same way.
 -- Design notes and reasons: drafts/schema_design.md and drafts/.
 --
@@ -261,12 +261,31 @@ ALTER TABLE tasks ADD UNIQUE (workspace_id, id);
 CREATE TABLE workspace_resources (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     workspace_id bigint NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,
-    kind text NOT NULL CHECK (kind IN ('skill', 'context', 'mcp_search', 'mcp_context')),
+    kind text NOT NULL CHECK (kind IN ('skill', 'context', 'mcp_search', 'mcp_context', 'plugin')),
     name text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 100),
     content text NOT NULL CHECK (length(btrim(content)) BETWEEN 1 AND 8000),
     created_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (workspace_id, id),
     UNIQUE (workspace_id, name)
+);
+
+CREATE TABLE workspace_mcp_servers (
+    resource_id bigint PRIMARY KEY REFERENCES workspace_resources ON DELETE RESTRICT,
+    owner_id bigint REFERENCES users ON DELETE SET NULL,
+    endpoint text NOT NULL CHECK (endpoint LIKE 'https://%'),
+    tool text NOT NULL CHECK (length(tool) BETWEEN 1 AND 128),
+    secret_id text UNIQUE,
+    last_attempt_at timestamptz,
+    last_response_at timestamptz
+);
+
+CREATE TABLE workspace_containers (
+    resource_id bigint PRIMARY KEY REFERENCES workspace_resources ON DELETE CASCADE,
+    owner_id bigint REFERENCES users ON DELETE SET NULL,
+    image_id text NOT NULL CHECK (image_id ~ '^sha256:[0-9a-f]{64}$'),
+    source text CHECK (length(source) BETWEEN 1 AND 65536),
+    enabled boolean NOT NULL DEFAULT false,
+    generation bigint NOT NULL DEFAULT 0 CHECK (generation >= 0)
 );
 
 CREATE TABLE task_resources (
@@ -280,6 +299,33 @@ CREATE TABLE task_resources (
 );
 
 CREATE INDEX task_resources_resource_id_idx ON task_resources (resource_id);
+
+ALTER TABLE tasks
+    ADD COLUMN interruptions integer NOT NULL DEFAULT 0 CHECK (interruptions >= 0),
+    ADD COLUMN failure_code text CHECK (failure_code IN
+        ('pipeline','preparation','plugin_input','plugin_failed','tool_busy',
+         'step','assembly','internal','interrupted','worker_timeout','frame_limit')),
+    ADD COLUMN failure_resource_id bigint REFERENCES workspace_resources(id) ON DELETE SET NULL,
+    ADD COLUMN queued_at timestamptz;
+
+CREATE TABLE task_file_deletions (
+    task_id bigint PRIMARY KEY,
+    include_work boolean NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE FUNCTION schedule_task_cleanup() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO task_file_deletions(task_id, include_work)
+    VALUES (OLD.id, TG_OP = 'DELETE')
+    ON CONFLICT (task_id) DO UPDATE SET include_work =
+        task_file_deletions.include_work OR EXCLUDED.include_work;
+    RETURN NULL;
+END $$;
+CREATE TRIGGER task_deleted_cleanup AFTER DELETE ON tasks
+    FOR EACH ROW EXECUTE FUNCTION schedule_task_cleanup();
+CREATE TRIGGER task_finished_cleanup AFTER UPDATE OF status ON tasks
+    FOR EACH ROW WHEN (NEW.status IN ('done','cancelled') AND NEW.status <> OLD.status)
+    EXECUTE FUNCTION schedule_task_cleanup();
 
 CREATE TABLE task_reviews (
     id          bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -364,21 +410,33 @@ CREATE TRIGGER llm_calls_queue_log_deletion
 -- A task produces one work. Title = tasks.title.
 CREATE TABLE works (
     task_id    bigint      PRIMARY KEY REFERENCES tasks (id) ON DELETE CASCADE,
-    summary    text,
-    file_path  text        NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now()
+    created_at timestamptz NOT NULL DEFAULT now()
 );
 
--- One source used in one work. The full text is not stored.
+CREATE TABLE work_revisions (
+    task_id bigint REFERENCES works(task_id) ON DELETE CASCADE,
+    revision integer CHECK (revision > 0),
+    summary text,
+    file_path text NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (task_id, revision)
+);
+
+ALTER TABLE task_reviews ADD COLUMN revision integer,
+    ADD FOREIGN KEY (task_id, revision) REFERENCES work_revisions(task_id, revision),
+    ADD UNIQUE (task_id, revision);
+
+-- One source used in one revision. The full text is not stored.
 CREATE TABLE work_sources (
     id          bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    work_id     bigint      NOT NULL REFERENCES works (task_id) ON DELETE CASCADE,
+    work_id     bigint      NOT NULL,
     title       text        NOT NULL,
     kind        source_kind NOT NULL,
     location    text        NOT NULL,  -- URL, or file name with part of its path
     accessed_at timestamptz NOT NULL,
-    UNIQUE (work_id, location)
+    revision integer NOT NULL,
+    FOREIGN KEY (work_id,revision) REFERENCES work_revisions(task_id,revision) ON DELETE CASCADE,
+    UNIQUE (work_id, revision, location)
 );
 
 -- Claim and exact quote in one row. A claim with two sources = two rows.

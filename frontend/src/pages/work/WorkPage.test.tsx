@@ -9,6 +9,7 @@ import { API, apiError, server, signedIn } from '@/test/server'
 import { renderApp } from '@/test/render'
 
 const WORK: Work = {
+  revision: 1,
   task_id: 11,
   workspace_id: 7,
   title: 'Why is the sky blue?',

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
-import { CANCELLABLE, taskKeys, type TaskDetail } from '@/entities/task'
+import { taskKeys, type TaskDetail } from '@/entities/task'
 import { api, call, errorText } from '@/shared/api'
 import {
   AlertDialog,
@@ -99,9 +99,9 @@ function ConfirmButton({ action, task }: { action: 'cancel' | 'delete'; task: Ta
 export function TaskActions({ task }: { task: TaskDetail }) {
   return (
     <>
-      {task.status === 'draft' && <QueueButton task={task} />}
-      {CANCELLABLE.includes(task.status) && <ConfirmButton action="cancel" task={task} />}
-      {task.status !== 'running' && <ConfirmButton action="delete" task={task} />}
+      {task.allowed_actions.includes('queue') && <QueueButton task={task} />}
+      {task.allowed_actions.includes('cancel') && <ConfirmButton action="cancel" task={task} />}
+      {task.allowed_actions.includes('delete') && <ConfirmButton action="delete" task={task} />}
     </>
   )
 }

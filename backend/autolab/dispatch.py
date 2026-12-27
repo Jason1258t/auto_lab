@@ -3,6 +3,7 @@
 import asyncio
 import logging
 
+import nats
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -10,6 +11,7 @@ from autolab.broker import Broker, connect, generation
 from autolab.config import Settings
 from autolab.db.models import Model, Task
 from autolab.db.models.enums import TaskStatus
+from autolab.operations import TaskWait, WaitState
 from autolab.recovery import recover_tasks
 
 log = logging.getLogger(__name__)
@@ -18,7 +20,22 @@ REPAIR_INTERVAL = 60
 
 class Dispatcher:
     def __init__(self):
+        self.broker: Broker | None = None
         self.changes: asyncio.Queue[tuple[int, TaskStatus]] = asyncio.Queue(maxsize=1024)
+
+    async def wait_reason(self, task_id: int) -> str | None:
+        broker = self.broker
+        if not broker or not broker.client.is_connected:
+            return "unknown"
+        try:
+            reply = await broker.client.request(
+                broker.operations,
+                TaskWait(wait_for=task_id).model_dump_json().encode(),
+                timeout=0.4,
+            )
+            return WaitState.model_validate_json(reply.data).reason
+        except (nats.errors.Error, TimeoutError, ValueError, OSError):
+            return "unknown"
 
     def committed(self, task: Task) -> None:
         # Never block an HTTP response on broker availability.
@@ -56,7 +73,7 @@ class Dispatcher:
         while True:
             if loop.time() >= repair_at:
                 async with sessions() as db:
-                    count = await recover_tasks(db)
+                    count = await recover_tasks(db, settings.worker_max_interruptions)
                 if count:
                     log.warning("recovered %s interrupted tasks", count)
                 await self.publish_queued(sessions, broker, settings)
@@ -77,7 +94,11 @@ class Dispatcher:
             try:
                 async with connect(settings) as broker:
                     await broker.provision(settings.pool_limits)
-                    await self.serve(sessions, broker, settings)
+                    self.broker = broker
+                    try:
+                        await self.serve(sessions, broker, settings)
+                    finally:
+                        self.broker = None
             except Exception:
                 log.exception("dispatch interrupted, retrying in 3 seconds")
                 await asyncio.sleep(3)

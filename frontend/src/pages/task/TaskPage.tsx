@@ -9,13 +9,13 @@ import { Link, useParams } from 'react-router'
 import { CallList, useCalls } from '@/entities/call'
 import { useMembers } from '@/entities/member'
 import { ReviewList, useReviews } from '@/entities/review'
-import { useSession } from '@/entities/session'
 import { ACTIVE, POLL_MS, stepRows, TaskStatusBadge, TaskSteps, useTask, type TaskDetail } from '@/entities/task'
 import { useWork, WorkView } from '@/entities/work'
 import { useWorkspace, workspaceRights } from '@/entities/workspace'
+import { AddResourceButton } from '@/features/workspace-resources'
 import { TaskActions } from '@/features/task-actions'
 import { PublishButton } from '@/features/publish-work'
-import { EditTaskButton } from '@/features/task-form'
+import { CreateTaskButton, EditTaskButton } from '@/features/task-form'
 import { ChangeReviewer, ReviewForm } from '@/features/task-review'
 import { ApiError, errorText } from '@/shared/api'
 import { formatDateTime } from '@/shared/lib/format'
@@ -27,9 +27,14 @@ function TaskView({ task }: { task: TaskDetail }) {
   const { t } = useTranslation()
   const [wide, setWide] = useState(false)
   const workspace = useWorkspace(task.workspace_id)
+  const space = workspace.data
+  const addResource = (pipelineId: number, onAdded: (id: number) => void, version?: number | null, draftId?: number) =>
+    space && <AddResourceButton workspace={space} pipelineId={pipelineId} version={version} draftId={draftId} onAdded={onAdded} />
   const rights = workspace.data ? workspaceRights(workspace.data) : null
   const canEdit = rights?.editTasks ?? false
-  const { me } = useSession()
+  const [stale, setStale] = useState(false)
+  const [history, setHistory] = useState<number>()
+  const allows = (action: string) => task.allowed_actions.includes(action) && !workspace.data?.archived_at
   const members = useMembers(task.workspace_id)
   const reviews = useReviews(task.id)
   // The people who can be named on this page: the owner and the members.
@@ -41,20 +46,17 @@ function TaskView({ task }: { task: TaskDetail }) {
   ]
   const nameOf = (id: number | null) =>
     people.find((p) => p.id === id)?.name ?? (id === null ? t('task.nobody') : t('task.userNumber', { id }))
-  const canReview = task.status === 'in_review' && (me?.id === task.reviewer_id || (rights?.reviewAny ?? false))
-  const reviewerChangeable = canEdit && task.status !== 'done' && task.status !== 'cancelled'
+  const canReview = allows('accept')
+  const reviewerChangeable = allows('assign')
   const rows = stepRows(task)
   const live = ACTIVE.includes(task.status)
   // Calls exist only after the worker has started the task.
   const calls = useCalls(task.id, live ? POLL_MS : false)
-  // A work exists after the write step; asked for only from then on.
-  const hasWork =
-    task.status === 'in_review' ||
-    task.status === 'done' ||
-    task.steps.some((s) => s.kind === 'write' && s.status === 'done')
-  const work = useWork(task.id, hasWork)
-  // Only the owner publishes, and only an accepted work (backend_spec §6).
-  const canPublish = Boolean(workspace.data?.is_owner) && task.status === 'done' && Boolean(work.data)
+  const revision = history ?? task.work_revision ?? undefined
+  const work = useWork(task.id, revision !== undefined, revision)
+  const displayed = !work.isError && work.data?.revision === revision ? work.data : null
+  const current = displayed && displayed.revision === task.work_revision && !history && !work.isFetching
+  const canPublish = current && allows('publish')
   return (
     <>
       <Link to={`/workspaces/${task.workspace_id}`} className="text-link w-fit">
@@ -85,14 +87,22 @@ function TaskView({ task }: { task: TaskDetail }) {
         {(canEdit || canPublish) && (
           <div className="flex flex-wrap gap-2">
             {canPublish && <PublishButton task={task} />}
-            {canEdit && task.status === 'draft' && <EditTaskButton task={task} />}
+            {workspace.data && allows('copy') && <CreateTaskButton workspace={workspace.data} copy={task} addResource={addResource} />}
+            {space && allows('edit') && <EditTaskButton workspace={space} task={task} addResource={addResource} />}
             {canEdit && <TaskActions task={task} />}
           </div>
         )}
       </header>
+      {task.publication_id && <Link className="text-link" to={'/publications/' + task.publication_id}>{t('task.viewPublication')}</Link>}
+      {task.publication_id && canEdit && <p className="text-sm text-muted-foreground">{t('task.publishedLock')}</p>}
+      {task.blocked_actions.queue === 'plugin_input' && <p role="alert">
+        <strong>{task.resources?.find(r => r.id === task.failure_resource_id)?.name}</strong>{' '}
+        {t('errors.plugin_input')}
+      </p>}
+      {task.blocked_actions.queue === 'model_unavailable' && <p>{t('errors.model_unavailable')}</p>}
       {workspace.isError && <FormError error={errorText(workspace.error)} onRetry={() => void workspace.refetch()} />}
       {reviews.isError && <FormError error={errorText(reviews.error)} onRetry={() => void reviews.refetch()} />}
-      <TaskRun task={task} calls={calls.isError ? undefined : calls.data} hasResult={Boolean(work.data)}
+      <TaskRun task={task} calls={calls.isError ? undefined : calls.data} hasResult={Boolean(displayed)}
         progress={live ? rows : []} />
       <div className={'grid items-start gap-6 ' + (wide ? '' : 'lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]')}>
         <div className="grid gap-6">
@@ -112,11 +122,22 @@ function TaskView({ task }: { task: TaskDetail }) {
               ))}
             </CardContent>
           </Card>
+          {stale && canReview && <p role="alert">{t('errors.stale_revision')}</p>}
           {work.isError && <FormError error={errorText(work.error)} onRetry={() => void work.refetch()} />}
-          {work.data && (
+          {task.work_revision && task.work_revision > 1 && (
+            <label>{t('task.history')}{' '}
+              <select value={history ?? ''} onChange={(e) => setHistory(Number(e.target.value) || undefined)}>
+                <option value="">{t('task.latest')}</option>
+                {Array.from({ length: task.work_revision - 1 }, (_, i) =>
+                  <option key={i} value={i + 1}>{t('task.resultRevision', { n: i + 1 })}</option>)}
+              </select>
+            </label>
+          )}
+          {displayed && (
             <section className="grid gap-3">
-              <h2 className="font-heading text-2xl font-semibold">{t('work.result')}</h2>
-              <WorkView work={work.data} title={task.title} />
+              <h2 className="font-heading text-2xl font-semibold">{t('work.result')} · {t('task.resultRevision', { n: displayed.revision })}</h2>
+              {(history || live || task.status === 'failed') && <p>{t('task.previous')}</p>}
+              <WorkView key={displayed.revision} work={displayed} title={task.title} />
             </section>
           )}
           {(task.status === 'in_review' || (reviews.data?.length ?? 0) > 0) && (
@@ -125,11 +146,12 @@ function TaskView({ task }: { task: TaskDetail }) {
                 <CardTitle>{t('review.title')}</CardTitle>
               </CardHeader>
               <CardContent className="grid gap-4">
-                {canReview && <ReviewForm task={task} />}
-                {task.status === 'in_review' && !canReview && (
+                {reviews.data && <ReviewList reviews={reviews.data} nameOf={nameOf} />}
+                {canReview && current && displayed && <ReviewForm onStale={() => setStale(true)} key={displayed.revision} task={task} revision={displayed.revision} />}
+                {task.status === 'in_review' && !canReview && task.blocked_actions.accept === 'forbidden' && (
                   <p className="text-muted-foreground">{t('review.waiting', { name: nameOf(task.reviewer_id) })}</p>
                 )}
-                {reviews.data && <ReviewList reviews={reviews.data} nameOf={nameOf} />}
+
               </CardContent>
             </Card>
           )}

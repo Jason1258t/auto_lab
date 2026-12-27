@@ -73,6 +73,32 @@ its reader on control. Verify `docker compose -f compose.server.yaml exec api au
 and check the worker ID, pool and free memory. Use the same overlay on
 all subsequent updates if personal gateways are enabled.
 
+Upgrade through 0019 before starting the matching API and Control.
+0019 adds nullable timestamps for queue entry and registered MCP calls.
+Old rows have no invented times. A downgrade drops these observations.
+For migration 0018 follow [the upgrade notes](docs/TASK_LIFECYCLE.md#upgrade-notes).
+Drain tasks, stop writers and back up the database and data together.
+Upgrade web, API, Control, workers and the optional cloud host together.
+Older web clients omit the required review revision. Check the interruption
+budget on both API and Control. Verify the queue, a revised result and
+file cleanup before opening access. Rolling back may require a backup.
+
+For migration 0017, drain jobs, back up PostgreSQL and upgrade API,
+Control and web together. Hosting is opt-in. Follow the [container
+guide](docs/CLOUD.md) to set up a dedicated Docker engine, limited SQL
+login, image catalog and optional `compose.cloud.yaml` overlay. Check
+start, test, task selection and stop before granting more workspaces.
+Stop the supervisor before rollback. Downgrade requires an empty
+workspace_containers table or restoration of the matching backup.
+
+For migration 0016, drain jobs, back up PostgreSQL, data and OpenBao,
+then upgrade the API, control and web client together. Use the OpenBao
+overlay for authenticated workspace MCP servers as well as account keys.
+Configure [shared tools](docs/EXTENSIONS.md#approved-catalog) on control.
+Check Settings, the approved catalog and task input previews. Downgrade
+is blocked while custom MCP resources or plugins remain. Restore the
+matching backup if task history pins those resources.
+
 For migration 0015, drain the previous queue, back up PostgreSQL and
 shared files and stop both old processes first. Check the [pool settings
 and OpenBao overlay](docs/DISPATCH.md) before enabling personal gateways.

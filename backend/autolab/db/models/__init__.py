@@ -20,7 +20,15 @@ from autolab.db.models.catalog import (
 )
 from autolab.db.models.files import WorkspaceFile
 from autolab.db.models.people import Membership, Role, User, Workspace
-from autolab.db.models.results import Publication, Publisher, Quote, TaskReview, Work, WorkSource
+from autolab.db.models.results import (
+    Publication,
+    Publisher,
+    Quote,
+    TaskReview,
+    Work,
+    WorkRevision,
+    WorkSource,
+)
 from autolab.db.models.tasks import (
     LlmCall,
     LlmResponse,
@@ -28,6 +36,7 @@ from autolab.db.models.tasks import (
     Pipeline,
     PipelineVersion,
     Task,
+    TaskFileDeletion,
     TaskStep,
 )
 
@@ -60,6 +69,8 @@ __all__ = [
     "UserIdentity",
     "Work",
     "WorkSource",
+    "WorkRevision",
+    "TaskFileDeletion",
     "Workspace",
     "WorkspaceFile",
     "WorkspaceGateway",

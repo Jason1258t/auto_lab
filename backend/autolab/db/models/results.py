@@ -7,6 +7,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Text,
     UniqueConstraint,
@@ -27,9 +28,20 @@ class Work(Base):
     task_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("tasks.id", ondelete="CASCADE"), primary_key=True
     )
+    created_at: Mapped[datetime] = created_at()
+
+
+class WorkRevision(Base):
+    __tablename__ = "work_revisions"
+
+    task_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("works.task_id", ondelete="CASCADE"), primary_key=True
+    )
+    revision: Mapped[int] = mapped_column(primary_key=True)
     summary: Mapped[str | None] = mapped_column(Text)
     file_path: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[datetime] = created_at()
+    __table_args__ = (CheckConstraint("revision > 0", name="work_revisions_revision_check"),)
+
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -39,15 +51,21 @@ class WorkSource(Base):
     __tablename__ = "work_sources"
 
     id: Mapped[int] = bigint_pk()
-    work_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("works.task_id", ondelete="CASCADE")
-    )
+    work_id: Mapped[int] = mapped_column(BigInteger)
+    revision: Mapped[int]
     title: Mapped[str] = mapped_column(Text)
     kind: Mapped[SourceKind] = mapped_column(pg_enum(SourceKind, "source_kind"))
     location: Mapped[str] = mapped_column(Text)  # URL, or file name with part of its path
     accessed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
-    __table_args__ = (UniqueConstraint("work_id", "location"),)
+    __table_args__ = (
+        UniqueConstraint("work_id", "revision", "location"),
+        ForeignKeyConstraint(
+            ["work_id", "revision"],
+            ["work_revisions.task_id", "work_revisions.revision"],
+            ondelete="CASCADE",
+        ),
+    )
 
 
 class Quote(Base):
@@ -76,11 +94,16 @@ class TaskReview(Base):
     reviewer_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="SET NULL")
     )
+    revision: Mapped[int | None]
     result: Mapped[ReviewResult] = mapped_column(pg_enum(ReviewResult, "review_result"))
     comment: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = created_at()
 
     __table_args__ = (
+        UniqueConstraint("task_id", "revision"),
+        ForeignKeyConstraint(
+            ["task_id", "revision"], ["work_revisions.task_id", "work_revisions.revision"]
+        ),
         # A rejection needs a comment: it is the input for the revise steps.
         CheckConstraint("result = 'accepted' OR comment IS NOT NULL", name="task_reviews_check"),
     )

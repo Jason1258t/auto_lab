@@ -66,6 +66,11 @@ uv run autolab workers                         # telemetry and provider limits
 uv run autolab queues --watch                  # load and task events
 ```
 
+Use migration 0019 and matching processes. See [task lifecycle](docs/TASK_LIFECYCLE.md).
+Generate web types with `cd frontend && npm run api:types` after API changes.
+Run `uv run pytest -q tests/test_reviews.py tests/test_worker.py tests/test_migrations.py`
+with a disposable TEST_DATABASE_URL and TEST_NATS_URL. Migration tests drop the test schema.
+
 Control syncs `pipelines/` at start. A changed or broken pipeline file
 stops it with a clear error. Stop it with Ctrl+C or SIGTERM; a task that
 was running is queued again at the next start.

@@ -3,13 +3,13 @@ import { Star } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import type { LibraryFilters as Filters } from '@/entities/library'
 import { api, call, errorText, type components } from '@/shared/api'
 import { Button, FormError, FormField, Input } from '@/shared/ui'
 
 import { ResourceKind } from './ResourceKind'
 
 type Release = components['schemas']['ReleaseOut']
-export type Filters = { author: string; starred: boolean; sort: 'recent' | 'stars' }
 
 export function Search({ filters, change }: { filters: Filters; change: (filters: Filters) => void }) {
   const { t } = useTranslation()

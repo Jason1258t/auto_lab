@@ -1,0 +1,3 @@
+FROM python:3.13-slim
+USER 65532:65532
+ENTRYPOINT ["python", "-I", "-B", "-c", "import json; print(json.dumps({'text':json.loads(input())['text'].upper()}))"]

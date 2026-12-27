@@ -226,6 +226,9 @@ New tasks use the newest version.
 | model_id | bigint | no | → models, `RESTRICT` |
 | title | text | no | |
 | input | text | no | the user's request |
+| interruptions | integer | no | consecutive losses in this review cycle |
+| failure_code | text | yes | constrained safe stage or specific failure |
+| failure_resource_id | bigint | yes | → workspace_resources, `SET NULL` |
 | status | enum `task_status` | no | `draft` / `queued` / `running` / `in_review` / `done` / `cancelled` / `failed` (added in 0003; final, set by the worker), default `draft` |
 | created_by | bigint | yes | → users, `SET NULL` |
 | reviewer_id | bigint | yes | → users, `SET NULL`; backend sets it = `created_by` by default |
@@ -317,27 +320,34 @@ until it is finished.
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | task_id | bigint | no | PK, → tasks, `CASCADE` |
-| summary | text | yes | short summary of the result |
-| file_path | text | no | e.g. `data/works/2026/09/<task_id>.md` |
 | created_at | timestamptz | no | default `now()` |
-| updated_at | timestamptz | no | changes after a revision |
+
+### work_revisions
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| task_id | bigint | no | PK part, → works, `CASCADE` |
+| revision | integer | no | positive PK part |
+| summary | text | yes | short summary of this revision |
+| file_path | text | no | `data/works/by-task/<task_id>/<revision>-<uuid>.md` or migrated path |
+| updated_at | timestamptz | no | time of assembly |
 
 Title = `tasks.title`. Accepted = an `accepted` row in `task_reviews`.
 
 ### work_sources
-One row = one source used in one work. Full text is not stored (only a
-temporary cache for `verify`, deleted after it).
+One row records a source used in one revision. Step files can hold full text until cleanup.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | id | bigint | no | PK |
-| work_id | bigint | no | → works, `CASCADE` |
+| work_id | bigint | no | FK part → work_revisions, `CASCADE` |
+| revision | integer | no | FK part → work_revisions |
 | title | text | no | |
 | kind | enum `source_kind` | no | `web` / `file` |
 | location | text | no | URL, or file name with part of its path in the workspace |
 | accessed_at | timestamptz | no | when it was read |
 
-Unique: `(work_id, location)`.
+Unique: `(work_id, revision, location)`.
 
 ### quotes
 | Column | Type | Null | Notes |
@@ -357,12 +367,19 @@ A claim with two sources = two rows (claim text repeated; OK for MVP).
 | id | bigint | no | PK |
 | task_id | bigint | no | → tasks, `CASCADE` |
 | reviewer_id | bigint | yes | → users, `SET NULL` |
+| revision | integer | yes | unique with task_id, joint FK to work_revisions. Legacy decisions may lack a link. |
 | result | enum `review_result` | no | `accepted` / `rejected` |
 | comment | text | yes | |
 | created_at | timestamptz | no | default `now()` |
 
 `CHECK (result = 'accepted' OR comment IS NOT NULL)`: a rejection needs
 a comment (input for the `revise` steps).
+
+### task_file_deletions
+
+One row per task ID (bigint PK without a foreign key). `include_work`
+also removes the results on deletion. `created_at` orders cleanup attempts.
+See [cleanup](../docs/TASK_LIFECYCLE.md#recovery-and-retention).
 
 ### publishers
 A public "signature" for publications. Does not show the workspace.

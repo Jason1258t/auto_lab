@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet, useLocation } from 'react-router'
 
 import { useSession } from '@/entities/session'
+import { Dust } from '@/shared/ui'
 import { AppHeader } from '@/widgets/app-header'
 
 /** Pages behind login. Waits for the silent refresh before deciding. */
@@ -30,7 +31,8 @@ export function AppLayout() {
     document.documentElement.scrollTop = 0
   }, [pathname])
   return (
-    <div className="min-h-svh bg-background">
+    <div className="relative isolate min-h-svh bg-background">
+      <Dust key={pathname} />
       <AppHeader />
       <main id="main" tabIndex={-1} className="shell pt-6 pb-16 outline-none sm:pt-9">
         <Outlet />

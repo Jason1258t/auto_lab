@@ -62,6 +62,7 @@ async def run():
             ):
                 delivery = group.create_task(executor.deliveries())
                 cleanup = group.create_task(executor._cleanup_forever())
+                files = group.create_task(executor._cleanup_files_forever())
                 while not stop.is_set():
                     try:
                         await asyncio.wait_for(stop.wait(), 2)
@@ -70,6 +71,7 @@ async def run():
                             await leader.execute(select(1))
                 delivery.cancel()
                 cleanup.cancel()
+                files.cancel()
     finally:
         await executor.http.aclose()
         if hasattr(executor.log_store, "close"):

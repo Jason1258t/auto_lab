@@ -1,16 +1,17 @@
-import { BookOpen, FlaskConical, House, Library, LogOut, Settings2 } from 'lucide-react'
+import { BookOpen, FlaskConical, House, Library, Settings2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { useSession } from '@/entities/session'
 import { ThemeToggle } from '@/features/theme-toggle'
-import { Brand, Button, buttonVariants } from '@/shared/ui'
+import { Brand, buttonVariants } from '@/shared/ui'
+
+import { Account } from './Account'
 
 export function AppHeader() {
   const { t } = useTranslation()
-  const { me, logout } = useSession()
+  const { me } = useSession()
   const { pathname, search } = useLocation()
-  const navigate = useNavigate()
   const items = [
     { name: 'home', path: '/', icon: House, active: pathname === '/' },
     { name: 'feed', path: '/feed', icon: BookOpen, active: /^\/(feed|publications|publishers)/.test(pathname) },
@@ -51,26 +52,7 @@ export function AppHeader() {
         <div className="flex items-center gap-1 sm:gap-3">
           <ThemeToggle />
           {me ? (
-            <>
-              <span className="flex items-center gap-2 sm:border-l sm:pl-4">
-                <span aria-hidden="true" className="tone grid size-8 place-items-center rounded-full font-bold">
-                  {me.display_name.slice(0, 1)}
-                </span>
-                <span className="hidden max-w-28 truncate text-sm font-semibold sm:block">{me.display_name}</span>
-              </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                title={t('nav.logout')}
-                aria-label={t('nav.logout')}
-                onClick={async () => {
-                  await logout()
-                  void navigate('/login')
-                }}
-              >
-                <LogOut />
-              </Button>
-            </>
+            <Account me={me} />
           ) : (
             <Link to="/login" state={{ from: pathname + search }} className={buttonVariants({ variant: 'outline' })}>
               {t('auth.login')}

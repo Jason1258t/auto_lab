@@ -173,6 +173,9 @@ async def test_api_checks_workspace_bindings(client, make_user, catalog, db):
     user = await make_user("author_v2")
     ws = await workspace(client, user)
     version = await db.get(PipelineVersion, catalog.version_id)
+    from autolab_engine.pipelines import file_hash
+
+    version.file_hash = file_hash(RESEARCH)
     version.file_path = str(RESEARCH)
     await db.commit()
     ids = []

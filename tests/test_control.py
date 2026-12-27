@@ -110,6 +110,8 @@ def test_capacity_telemetry_and_shared_gateway(settings):
     model.name = "local"
     first = reserve(1)
     assert first.peer.id == "best"
+    assert registry.occupied(1) == 0
+    first.calling = True
     assert not reserve(2)
     assert first.window.try_start() and not first.window.try_start()
     second = reserve(3, cloud)
@@ -176,3 +178,38 @@ def test_generic_worker_does_not_probe_gpu(monkeypatch):
 
     monkeypatch.setattr(telemetry, "free_vram", lambda: pytest.fail("unexpected GPU probe"))
     assert telemetry.sample().vram_mb is None
+
+
+async def test_turn_deadline_and_generation_extension():
+    from unittest.mock import AsyncMock
+
+    from autolab.control.remote import TurnTimeout
+
+    peer = Peer(Registration.model_validate(registration("test")), AsyncMock())
+    peer.turn_timeout = 0.03
+
+    async def slow():
+        await asyncio.sleep(0.06)
+        peer.pending.set_result(("generated", {}))
+
+    job = asyncio.create_task(slow())
+    assert await peer.exchange("generate", {"timeout_seconds": 2}) == ("generated", {})
+    await job
+    with pytest.raises(TurnTimeout):
+        await peer.exchange("step", {})
+    assert peer.closed.is_set() and peer.pending is None
+
+
+def test_step_dependencies_keep_references_and_deduplication():
+    from autolab.control.remote import step_outputs
+    from autolab_engine.pipelines import Step
+
+    outputs = {
+        "a": {"queries": ["A"]},
+        "b": {"results": [{"url": "x", "text": "z" * 1000000}]},
+        "c": {"unused": 1},
+    }
+    step = Step(id="search", kind="search", from_="a.queries", config={"skip_seen": True})
+    selected = step_outputs(step, outputs)
+    assert selected == {"a": outputs["a"], "b": {"results": [{"url": "x"}]}}
+    assert len(json.dumps(selected)) < 100

@@ -15,6 +15,7 @@ export {
 export { Badge } from './badge'
 export { Button, buttonVariants } from './button'
 export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './card'
+export { CopyButton } from './CopyButton'
 export { Checkbox } from './checkbox'
 export {
   Dialog,
@@ -36,6 +37,7 @@ export { NativeSelect, NativeSelectOption } from './native-select'
 export { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs'
 export { Textarea } from './textarea'
 
+export { Dust } from './dust/Dust'
 export { Landscape } from './illustration'
 export { TopicCover } from './TopicCover'
 export { Brand, EmptyState, PageHeader, SearchBox } from './patterns'

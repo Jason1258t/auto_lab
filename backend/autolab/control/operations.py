@@ -20,15 +20,20 @@ from autolab.db.models.enums import TaskStatus
 from autolab.operations import (
     GatewayReading,
     Inspect,
+    ListModules,
+    ModuleCatalog,
+    ModuleOption,
     Operations,
     PoolReading,
     SetWorker,
     TaskReading,
+    TaskWait,
+    WaitState,
     WorkerState,
 )
 
 log = logging.getLogger(__name__)
-request = TypeAdapter(Inspect | SetWorker)
+request = TypeAdapter(TaskWait | Inspect | SetWorker | ListModules)
 active_statuses = (TaskStatus.QUEUED, TaskStatus.RUNNING)
 
 
@@ -43,7 +48,18 @@ class Monitor:
             return
         try:
             command = request.validate_json(msg.data)
-            if isinstance(command, SetWorker):
+            if isinstance(command, ListModules):
+                result = ModuleCatalog(
+                    modules=[
+                        ModuleOption(alias=alias, tool=module.tool, kind=module.kind)
+                        for alias, module in sorted(self.registry.settings.mcp_modules.items())
+                        if module.allows(command.workspace_id)
+                    ]
+                )
+            elif isinstance(command, TaskWait):
+                async with asyncio.timeout(1):
+                    result = await self.wait_state(command.wait_for)
+            elif isinstance(command, SetWorker):
                 if not self.registry.set_paused(command.pool, command.worker_id, command.paused):
                     await msg.respond(b"unknown_worker")
                     return
@@ -63,6 +79,41 @@ class Monitor:
             log.exception("control request failed")
             payload = b"unavailable"
         await msg.respond(payload)
+
+    async def wait_state(self, task_id):
+        async with self.sessions() as db:
+            row = (
+                await db.execute(
+                    select(
+                        Task.id,
+                        Task.status,
+                        Task.started_at,
+                        Model,
+                        ModelProvider.adapter,
+                        ModelProvider.secret_id.is_not(None).label("keyed"),
+                    )
+                    .join(Model, Model.id == Task.model_id)
+                    .join(ModelProvider, Model.provider_id == ModelProvider.id)
+                    .where(Task.id == task_id, Task.status.in_(active_statuses))
+                )
+            ).first()
+        if not row:
+            return WaitState()
+        reading = self.task(row, await self.delivery(row))
+        if reading.waiting_for_quota:
+            return WaitState(reason="quota")
+        if reading.placement and reading.placement.blocker:
+            candidates = reading.placement.candidates
+            if (
+                reading.placement.blocker == "no_match"
+                and candidates
+                and all(candidate.reason == "paused" for candidate in candidates)
+            ):
+                return WaitState(reason="paused")
+            return WaitState(reason=reading.placement.blocker)
+        return WaitState(
+            reason=reading.delivery if reading.delivery in ("missing", "locked", "retry") else None
+        )
 
     def pool(self, provider):
         return self.registry.settings.provider_pools.get(provider, "default")

@@ -15,7 +15,9 @@ from autolab.db.models import Publication, Publisher, Task, User, Work
 from autolab.db.models.enums import TaskStatus
 from autolab.errors import AppError
 from autolab.services import activity
-from autolab.services.permissions import forbidden, load_access
+from autolab.services.permissions import forbidden, load_access, lock_workspace
+from autolab.services.tasks import lock_task
+from autolab.services.works import latest_work, read_work, work_not_found
 
 
 def publisher_not_found(publisher_id: int) -> AppError:
@@ -74,10 +76,16 @@ async def publish(
     if task is None or work is None:
         raise AppError(404, "work_not_found", f"Task {task_id} has no work")
     access = await load_access(db, task.workspace_id, user)  # 404 for outsiders
+    access = await lock_workspace(db, access)
+    task = await lock_task(db, task_id)
     if not access.is_owner:
         raise forbidden("Only the owner of the workspace can publish its works")
     if task.status != TaskStatus.DONE:
         raise AppError(409, "task_not_accepted", "Only an accepted work can be published")
+    current = await latest_work(db, task_id)
+    if not current:
+        raise work_not_found(task_id)
+    await read_work(current)
     publisher = await get_publisher(db, publisher_id)
     if publisher.owner_id != user.id:
         raise forbidden("You can publish only under your own publisher")

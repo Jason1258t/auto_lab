@@ -1,13 +1,13 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { usePipelines } from '@/entities/catalog'
-import { useInputPreview, useWorkspaces, workspaceRights } from '@/entities/workspace'
-import { api, call, errorText, type components } from '@/shared/api'
-import { Button, FormError, FormField, LoadMore, SelectField } from '@/shared/ui'
+import { workspaceCopyName } from '@/entities/library'
+import { useAddResource, useInputPreview, useModuleCatalog, useWorkspaces, workspaceRights } from '@/entities/workspace'
+import { errorText, type components } from '@/shared/api'
+import { Button, FormError, LoadMore, SelectField } from '@/shared/ui'
 
 type Item = components['schemas']['ItemOut']
 
@@ -73,31 +73,17 @@ function MatchInput({
 
 export function Install({ item }: { item: Item }) {
   const { t } = useTranslation()
-  const cache = useQueryClient()
   const spaces = useWorkspaces('mine')
   const [space, setSpace] = useState('')
   const [alias, setAlias] = useState('')
   const [name, setName] = useState('')
-  const suffix = ' v' + item.version
-  const copyName =
-    (name ||
-      Array.from(item.name)
-        .slice(0, 100 - suffix.length)
-        .join('')) + suffix
-  const module = item.kind.startsWith('mcp_')
-  const install = useMutation({
-    mutationFn: async () => {
-      if (item.kind === 'pipeline') return
-      await call(
-        api.POST('/api/v1/workspaces/{workspace_id}/resources', {
-          params: { path: { workspace_id: Number(space) } },
-          body: { name: copyName, kind: item.kind, content: module ? alias.trim() : item.content },
-        }),
-      )
-      await cache.invalidateQueries({ queryKey: ['resources', Number(space)] })
-    },
-  })
-  if (item.kind === 'pipeline')
+  const copyName = workspaceCopyName(item, name)
+  const kind = item.kind
+  const module = kind.startsWith('mcp_')
+  const install = useAddResource(Number(space))
+  const catalog = useModuleCatalog(module ? Number(space) : 0)
+  const tools = catalog.data?.modules.filter((m) => m.kind === kind) ?? []
+  if (kind === 'pipeline')
     return (
       <div className="grid gap-2">
         <p>{t('library.pipelineHint')}</p>
@@ -121,6 +107,7 @@ export function Install({ item }: { item: Item }) {
           value={space}
           onChange={(v) => {
             setSpace(v)
+            setAlias('')
             setName('')
             install.reset()
           }}
@@ -135,13 +122,16 @@ export function Install({ item }: { item: Item }) {
         )}
         {space && <p className="text-sm font-bold">{t('library.copyName', { name: copyName })}</p>}
         {module && (
-          <FormField
-            id="module-alias"
-            label={t('library.alias')}
-            hint={t('library.aliasHint')}
-            value={alias}
-            onChange={setAlias}
-          />
+          <>
+            <SelectField id="module-alias" label={t('library.alias')} hint={t('library.aliasHint')}
+              value={alias} onChange={setAlias} disabled={!space}
+              options={[
+                { value: '', label: t('library.chooseModule') },
+                ...tools.map((m) => ({ value: m.alias, label: m.alias + ' · ' + m.tool })),
+              ]} />
+            {catalog.isError && <FormError error={errorText(catalog.error)} onRetry={() => void catalog.refetch()} />}
+            {catalog.isSuccess && !tools.length && <p>{t('cloud.noServers')}</p>}
+          </>
         )}
       </fieldset>
       {spaces.isError && <FormError error={errorText(spaces.error)} />}
@@ -149,14 +139,15 @@ export function Install({ item }: { item: Item }) {
       {install.isSuccess && (
         <div role="status" className="grid gap-2 rounded-xl bg-accent p-3">
           {t('library.installed')}
+          <Link className="text-link" to={'/workspaces/' + space + '?suggest=' + install.data.id}>{t('library.startDraft')}</Link>
           <Link className="text-link" to={`/workspaces/${space}`}>
             {t('library.go')} <ArrowRight size={15} />
           </Link>
         </div>
       )}
       <Button
-        disabled={!space || (module && !alias.trim()) || install.isPending || install.isSuccess}
-        onClick={() => install.mutate()}
+        disabled={!space || (module && !tools.some((tool) => tool.alias === alias)) || install.isPending || install.isSuccess}
+        onClick={() => install.mutate({ name: copyName, kind, content: module ? alias.trim() : item.content })}
       >
         {t('library.install')}
       </Button>
