@@ -3,12 +3,12 @@
 Changes merged into `main` but not yet on the test server. Whoever has
 server access deploys (the agent, when it has access). How: `DEPLOY.md`,
 "Update" (`git pull` + `docker compose -f compose.server.yaml up -d
---build`; migrations run first, pipeline files sync at worker start).
+--build`; migrations run first, pipeline files sync at Control startup).
 
 After a deploy: check the items below, then empty the list (keep the
 header) and write the date in `CURRENT_STATE.md`.
 
-Last deploy was PR #83 on 2026-12-26. See [CURRENT_STATE.md](CURRENT_STATE.md)
+Last deploy was PR #85 on 2026-12-26. See [CURRENT_STATE.md](CURRENT_STATE.md)
 for the backup and checks. Migration 0014 is current. A live
 `rofl_article` task from the web app still needs a check.
 
@@ -16,6 +16,7 @@ for the backup and checks. Migration 0014 is current. A live
 
 | PR | What | Check after deploy |
 |---|---|---|
+| Worker broker and UX | Migrate 0014 to 0019 with stopped writers and a backup. Set up the registration token. | Verify Control, JetStream, worker isolation, provider, draft, queue, review, logs and cleanup. |
 
 ## Needs sudo (the author runs it)
 
