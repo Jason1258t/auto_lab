@@ -2,7 +2,35 @@
 
 Last updated 2026-12-28.
 
-## Research reuse · migration 0021
+## Research reuse deployed · PR #92
+
+- Deployed `ef445b3` on 2026-12-28 at 21:02 UTC. Schema 0021 is live.
+  API, Control and worker use `a40f82ab1efe`. The cloud supervisor uses
+  `8f5ab66d3048`. All four were running with zero restarts. Worker
+  `local` reported in pool `default`. The queue was empty.
+- Counts matched before and after the migration. There were 15 articles,
+  48 tasks, 31 revisions, 16 community releases and 152 stored quotes.
+  HTTPS checks covered 12 public methods and three result-only articles.
+  All three private methods returned 404. The 14 accepted works in eight
+  public labs had no shared input or shared resource text. The served
+  OpenAPI paths and types matched the client. A guest browser checked
+  both publication views and a public archive fork entry point.
+  All write tests ran on disposable data.
+- [PR checks](https://github.com/Jason1258t/auto_lab/actions/runs/52383851868)
+  and [main checks](https://github.com/Jason1258t/auto_lab/actions/runs/52384334037)
+  passed. The PR had 289 backend passes, three skips and 148 client passes.
+  Locally, 288 backend tests passed and four skipped, including MongoDB.
+  Chrome showed both matching and different output after two local drafts
+  went through the worker and acceptance with a test model.
+- The release tree for `ef445b3` matched `9afe069`. Both images were
+  built on home-server. The previous API, Control and supervisor stopped
+  cleanly. The idle worker exited 137 after the stop timeout without an
+  OOM flag. No active tasks or hosted containers at cutover.
+- Backup checksums passed in `~/autolab-backups/20261228-pr92/backup-205948`
+  for PostgreSQL, workspace data, MongoDB, OpenBao and site settings.
+  Previous images are `autolab:20261228-before-pr92` and
+  `autolab-cloud-host:2e49311-20261228182344`.
+
 
 - [Research reuse](docs/REPRODUCTION.md) covers accepted work, method
   sharing and workspace forks. A publication from a closed workspace is
@@ -15,13 +43,13 @@ Last updated 2026-12-28.
 - Next step for closer comparisons is an opt-in record of the model build
   and external source versions. A pinned pipeline cannot freeze either.
 
-## Open research deployed · PR #90
+## Previous release · PR #90
 
 - Deployed `d91a2bb` to home-server on 2026-12-28 at 18:39 UTC.
   [PR checks](https://github.com/Jason1258t/auto_lab/actions/runs/52356691063)
   and [main checks](https://github.com/Jason1258t/auto_lab/actions/runs/52357203042)
   passed. Python had 281 passes and three skips. All 145 client tests passed.
-  The release tree matched `2e49311`. Migration 0020 is live.
+  The release tree matched `2e49311`. That release used migration 0020.
 - API, Control and worker run image `e33d8cf8601b`. DNS failures interrupted
   the first app build and the supervisor build. The app built on retry.
   The supervisor uses `effaa39de1f4`, built from the installed supervisor
