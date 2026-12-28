@@ -7,15 +7,14 @@ server access deploys (the agent, when it has access). How: `DEPLOY.md`,
 After a deploy: check the items below, then empty the list (keep the
 header) and write the date in `CURRENT_STATE.md`.
 
-Last application deploy was [PR #92](https://github.com/Jason1258t/auto_lab/pull/92)
-on 2026-12-28. Migration 0021 is live. See [CURRENT_STATE.md](CURRENT_STATE.md)
+Last application deploy was [PR #94](https://github.com/Jason1258t/auto_lab/pull/94)
+on 2026-12-28. Migration 0022 is live. See [CURRENT_STATE.md](CURRENT_STATE.md)
 for the backup, image IDs and checks.
 
 ## Changes
 
 | PR | What | Check after deploy |
 |---|---|---|
-| Research families | 0022, comparison and tree | Verify visibility, usage, archives and client types. |
 
 ## Needs sudo (the author runs it)
 
