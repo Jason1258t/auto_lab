@@ -301,3 +301,48 @@ async def test_closed_publication_is_result_only_even_for_forks(client, study, d
         "sha256": saved["sha256"],
     }
     assert detail["status"] == "draft" and detail["input"] == "My question"
+
+
+async def test_public_fork_only_imports_owner_selected_text(client, study, db):
+    from autolab.db.models.tasks import TaskResource
+    from autolab.services.resources import insert_resource
+
+    ws, task = study["ws"], study["task"]
+    owner = study["ann"].headers
+    lab_url = f"{W}/{ws}"
+    assert (await client.post(lab_url + "/make-public", headers=owner)).is_success
+    ids = []
+    for kind, body in [
+        ("skill", "Verify each claim."),
+        ("context", "Private notes"),
+        ("mcp_search", "private_alias"),
+    ]:
+        row = await insert_resource(db, ws, kind, kind, body)
+        ids.append(row.id)
+        db.add(TaskResource(workspace_id=ws, task_id=task, resource_id=row.id))
+    await db.commit()
+
+    async def share(selected):
+        return await client.put(
+            f"{API}/tasks/{task}/share-input",
+            headers=owner,
+            json={"shared": True, "revision": 1, "resource_ids": selected},
+        )
+
+    for invalid in ([ids[2]], [99999]):
+        assert (await share(invalid)).status_code == 422
+    assert (await share(ids[:1])).is_success
+    method = await client.get(f"{API}/methods/{study['publication']}")
+    assert "private_alias" not in method.text and "Private notes" not in method.text
+    assert method.json()["shared_text"] == [
+        {"kind": "skill", "name": "skill", "content": "Verify each claim."}
+    ]
+    headers = study["bob"].headers
+    copy = await client.post(
+        lab_url + "/fork", headers=headers, json={"name": "Tools", "install_text": True}
+    )
+    assert copy.status_code == 201
+    (copied,) = (await client.get(f"{W}/{copy.json()['id']}/resources", headers=headers)).json()
+    assert copied["content"] == "Verify each claim." and copied["id"] not in ids
+    assert (await share([])).is_success
+    assert (await client.get(f"{API}/methods/{study['publication']}")).json()["shared_text"] == []
