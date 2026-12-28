@@ -269,12 +269,17 @@
     "manage": "Open library",
     "see": "Workspace",
     "available": "Installed resources",
-    "search": "Search loaded items",
+    "search": "Search items by name or package details",
+    "browse": "Browse the community",
+    "forkHint": "Your private copy starts at v1. If published, it will link to @{{author}}’s v{{version}} while that release is available.",
+    "permalink": "Link to this release",
+    "originalRelease": "Based on release #{{id}}",
     "all": "All types",
     "filter": "Filter by type",
-    "noResults": "No matches in the loaded items.",
+    "noResults": "No items match these filters.",
     "go": "Open workspace",
     "guides": {
+      "agent": "Describe a role, its checks and expected output. This installs as a skill for a selected step. It cannot run tools on its own.",
       "skill": "Give the model instructions for a specific task.",
       "context": "Add background information for the model to use.",
       "pipeline": "Define the steps of a workflow. An admin must import it before it can run.",
@@ -356,6 +361,8 @@
     "owner": "Owner",
     "free": "Free to take",
     "description": "Manage your projects and discover labs that share their work.",
+    "archives": "Public archives",
+    "archiveHint": "Read accepted work in archived labs. Sign in to take ownership of an available lab and continue the project.",
     "publicHint": "Explore open projects and read the work their teams have accepted."
   },
   "workspace": {
@@ -367,6 +374,7 @@
     "edit": "Edit",
     "editTitle": "Edit workspace",
     "save": "Save",
+    "loginTake": "Log in to take this lab",
     "archivedNote": "This workspace is archived. It is read-only.",
     "notFound": "This workspace does not exist, or you have no access to it.",
     "tabs": {
@@ -590,6 +598,8 @@
     "noAnswer": "No answer yet."
   },
   "work": {
+    "search": "Search works by title or summary",
+    "noMatch": "No works match your search.",
     "title": "Works",
     "result": "Result",
     "empty": "No works yet.",
@@ -636,10 +646,24 @@
     "empty": "Nothing is published yet.",
     "notFound": "This publication does not exist (or was removed).",
     "publisherNotFound": "This publisher does not exist.",
-    "search": "Search publications",
+    "search": "Search articles, publishers or quotes",
+    "tools": "Community tools",
+    "sort": "Sort publications",
+    "recent": "Newest first",
+    "top": "Highest rated",
+    "evidence": "With quotes",
+    "quotes_one": "{{count}} quote",
+    "quotes_other": "{{count}} quotes",
+    "rating_one": "{{score}} / 5 · {{count}} vote",
+    "rating_other": "{{score}} / 5 · {{count}} votes",
+    "unrated": "No ratings yet",
+    "rate": "Your rating",
+    "score": "Rate {{score}} out of 5",
+    "remove": "Remove rating",
+    "login": "Log in to rate",
     "summaries": "Summaries",
     "compact": "Compact",
-    "noMatch": "No matching publications. Try another title or publisher."
+    "noMatch": "No matching publications. Try another search or clear the filters."
   },
   "activity": {
     "title": "Activity",

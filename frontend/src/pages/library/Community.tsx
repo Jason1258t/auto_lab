@@ -77,7 +77,7 @@ export function PackageCard({
         <span className="font-heading text-xl font-semibold">{item.title}</span>
         <span className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">
           {item.description ||
-            (item.kind === 'skill' || item.kind === 'context' ? item.content : t('library.guides.' + item.kind))}
+            (item.kind === 'skill' || item.kind === 'agent' || item.kind === 'context' ? item.content : t('library.guides.' + item.kind))}
         </span>
       </button>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">

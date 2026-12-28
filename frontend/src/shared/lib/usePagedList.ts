@@ -1,7 +1,7 @@
 import { useInfiniteQuery, type QueryKey } from '@tanstack/react-query'
 
 /** One cache for all loaded pages. Keep the existing keys so mutations
- * invalidate the whole list. Search and filters run on the loaded rows. */
+ * invalidate the whole list. Include server filters in the query key. */
 export function usePagedList<T>(
   queryKey: QueryKey,
   load: (page: { offset: number; limit: number }) => Promise<T[]>,

@@ -221,7 +221,7 @@ CREATE TABLE tasks (
 CREATE TABLE library_items (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     owner_id bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    kind text NOT NULL CHECK (kind IN ('skill', 'context', 'pipeline', 'mcp_search', 'mcp_context')),
+    kind text NOT NULL CHECK (kind IN ('skill', 'context', 'pipeline', 'mcp_search', 'mcp_context', 'agent')),
     name text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 100),
     version integer NOT NULL CHECK (version > 0),
     content text NOT NULL CHECK (length(content) BETWEEN 1 AND 100000),
@@ -232,7 +232,7 @@ CREATE TABLE library_items (
 CREATE TABLE community_packages (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     author_id bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    kind text NOT NULL CHECK (kind IN ('skill', 'context', 'pipeline', 'mcp_search', 'mcp_context')),
+    kind text NOT NULL CHECK (kind IN ('skill', 'context', 'pipeline', 'mcp_search', 'mcp_context', 'agent')),
     name text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 100),
     title text NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 100),
     description text NOT NULL DEFAULT '' CHECK (length(description) <= 1000),

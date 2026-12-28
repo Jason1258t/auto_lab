@@ -124,3 +124,35 @@ async def test_version_links_and_independent_community_derivatives(client, make_
     assert (await client.get(url, headers=b.headers)).status_code == 404
     result = (await client.get(f"{path}/{fork['id']}", headers=a.headers)).json()
     assert result["source_release_id"] is None and result["content"] == "My revision"
+
+
+async def test_agent_profile_is_a_private_instruction_until_released(client, make_user):
+    author = await make_user("profiler")
+    profile = {**ITEM, "kind": "agent", "name": "Evidence reviewer"}
+    saved = await client.post(f"{API}/library", headers=author.headers, json=profile)
+    assert saved.status_code == 201
+    url = f"{API}/community?kind=agent"
+    assert (await client.get(url, headers=author.headers)).json() == []
+    result = await client.post(
+        f"{API}/library/{saved.json()['id']}/publish", headers=author.headers
+    )
+    assert result.status_code == 201
+    assert (await client.get(url, headers=author.headers)).json() == [result.json()]
+
+
+async def test_search_does_not_match_rejected_evidence(client, lab, db):  # noqa: F811
+    ann, bob, task = lab["ann"], lab["bob"], lab["task"]
+    rejected = await review(client, task, bob, result="rejected", comment="Check evidence.")
+    assert rejected.is_success and await lab["worker"].run_once()
+    assert (await review(client, task, bob, result="accepted", revision=2)).is_success
+    # Give the rejected source a unique title, absent from the accepted revision.
+    await db.execute(
+        text("UPDATE work_sources SET title='Internal reference' WHERE work_id=:id AND revision=1"),
+        {"id": task},
+    )
+    result = await publish(client, ann, task, await publisher(client, ann))
+    assert result.status_code == 201 and result.json()["quote_count"] == 1
+    assert (await client.get(f"{API}/publications?q=internal")).json() == []
+    detail = await client.get(f"{API}/publications/{result.json()['id']}", headers=ann.headers)
+    assert detail.headers["cache-control"] == "private, no-store"
+    assert detail.json()["can_rate"] is False

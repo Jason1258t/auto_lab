@@ -21,6 +21,7 @@ import { WorkspaceSettings } from './WorkspaceSettings'
 
 function WorkspaceHeader({ workspace }: { workspace: Workspace }) {
   const { t } = useTranslation()
+  const { me } = useSession()
   const facts = useWorkspaceFacts(workspace)
   return (
     <header className="grid gap-3">
@@ -30,7 +31,11 @@ function WorkspaceHeader({ workspace }: { workspace: Workspace }) {
           <p className="text-sm text-muted-foreground">{facts}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <WorkspaceActions workspace={workspace} />
+          {me ? <WorkspaceActions workspace={workspace} /> : workspaceRights(workspace).take && (
+            <Link className="text-link" to="/login" state={{ from: `/workspaces/${workspace.id}` }}>
+              {t('workspace.loginTake')}
+            </Link>
+          )}
         </div>
       </div>
       {workspace.description && (

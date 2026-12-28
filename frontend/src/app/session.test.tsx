@@ -217,17 +217,19 @@ test('guests can find the feed and check a password without submitting', async (
 })
 
 test('workspace search filters descriptions and can be cleared', async () => {
-  server.use(...signedIn, http.get(`${API}/workspaces`, () => HttpResponse.json([
-    WORKSPACE, { ...WORKSPACE, id: 8, name: 'Lab', description: 'Rainfall' },
-  ])))
+  server.use(...signedIn, http.get(`${API}/workspaces`, ({ request }) => {
+    const term = new URL(request.url).searchParams.get('q')
+    const lab = { ...WORKSPACE, id: 8, name: 'Lab', description: 'Rainfall' }
+    return HttpResponse.json(term === 'RAIN' ? [lab] : term ? [] : [WORKSPACE, lab])
+  }))
   renderApp('/workspaces')
   const user = userEvent.setup()
   const input = await screen.findByRole('searchbox')
   await user.type(input, 'RAIN')
-  expect(screen.queryByText('Sky research')).toBeNull()
-  expect(screen.getByText('Lab')).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByText('Sky research')).toBeNull())
+  expect(await screen.findByText('Lab')).toBeInTheDocument()
   await user.type(input, 'y')
-  expect(screen.getByRole('status')).toHaveTextContent('No matching workspaces')
+  expect(await screen.findByRole('status')).toHaveTextContent('No matching workspaces')
   await user.click(screen.getByRole('button', { name: 'Clear filters' }))
   expect(input).toHaveFocus()
   expect(input).toHaveValue('')

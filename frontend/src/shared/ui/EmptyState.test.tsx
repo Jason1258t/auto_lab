@@ -23,9 +23,10 @@ test.each([
 })
 
 test('an unmatched publication search keeps the search controls without an empty drawing', async () => {
-  server.use(http.get(`${API}/publications`, () => HttpResponse.json([
-    { id: 1, title: 'Tides', description: null, publisher: { id: 2, name: 'Ocean lab' } },
-  ])))
+  server.use(http.get(`${API}/publications`, ({ request }) => {
+    expect(new URL(request.url).searchParams.get('q')).toBe('stars')
+    return HttpResponse.json([])
+  }))
   const { container } = renderApp('/feed?q=stars')
   expect(await screen.findByRole('status')).toHaveTextContent('No matching publications')
   expect(screen.getByRole('searchbox')).toHaveValue('stars')

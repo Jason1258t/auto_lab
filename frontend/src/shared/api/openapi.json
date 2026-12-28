@@ -1001,7 +1001,8 @@
        "context",
        "pipeline",
        "mcp_search",
-       "mcp_context"
+       "mcp_context",
+       "agent"
       ],
       "title": "Kind",
       "type": "string"
@@ -1059,7 +1060,8 @@
        "context",
        "pipeline",
        "mcp_search",
-       "mcp_context"
+       "mcp_context",
+       "agent"
       ],
       "title": "Kind",
       "type": "string"
@@ -2747,7 +2749,8 @@
        "context",
        "pipeline",
        "mcp_search",
-       "mcp_context"
+       "mcp_context",
+       "agent"
       ],
       "title": "Kind",
       "type": "string"
@@ -5411,7 +5414,8 @@
           "context",
           "pipeline",
           "mcp_search",
-          "mcp_context"
+          "mcp_context",
+          "agent"
          ],
          "type": "string"
         },
@@ -6175,7 +6179,8 @@
           "context",
           "pipeline",
           "mcp_search",
-          "mcp_context"
+          "mcp_context",
+          "agent"
          ],
          "type": "string"
         },

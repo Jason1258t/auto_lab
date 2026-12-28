@@ -1,10 +1,11 @@
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 
 import { usePublication } from '@/entities/publication'
 import { useSession } from '@/entities/session'
 import { WorkView } from '@/entities/work'
+import { RatePublication } from '@/features/rate-publication'
 import { RemovePublicationButton } from '@/features/remove-publication'
 import { ApiError, errorText } from '@/shared/api'
 import { formatDateTime } from '@/shared/lib/format'
@@ -13,15 +14,17 @@ import { FormError, MissingPage, TopicCover } from '@/shared/ui'
 export function PublicationPage() {
   const { t } = useTranslation()
   const id = Number(useParams().publicationId)
-  const publication = usePublication(id)
-  const p = publication.data
   const { me } = useSession()
+  const publication = usePublication(id, me?.id)
+  const p = publication.data
+  const from = useLocation().state?.from
+  const back = typeof from === 'string' && /^\/(feed|publishers\/\d+)(\?|$)/.test(from) ? from : '/feed'
   if (publication.error instanceof ApiError && publication.error.status === 404) {
     return <MissingPage message={t('feed.notFound')} to="/feed" back={t('nav.feed')} />
   }
   return (
     <article className="mx-auto grid max-w-4xl gap-6">
-      <Link to="/feed" className="text-link w-fit"><ArrowLeft size={16} />{t('nav.feed')}</Link>
+      <Link to={back} className="text-link w-fit"><ArrowLeft size={16} />{back.startsWith('/publishers/') && p ? p.publisher.name : t('nav.feed')}</Link>
       {publication.isPending && <p>{t('common.loading')}</p>}
       {publication.isError && <FormError error={errorText(publication.error)} onRetry={() => void publication.refetch()} />}
       {p && (
@@ -38,6 +41,7 @@ export function PublicationPage() {
               <time className="text-sm text-muted-foreground" dateTime={p.published_at}>{formatDateTime(p.published_at)}</time>
             </div>
           </header>
+          <RatePublication key={id} item={p} />
           <WorkView work={p} forReview={false} title={p.title} />
           {me?.is_admin && <div><RemovePublicationButton id={p.id} title={p.title} /></div>}
         </>

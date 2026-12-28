@@ -17,7 +17,7 @@ from autolab_engine.pipelines import PipelineError, parse_pipeline
 router = APIRouter(tags=["library"])
 
 
-Kind = Literal["skill", "context", "pipeline", "mcp_search", "mcp_context"]
+Kind = Literal["skill", "context", "pipeline", "mcp_search", "mcp_context", "agent"]
 
 
 class ItemIn(BaseModel):

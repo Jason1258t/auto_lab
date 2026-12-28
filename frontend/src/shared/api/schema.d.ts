@@ -1589,7 +1589,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "skill" | "context" | "pipeline" | "mcp_search" | "mcp_context";
+            kind: "skill" | "context" | "pipeline" | "mcp_search" | "mcp_context" | "agent";
             /** Name */
             name: string;
             /** Source Release Id */
@@ -1607,7 +1607,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "skill" | "context" | "pipeline" | "mcp_search" | "mcp_context";
+            kind: "skill" | "context" | "pipeline" | "mcp_search" | "mcp_context" | "agent";
             /** Name */
             name: string;
             /** Source Release Id */
@@ -2121,7 +2121,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "skill" | "context" | "pipeline" | "mcp_search" | "mcp_context";
+            kind: "skill" | "context" | "pipeline" | "mcp_search" | "mcp_context" | "agent";
             /** Mine */
             mine: boolean;
             /** Name */
@@ -3263,7 +3263,7 @@ export interface operations {
             query?: {
                 before?: number | null;
                 q?: string;
-                kind?: ("skill" | "context" | "pipeline" | "mcp_search" | "mcp_context") | null;
+                kind?: ("skill" | "context" | "pipeline" | "mcp_search" | "mcp_context" | "agent") | null;
                 author?: string;
                 starred?: boolean;
                 sort?: "recent" | "stars";
@@ -3731,7 +3731,7 @@ export interface operations {
             query?: {
                 before?: number | null;
                 q?: string;
-                kind?: ("skill" | "context" | "pipeline" | "mcp_search" | "mcp_context") | null;
+                kind?: ("skill" | "context" | "pipeline" | "mcp_search" | "mcp_context" | "agent") | null;
             };
             header?: never;
             path?: never;

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { usePipelines } from '@/entities/catalog'
-import { workspaceCopyName } from '@/entities/library'
+import { installationKind, workspaceCopyName } from '@/entities/library'
 import { useAddResource, useInputPreview, useModuleCatalog, useWorkspaces, workspaceRights } from '@/entities/workspace'
 import { errorText, type components } from '@/shared/api'
 import { Button, FormError, LoadMore, SelectField } from '@/shared/ui'
@@ -28,7 +28,7 @@ function MatchInput({
   const preview = useInputPreview(space, Number(pipeline))
   const slots =
     preview.data?.inputs.flatMap((s) => {
-      if (s.kind !== item.kind || !s.name) return []
+      if (s.kind !== installationKind(item.kind) || !s.name) return []
       if (s.max_chars !== null && Array.from(item.content.trim()).length > s.max_chars) return []
       if (Array.from(s.name + ' v' + item.version).length > 100) return []
       return [{ value: s.name, label: s.name + ' · ' + s.steps.join(', ') }]
@@ -78,7 +78,7 @@ export function Install({ item }: { item: Item }) {
   const [alias, setAlias] = useState('')
   const [name, setName] = useState('')
   const copyName = workspaceCopyName(item, name)
-  const kind = item.kind
+  const kind = installationKind(item.kind)
   const module = kind.startsWith('mcp_')
   const install = useAddResource(Number(space))
   const catalog = useModuleCatalog(module ? Number(space) : 0)

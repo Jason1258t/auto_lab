@@ -10,6 +10,11 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("""
+
+        ALTER TABLE library_items DROP CONSTRAINT library_items_kind_check,
+            ADD CHECK (kind IN ('skill', 'context', 'pipeline', 'mcp_search', 'mcp_context', 'agent'));
+        ALTER TABLE community_packages DROP CONSTRAINT community_packages_kind_check,
+            ADD CHECK (kind IN ('skill', 'context', 'pipeline', 'mcp_search', 'mcp_context', 'agent'));
         CREATE TABLE publication_ratings (
             publication_id bigint NOT NULL REFERENCES publications (id) ON DELETE CASCADE,
             user_id bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -31,4 +36,8 @@ def downgrade() -> None:
         ALTER TABLE community_releases DROP COLUMN source_release_id;
         ALTER TABLE library_items DROP COLUMN source_release_id;
         DROP TABLE publication_ratings;
+        ALTER TABLE library_items DROP CONSTRAINT library_items_kind_check,
+            ADD CHECK (kind IN ('skill', 'context', 'pipeline', 'mcp_search', 'mcp_context'));
+        ALTER TABLE community_packages DROP CONSTRAINT community_packages_kind_check,
+            ADD CHECK (kind IN ('skill', 'context', 'pipeline', 'mcp_search', 'mcp_context'));
     """)

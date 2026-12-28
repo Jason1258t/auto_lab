@@ -1,4 +1,4 @@
-import { BookMarked, FileCode2, Network, ScanSearch, WandSparkles } from 'lucide-react'
+import { Bot, BookMarked, FileCode2, Network, ScanSearch, WandSparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import type { components } from '@/shared/api'
@@ -6,6 +6,7 @@ import type { components } from '@/shared/api'
 type Kind = components['schemas']['ItemOut']['kind']
 const icons = {
   skill: WandSparkles,
+  agent: Bot,
   context: BookMarked,
   pipeline: FileCode2,
   mcp_search: ScanSearch,

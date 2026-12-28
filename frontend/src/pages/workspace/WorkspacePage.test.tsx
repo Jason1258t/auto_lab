@@ -263,3 +263,13 @@ test('owner can publish, start, test and stop a Python container', async () => {
   await click('Stop')
   expect(await screen.findByText('Stopped')).toBeVisible()
 })
+
+test('guests can read an archive and sign in before taking it', async () => {
+  server.use(
+    http.get(`${API}/workspaces/${FREE.id}`, () => HttpResponse.json(FREE)),
+    http.get(`${API}/workspaces/${FREE.id}/works`, () => HttpResponse.json([])),
+  )
+  renderApp(`/workspaces/${FREE.id}`)
+  expect(await screen.findByText('No works yet.')).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Log in to take this lab' })).toHaveAttribute('href', '/login')
+})

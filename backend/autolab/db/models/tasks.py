@@ -272,7 +272,7 @@ class LibraryItem(Base):
     __table_args__ = (
         UniqueConstraint("owner_id", "kind", "name", "version"),
         CheckConstraint(
-            "kind IN ('skill', 'context', 'pipeline', 'mcp_search', 'mcp_context')",
+            "kind IN ('skill', 'context', 'pipeline', 'mcp_search', 'mcp_context', 'agent')",
             name="library_items_kind_check",
         ),
         CheckConstraint("length(btrim(name)) BETWEEN 1 AND 100", name="library_items_name_check"),
@@ -294,7 +294,7 @@ class CommunityPackage(Base):
     __table_args__ = (
         UniqueConstraint("author_id", "kind", "name"),
         CheckConstraint(
-            "kind IN ('skill', 'context', 'pipeline', 'mcp_search', 'mcp_context')",
+            "kind IN ('skill', 'context', 'pipeline', 'mcp_search', 'mcp_context', 'agent')",
             name="community_packages_kind_check",
         ),
         CheckConstraint(

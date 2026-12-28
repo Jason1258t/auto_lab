@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { usePipelines } from '@/entities/catalog'
-import { catalog, CatalogOrigin, useLibrary, workspaceCopyName, type LibraryEntry } from '@/entities/library'
+import { catalog, CatalogOrigin, installationKind, useLibrary, workspaceCopyName, type LibraryEntry } from '@/entities/library'
 import { useSession } from '@/entities/session'
 import { useAddResource, useInputPreview, useModuleCatalog, workspaceRights, type Workspace } from '@/entities/workspace'
 import { errorText, type components } from '@/shared/api'
@@ -24,7 +24,7 @@ function LibraryChoice({ community, kind, item, choose }: {
   const { t } = useTranslation()
   const { me } = useSession()
   const list = useLibrary(me?.id, community)
-  const items = list.data?.pages.flat().filter((entry) => entry.kind === kind) ?? []
+  const items = list.data?.pages.flat().filter((entry) => installationKind(entry.kind) === kind) ?? []
   return (
     <>
       <SelectField

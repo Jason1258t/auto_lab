@@ -154,6 +154,8 @@ def publication_query(q: str = "", evidence: bool = False):
         )
     sources = (
         select(*fields)
+        .select_from(WorkSource)
+        .join(Publication, Publication.work_id == WorkSource.work_id)
         .join(Quote, Quote.work_source_id == WorkSource.id)
         .where(WorkSource.revision == latest)
         .group_by(WorkSource.work_id)

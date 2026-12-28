@@ -4,7 +4,7 @@ shown."""
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from autolab.api.deps import AdminPrincipal, CurrentPrincipal, DbSession, OptionalUser
@@ -133,8 +133,9 @@ async def list_publications(
 
 @router.get("/publications/{publication_id}")
 async def get_publication(
-    publication_id: int, db: DbSession, user: OptionalUser
+    publication_id: int, db: DbSession, user: OptionalUser, response: Response
 ) -> PublicationDetail:
+    response.headers["Cache-Control"] = "private, no-store"
     row = await publications_service.get_publication(db, publication_id)
     publication, publisher = row[:2]
     rating = await db.get(PublicationRating, (publication_id, user.id)) if user else None
