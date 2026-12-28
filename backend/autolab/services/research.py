@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated
@@ -18,6 +19,7 @@ from autolab.db.models import (
     Pipeline,
     PipelineVersion,
     Publication,
+    Publisher,
     Task,
     TaskOrigin,
     User,
@@ -90,9 +92,22 @@ class SavedWork:
 
 
 @dataclass(frozen=True)
+class SavedArticle:
+    id: int
+    title: str
+    publisher: str
+    published_at: datetime
+    description: str | None
+    text: str
+    sources: list[Citation]
+    sha256: str
+
+
+@dataclass(frozen=True)
 class Snapshot:
     name: str
     works: list[SavedWork]
+    article: SavedArticle | None = None
 
 
 snapshot_type = TypeAdapter(Snapshot)
@@ -109,6 +124,11 @@ def digest(view: works.WorkView) -> str:
     return hashlib.sha256(content.encode()).hexdigest()
 
 
+async def public_method(db: AsyncSession, task: Task) -> bool:
+    workspace = await db.get(Workspace, task.workspace_id)
+    return task.status == TaskStatus.DONE and workspace.visibility == WorkspaceVisibility.PUBLIC
+
+
 async def resolve(
     db: AsyncSession,
     source: str,
@@ -122,6 +142,8 @@ async def resolve(
         if article is None:
             raise AppError(404, "publication_not_found", "Publication not found")
         task = await db.get(Task, article.work_id)
+        if task is None or not await public_method(db, task):
+            raise AppError(404, "work_not_found", "No public method")
         title = article.title
     else:
         task = await db.get(Task, key)
@@ -153,7 +175,7 @@ async def describe(db: AsyncSession, source: str, view: works.WorkView, title: s
     plan = await tasks.pipeline_plan(db, version.id)
     return Method(
         origin=Origin(source, view.work.revision, digest(view)),
-        title=title,
+        title=task.title if work.input_shared else title,
         local_only=source.startswith("work:")
         and (await db.get(Workspace, task.workspace_id)).visibility != WorkspaceVisibility.PUBLIC,
         pipeline_id=pipeline.id,
@@ -229,6 +251,8 @@ async def share_input(
     if task.status != TaskStatus.DONE or not latest or latest.revision != revision:
         raise AppError(409, "stale_revision", "Select the accepted revision")
     work = await db.get(Work, task_id)
+    if shared and not await public_method(db, task):
+        raise AppError(409, "private_workspace", "Only public workspaces can share inputs")
     work.input_shared = shared
     await db.commit()
 
@@ -259,28 +283,85 @@ async def fork(
             for task, revision in page:
                 view = await works.work_content(db, task, revision)
                 method = await describe(db, f"work:{task.id}", view, task.title)
-                citations = [
-                    Citation(
-                        item.source.title,
-                        item.source.location,
-                        item.source.kind,
-                        item.source.accessed_at,
-                        [Evidence(q.claim, q.quote, q.placement) for q in item.quotes],
-                    )
-                    for item in view.sources
-                ]
                 if offset:
                     yield b","
-                yield work_type.dump_json(SavedWork(method, revision.summary, view.text, citations))
+                yield work_type.dump_json(
+                    SavedWork(method, revision.summary, view.text, citations(view))
+                )
                 offset += 1
-        yield b"]}"
+        yield b'],"article":null}'
 
+    return await _save_copy(db, settings, child, user, content())
+
+
+def citations(view: works.WorkView) -> list[Citation]:
+    return [
+        Citation(
+            item.source.title,
+            item.source.location,
+            item.source.kind,
+            item.source.accessed_at,
+            [Evidence(q.claim, q.quote, q.placement) for q in item.quotes],
+        )
+        for item in view.sources
+    ]
+
+
+async def fork_article(
+    db: AsyncSession, settings: Settings, article_id: int, user: User, name: str
+) -> Workspace:
+    """This path never reads a pipeline, prompt, resource, model or workspace description."""
+    article = await db.get(
+        Publication, article_id, with_for_update={"read": True, "key_share": True}
+    )
+    if article is None:
+        raise AppError(404, "publication_not_found", "Publication not found")
+    work = await works.latest_work(db, article.work_id)
+    if not work:
+        raise AppError(404, "work_not_found", "Work not found")
+    publisher = await db.get(Publisher, article.publisher_id)
+    view = await works.work_content(db, await db.get(Task, article.work_id), work)
+    saved = SavedArticle(
+        article.id,
+        article.title,
+        publisher.name,
+        article.published_at,
+        article.description,
+        view.text,
+        citations(view),
+        digest(view),
+    )
+    child = Workspace(name=name, owner_id=user.id, created_by=user.id)
+    db.add(child)
+    await db.flush()
+
+    async def content():
+        yield snapshot_type.dump_json(Snapshot(article.title, [], saved))
+
+    return await _save_copy(db, settings, child, user, content())
+
+
+async def follow_up(
+    db: AsyncSession, settings: Settings, access: WorkspaceAccess, article_id: int
+) -> TaskOrigin:
+    saved = await snapshot(db, settings, access)
+    if not saved or not saved.article or saved.article.id != article_id:
+        raise AppError(409, "source_changed", "Check the publication snapshot")
+    live = await db.get(Publication, article_id, with_for_update={"read": True, "key_share": True})
+    return TaskOrigin(
+        publication_id=article_id if live else None, revision=None, sha256=saved.article.sha256
+    )
+
+
+async def _save_copy(
+    db: AsyncSession, settings: Settings, child: Workspace, user: User, chunks: AsyncIterator[bytes]
+) -> Workspace:
     try:
         await files.store_file(
             db,
             settings,
             workspace_id=child.id,
-            chunks=content(),
+            chunks=chunks,
             original_name="research-snapshot.json",
             original_path=None,
             content_type="application/json",

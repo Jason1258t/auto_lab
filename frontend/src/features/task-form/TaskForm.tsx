@@ -9,7 +9,7 @@ import { useMembers } from '@/entities/member'
 import { useSession } from '@/entities/session'
 import { taskKeys, type TaskDetail } from '@/entities/task'
 import { useInputPreview, type Workspace } from '@/entities/workspace'
-import { api, call, errorText } from '@/shared/api'
+import { api, call, errorText, type components } from '@/shared/api'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, Button, Dialog, DialogContent, DialogFooter,
@@ -21,9 +21,9 @@ import { TaskGuide } from './TaskGuide'
 import { useSelection } from './useSelection'
 import { useTaskModel } from './TaskModel'
 
-type Props = { workspace: Workspace; addResource: Installer; task?: TaskDetail; copy?: TaskDetail }
+type Props = { workspace: Workspace; addResource: Installer; task?: TaskDetail; copy?: TaskDetail; article?: components['schemas']['SavedArticle']; method?: components['schemas']['Method'] }
 
-function Draft({ workspace, addResource, task, copy, done, dirty }: Props & { done: () => void; dirty: () => void }) {
+function Draft({ workspace, addResource, task, copy, method, article, done, dirty }: Props & { done: () => void; dirty: () => void }) {
   const { t } = useTranslation()
   const cache = useQueryClient()
   const navigate = useNavigate()
@@ -33,21 +33,21 @@ function Draft({ workspace, addResource, task, copy, done, dirty }: Props & { do
   const [params] = useSearchParams()
   const source = task ?? copy
   const model = useTaskModel(workspace.id, source)
-  const [title, setTitle] = useState(source?.title ?? '')
-  const [input, setInput] = useState(source?.input ?? '')
+  const [title, setTitle] = useState(source?.title ?? method?.title ?? article?.title ?? '')
+  const [input, setInput] = useState(source?.input ?? method?.input ?? '')
   const [pipelineId, setPipeline] = useState('')
   const [reviewerId, setReviewer] = useState<string>()
   const options = (pipelines.data ?? []).filter(p => p.version_id != null).map(p => {
     const purpose = t('outcomes.' + p.name, { defaultValue: p.description ?? p.name })
     return { value: String(p.id), label: purpose }
   })
-  const original = pipelines.data?.find(p => p.name === (source?.pipeline_name ?? params.get('goal')))
+  const original = pipelines.data?.find(p => p.name === (method?.pipeline_name ?? source?.pipeline_name ?? params.get('goal')))
   const pipeline = pipelineId || (original ? String(original.id) : !source && options.length === 1 ? options[0].value : '')
   const selected = pipelines.data?.find(p => String(p.id) === pipeline)
-  const version = task?.pipeline_version_id ?? selected?.version_id
-  const preview = useInputPreview(workspace.id, Number(pipeline), version, task?.id)
+  const version = method?.pipeline_version_id ?? task?.pipeline_version_id ?? selected?.version_id
+  const preview = useInputPreview(workspace.id, Number(pipeline), version, task?.id, method?.origin.source)
   const initial = source?.resources ?? []
-  const selection = useSelection(workspace, initial, preview.data, !source ? Number(params.get('suggest')) || undefined : undefined)
+  const selection = useSelection(workspace, initial, preview.data, !source && !method ? Number(params.get('suggest')) || undefined : undefined)
   const { ids, invalid, resources, get } = selection
   const changed = ids.length !== initial.length || initial.some(r => !ids.includes(r.id))
   const required = preview.data?.inputs.filter(s => s.required && !s.choices.some(id => ids.includes(id))) ?? []
@@ -58,7 +58,7 @@ function Draft({ workspace, addResource, task, copy, done, dirty }: Props & { do
     ...(members.data ?? []).filter(m => m.user_id !== me?.id).map(m => ({ value: String(m.user_id), label: m.display_name })),
     { value: 'none', label: t('task.nobody') },
   ]
-  const previous = source?.reviewer_id === null ? 'none' : String(source?.reviewer_id ?? '')
+  const previous = method ? '' : source?.reviewer_id === null ? 'none' : String(source?.reviewer_id ?? '')
   const reviewer = reviewerId ?? (people.some(p => p.value === previous) ? previous : '')
   const person = people.find(p => p.value === reviewer)
   const loading = pipelines.isPending || model.loading
@@ -71,7 +71,7 @@ function Draft({ workspace, addResource, task, copy, done, dirty }: Props & { do
 
   const save = useMutation({
     mutationFn: async () => {
-      const values = { title: title.trim(), input: input.trim() }
+      const values = method ? { title, input } : { title: title.trim(), input: input.trim() }
       if (task) {
         const body = { ...values, ...(model.changed ? model.selection : {}), ...(changed ? { resource_ids: ids } : {}) }
         await call(api.PATCH('/api/v1/tasks/{task_id}', { params: { path: { task_id: task.id } }, body }))
@@ -80,7 +80,7 @@ function Draft({ workspace, addResource, task, copy, done, dirty }: Props & { do
         const created = await call(api.POST('/api/v1/workspaces/{workspace_id}/tasks', {
           params: { path: { workspace_id: workspace.id } },
           body: {
-            ...values, ...model.selection, pipeline_id: selected.id, pipeline_version_id: version,
+            ...values, ...model.selection, origin: method?.origin, based_on_publication_id: article?.id, pipeline_id: selected.id, pipeline_version_id: version,
             ...(ids.length ? { resource_ids: ids } : {}),
             ...(reviewer ? { reviewer_id: reviewer === 'none' ? null : Number(reviewer) } : {}),
           },
@@ -95,7 +95,7 @@ function Draft({ workspace, addResource, task, copy, done, dirty }: Props & { do
     event.preventDefault()
     if (ready && !save.isPending) save.mutate()
   }
-  const plan = [selected?.name, task?.pipeline_version ?? selected?.version_name].filter(Boolean).join(' ')
+  const plan = [selected?.name, method?.version_name ?? task?.pipeline_version ?? selected?.version_name].filter(Boolean).join(' ')
   return <form className="grid min-w-0 gap-4 wrap-anywhere" onSubmit={submit} onChangeCapture={dirty}>
     <TaskGuide heading={task ? t('task.editTitle') : t('task.inWorkspace', { name: workspace.name })}
       hasTitle={!!title.trim()} hasInput={!!input.trim()}
@@ -103,8 +103,22 @@ function Draft({ workspace, addResource, task, copy, done, dirty }: Props & { do
         pipeline: selected?.name, loading: loading || preview.isLoading, missing, required: required[0],
         previewError: preview.isError, attached: ids.length > 0, model: model.label,
       }} />
-    {copy && <p className="text-sm">{t('draft.copied')}</p>}
-    {task ? <p>{t('draft.pin', { name: task.pipeline_name, version: task.pipeline_version })}</p> :
+    {article && <div className="grid gap-2 rounded-lg bg-sky p-3 text-sm">
+      <strong>{t('fork.follow', { title: article.title })}</strong>
+      <p>{t('fork.question')}</p>
+      <details>
+        <summary className="cursor-pointer font-semibold">{t('fork.reviewReport')}</summary>
+        <p className="mt-2 max-h-52 overflow-auto whitespace-pre-wrap">{article.text}</p>
+      </details>
+    </div>}
+    {copy && !method && <p className="text-sm">{t('draft.copied')}</p>}
+    {method ? <div className="grid gap-1 rounded-lg bg-sky p-3 text-sm">
+      <strong>{t('research.pinned', { plan, revision: method.origin.revision })}</strong>
+      {!method.input && !copy && <p>{t('research.private')}</p>}
+      <p>{t('research.model', { model: method.model ?? t('research.personal') })}</p>
+      {!!method.resource_kinds.length && <p>{t('research.resources', { kinds: method.resource_kinds.join(', ') })}</p>}
+      <p>{t('research.caution')}</p>
+    </div> : task ? <p>{t('draft.pin', { name: task.pipeline_name, version: task.pipeline_version })}</p> :
       <SelectField id="task-pipeline" label={t('draft.purpose')} value={pipeline}
         onChange={setPipeline} options={[...(!pipeline ? [{ value: '', label: t('draft.choose') }] : []), ...options]}
         hint={selected && [plan, selected.description].filter(Boolean).join(' · ')} />}
@@ -152,7 +166,7 @@ function Draft({ workspace, addResource, task, copy, done, dirty }: Props & { do
 function DraftDialog(props: Props) {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
-  const suggested = !props.task && !props.copy && Number(params.get('suggest')) > 0
+  const suggested = !props.task && !props.copy && !props.method && Number(params.get('suggest')) > 0
   const [open, setOpen] = useState(suggested)
   const [confirm, setConfirm] = useState(false)
   const dirty = useRef(false)
@@ -168,9 +182,9 @@ function DraftDialog(props: Props) {
     else setOpen(true)
   }}>
     <DialogTrigger render={props.task ? <Button variant="outline">{t('workspace.edit')}</Button>
-      : <Button><Plus />{t(props.copy ? 'task.copy' : 'task.create')}</Button>} />
+      : <Button><Plus />{t(props.article ? 'fork.start' : props.method ? 'research.prepare' : props.copy ? 'task.copy' : 'task.create')}</Button>} />
     <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl" initialFocus={method => {
-      const target = document.getElementById(props.task ? 'task-title' : 'task-pipeline')
+      const target = document.getElementById(props.task || props.method ? 'task-title' : 'task-pipeline')
       return method === 'touch' ? target?.closest<HTMLElement>('[role="dialog"]') : target
     }}>
       {open && <Draft {...props} done={() => close(true)} dirty={() => { dirty.current = true }} />}

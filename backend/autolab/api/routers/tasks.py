@@ -127,7 +127,11 @@ async def create_task(
     require_task_editor(access)
     pinned = None
     origin = None
-    if body.origin:
+    if body.based_on_publication_id is not None:
+        if body.origin:
+            raise AppError(422, "validation_error", "Choose either a method or a publication")
+        origin = await research.follow_up(db, settings, access, body.based_on_publication_id)
+    elif body.origin:
         pinned, origin = await research.validate_source(
             db,
             access,

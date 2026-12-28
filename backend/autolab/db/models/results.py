@@ -177,7 +177,7 @@ class TaskOrigin(Base):
     publication_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("publications.id", ondelete="SET NULL"), index=True
     )
-    revision: Mapped[int]
+    revision: Mapped[int | None]  # No private revision on article follow-ups.
     sha256: Mapped[str] = mapped_column(Text)
     __table_args__ = (
         CheckConstraint("revision > 0", name="task_origins_revision_check"),

@@ -21,6 +21,8 @@ import { ApiError, errorText } from '@/shared/api'
 import { formatDateTime } from '@/shared/lib/format'
 import { Button, Card, CardContent, CardHeader, CardTitle, FormError, MissingPage } from '@/shared/ui'
 
+import { Research, sourcePath } from '@/widgets/research'
+
 import { TaskRun } from './TaskRun'
 
 function TaskView({ task }: { task: TaskDetail }) {
@@ -93,6 +95,13 @@ function TaskView({ task }: { task: TaskDetail }) {
           </div>
         )}
       </header>
+      {task.origin && <div className="grid gap-1 rounded-lg bg-sky p-3 text-sm">
+        {task.origin.source ? <Link className="text-link" to={sourcePath(task.origin.source)}>
+          {task.origin.revision === null ? t('fork.based') : t('research.from', { revision: task.origin.revision })}
+        </Link> : <strong>{task.origin.revision === null ? t('fork.articleRemoved') : t('research.removed', { revision: task.origin.revision })}</strong>}
+        <code className="text-xs break-all">{task.origin.sha256}</code>
+      </div>}
+      {space && task.status === 'done' && !history && <Research key={task.id} source={'work:' + task.id} task={task} workspace={space} />}
       {task.publication_id && <Link className="text-link" to={'/publications/' + task.publication_id}>{t('task.viewPublication')}</Link>}
       {task.publication_id && canEdit && <p className="text-sm text-muted-foreground">{t('task.publishedLock')}</p>}
       {task.blocked_actions.queue === 'plugin_input' && <p role="alert">

@@ -37,6 +37,7 @@ class InputPreviewOut(BaseModel):
 
 
 class TaskIn(BaseModel):
+    based_on_publication_id: int | None = Field(default=None, ge=1)
     origin: Origin | None = None
     pipeline_version_id: int | None = Field(default=None, ge=1)
     resource_ids: list[int] = Field(default_factory=list, max_length=12)
@@ -104,7 +105,7 @@ class PlanStepOut(BaseModel):
 
 class OriginOut(BaseModel):
     source: str | None
-    revision: int
+    revision: int | None
     sha256: str
 
 

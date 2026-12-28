@@ -21,7 +21,7 @@ def upgrade() -> None:
             task_id bigint PRIMARY KEY REFERENCES tasks (id) ON DELETE CASCADE,
             source_task_id bigint REFERENCES works (task_id) ON DELETE SET NULL,
             publication_id bigint REFERENCES publications (id) ON DELETE SET NULL,
-            revision integer NOT NULL CHECK (revision > 0),
+            revision integer CHECK (revision > 0),
             sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
             CHECK (num_nonnulls(source_task_id, publication_id) <= 1)
         );

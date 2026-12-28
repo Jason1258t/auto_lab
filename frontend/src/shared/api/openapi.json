@@ -2098,8 +2098,15 @@
    "OriginOut": {
     "properties": {
      "revision": {
-      "title": "Revision",
-      "type": "integer"
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Revision"
      },
      "sha256": {
       "title": "Sha256",
@@ -2671,6 +2678,10 @@
       "title": "Id",
       "type": "integer"
      },
+     "method_available": {
+      "title": "Method Available",
+      "type": "boolean"
+     },
      "my_rating": {
       "anyOf": [
        {
@@ -2734,6 +2745,7 @@
      "rating_count",
      "rating_average",
      "quote_count",
+     "method_available",
      "my_rating",
      "can_rate",
      "text",
@@ -3241,6 +3253,65 @@
     "title": "Sample",
     "type": "object"
    },
+   "SavedArticle": {
+    "properties": {
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "published_at": {
+      "format": "date-time",
+      "title": "Published At",
+      "type": "string"
+     },
+     "publisher": {
+      "title": "Publisher",
+      "type": "string"
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/Citation"
+      },
+      "title": "Sources",
+      "type": "array"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "publisher",
+     "published_at",
+     "description",
+     "text",
+     "sources",
+     "sha256"
+    ],
+    "title": "SavedArticle",
+    "type": "object"
+   },
    "SavedWork": {
     "properties": {
      "method": {
@@ -3436,6 +3507,16 @@
    },
    "Snapshot": {
     "properties": {
+     "article": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SavedArticle"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -3800,6 +3881,18 @@
    },
    "TaskIn": {
     "properties": {
+     "based_on_publication_id": {
+      "anyOf": [
+       {
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Based On Publication Id"
+     },
      "input": {
       "maxLength": 20000,
       "minLength": 1,
@@ -4639,6 +4732,17 @@
        }
       ],
       "title": "Forked From Id"
+     },
+     "has_snapshot": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Has Snapshot"
      },
      "id": {
       "title": "Id",
@@ -7078,6 +7182,63 @@
      }
     ],
     "summary": "Get Publication",
+    "tags": [
+     "publications"
+    ]
+   }
+  },
+  "/api/v1/publications/{publication_id}/fork": {
+   "post": {
+    "operationId": "fork_publication_api_v1_publications__publication_id__fork_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "publication_id",
+      "required": true,
+      "schema": {
+       "title": "Publication Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ForkIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkspaceOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Fork Publication",
     "tags": [
      "publications"
     ]

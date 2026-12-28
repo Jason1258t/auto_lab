@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 
 from autolab.api.deps import CurrentPrincipal, DbSession, OptionalUser, SettingsDep
 from autolab.api.schemas.workspaces import (
@@ -14,7 +15,7 @@ from autolab.api.schemas.workspaces import (
     WorkspaceOut,
     WorkspaceUpdate,
 )
-from autolab.db.models import User, Workspace
+from autolab.db.models import User, Workspace, WorkspaceFile
 from autolab.services import members as members_service
 from autolab.services import research
 from autolab.services import workspaces as workspaces_service
@@ -91,7 +92,17 @@ async def create_workspace(
 
 @router.get("/{workspace_id}")
 async def get_workspace(workspace_id: int, db: DbSession, user: OptionalUser) -> WorkspaceOut:
-    return await access_out(db, await load_access(db, workspace_id, user))
+    access = await load_access(db, workspace_id, user)
+    result = await access_out(db, access)
+    if access.can_see_inside:
+        result.has_snapshot = bool(
+            await db.scalar(
+                select(WorkspaceFile.id).where(
+                    WorkspaceFile.workspace_id == workspace_id, WorkspaceFile.fork_snapshot
+                )
+            )
+        )
+    return result
 
 
 @router.patch("/{workspace_id}")

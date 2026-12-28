@@ -481,7 +481,7 @@ Table task_origins {
   task_id bigint [pk]
   source_task_id bigint
   publication_id bigint
-  revision integer [not null]
+  revision integer [note: 'NULL for a publication-only follow-up']
   sha256 text [not null]
 
   indexes {

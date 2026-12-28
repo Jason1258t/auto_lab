@@ -2,6 +2,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useParams } from 'react-router'
 
+import { ForkButton, Research } from '@/widgets/research'
 import { usePublication } from '@/entities/publication'
 import { useSession } from '@/entities/session'
 import { WorkView } from '@/entities/work'
@@ -42,6 +43,11 @@ export function PublicationPage() {
             </div>
           </header>
           <RatePublication key={id} item={p} />
+          <div className="grid gap-3 justify-items-start">
+            <ForkButton key={id} article={p} />
+            {!p.method_available && <p className="text-sm text-muted-foreground">{t('fork.onlyResult')}</p>}
+          </div>
+          {p.method_available && <Research key={id} source={'publication:' + id} />}
           <WorkView work={p} forReview={false} title={p.title} />
           {me?.is_admin && <div><RemovePublicationButton id={p.id} title={p.title} /></div>}
         </>

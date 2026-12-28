@@ -661,6 +661,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/publications/{publication_id}/fork": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fork Publication */
+        post: operations["fork_publication_api_v1_publications__publication_id__fork_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/publications/{publication_id}/rating": {
         parameters: {
             query?: never;
@@ -1996,7 +2013,7 @@ export interface components {
         /** OriginOut */
         OriginOut: {
             /** Revision */
-            revision: number;
+            revision: number | null;
             /** Sha256 */
             sha256: string;
             /** Source */
@@ -2161,6 +2178,8 @@ export interface components {
             description: string | null;
             /** Id */
             id: number;
+            /** Method Available */
+            method_available: boolean;
             /** My Rating */
             my_rating: number | null;
             /**
@@ -2351,6 +2370,28 @@ export interface components {
              */
             text: string;
         };
+        /** SavedArticle */
+        SavedArticle: {
+            /** Description */
+            description: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Publisher */
+            publisher: string;
+            /** Sha256 */
+            sha256: string;
+            /** Sources */
+            sources: components["schemas"]["Citation"][];
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
         /** SavedWork */
         SavedWork: {
             method: components["schemas"]["Method"];
@@ -2415,6 +2456,7 @@ export interface components {
         };
         /** Snapshot */
         Snapshot: {
+            article?: components["schemas"]["SavedArticle"] | null;
             /** Name */
             name: string;
             /** Works */
@@ -2518,6 +2560,8 @@ export interface components {
         };
         /** TaskIn */
         TaskIn: {
+            /** Based On Publication Id */
+            based_on_publication_id?: number | null;
             /** Input */
             input: string;
             /** Model Id */
@@ -2774,6 +2818,8 @@ export interface components {
             description: string | null;
             /** Forked From Id */
             forked_from_id?: number | null;
+            /** Has Snapshot */
+            has_snapshot?: boolean | null;
             /** Id */
             id: number;
             /**
@@ -4220,6 +4266,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fork_publication_api_v1_publications__publication_id__fork_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publication_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"];
                 };
             };
             /** @description Validation Error */
