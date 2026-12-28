@@ -208,6 +208,8 @@ the API does not reveal that it exists.
 | Reviews | `GET /tasks/{id}/reviews`, `POST /tasks/{id}/reviews` requires `revision` |
 | Works | `GET /tasks/{id}/work` (summary, text, sources, quotes), `GET /workspaces/{id}/works` |
 | Publishers | `GET /publishers/mine`, `POST /publishers`, `GET /publishers/{id}` |
+| Comparison | `GET /comparisons?left=publication:1&right=work:2` accepts work, publication or saved snapshot references. The number in `snapshot:3` identifies the derived task. Both sides require read access. |
+| Research tree | `GET /lineage/{source}` accepts work, publication or workspace references. Returns visible nodes with parent links, focus and a truncation flag. |
 | Reproduction | `GET /methods/{source}`, `PUT /tasks/{id}/share-input`, optional `source` on input preview and `origin` on task creation |
 | Forks | `POST /workspaces/{id}/fork`, `POST /publications/{id}/fork`, `GET /workspaces/{id}/snapshot`. See [visibility and follow-up rules](../docs/REPRODUCTION.md). |
 | Publications | `GET /publications` (q, publisher_id, evidence, sort), `GET /publications/{id}`, `POST /publications`, `PUT/DELETE /publications/{id}/rating` |

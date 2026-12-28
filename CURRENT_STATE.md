@@ -2,6 +2,19 @@
 
 Last updated 2026-12-28.
 
+## Research comparison and trees · ready for deployment
+
+- Schema 0022 links new labs to their source article. Existing task
+  origins and workspace forks form the other tree edges. The UI shows
+  only branches the reader can open. It includes a parent comparison.
+- Read-only comparisons show report edits, cited claims, quotes, sources,
+  reader feedback and estimated usage. No additional inference is needed.
+  See [research reuse](docs/REPRODUCTION.md) for limits and visibility.
+- Local Chrome checked a three-generation family, a workspace fork,
+  search, link selection, swapping, all three tabs and the direct link
+  from an accepted task. Test widths were 320, 390 and 1250 pixels.
+  Next, verify the migration and read-only views on home-server.
+
 ## Research reuse deployed · PR #92
 
 - Deployed `ef445b3` on 2026-12-28 at 21:02 UTC. Schema 0021 is live.
