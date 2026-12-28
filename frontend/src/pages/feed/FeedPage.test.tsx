@@ -12,7 +12,7 @@ import { renderApp } from '@/test/render'
 
 const PUBLISHER = { id: 4, name: 'Sky Lab', description: 'Notes about the sky.', created_at: '2026-10-07T10:00:00Z' }
 const DETAIL: PublicationDetail = {
-  rating_count: 0, rating_average: null, my_rating: null, can_rate: false, quote_count: 0,
+  method_available: true, rating_count: 0, rating_average: null, my_rating: null, can_rate: false, quote_count: 0,
   id: 3,
   title: 'Why is the sky blue?',
   description: 'A short answer.',
@@ -233,7 +233,7 @@ test('a guest sees the method, fingerprints and prompt policy before signing in'
 test('an owner previews the exact text before sharing it', async () => {
   let shared = false
   server.use(
-    ...doneTask(),
+    ...doneTask({ ...OWNED, visibility: 'public' }),
     http.get(API + '/methods/:source', () => HttpResponse.json({
       ...METHOD, origin: { ...METHOD.origin, source: 'work:11' }, input: shared ? DONE.input : null,
     })),
@@ -251,4 +251,11 @@ test('an owner previews the exact text before sharing it', async () => {
   expect(shared).toBe(false)
   await userEvent.click(within(dialog).getByRole('button', { name: 'Share input' }))
   expect(await screen.findByRole('button', { name: 'Stop sharing input' })).toBeVisible()
+})
+
+test('a result-only article offers a private fork without exposing a method', async () => {
+  server.use(http.get(API + '/publications/3', () => HttpResponse.json({ ...DETAIL, method_available: false })))
+  renderApp('/publications/3')
+  expect(await screen.findByRole('link', { name: 'Log in to build on this publication' })).toHaveAttribute('href', '/login')
+  expect(screen.queryByRole('button', { name: 'Method and reproduction' })).not.toBeInTheDocument()
 })

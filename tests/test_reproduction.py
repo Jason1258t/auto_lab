@@ -26,6 +26,8 @@ async def test_method_visibility_and_explicit_release(client, study):
     article = f"{API}/methods/{study['publication']}"
     work = f"{API}/methods/{study['work']}"
     assert (await client.get(work)).status_code == 404
+    assert (await client.get(article)).status_code == 404
+    assert (await client.post(f"{W}/{study['ws']}/make-public", headers=ann.headers)).is_success
     response = await client.get(article)
     assert response.status_code == 200
     data = response.json()
@@ -51,7 +53,7 @@ async def test_method_visibility_and_explicit_release(client, study):
     ).status_code == 409
     assert (await client.put(url, headers=ann.headers, json=body)).status_code == 204
     assert (await client.get(article)).json()["input"] == "Why is the sky blue?"
-    assert (await client.get(work)).status_code == 404
+    assert (await client.get(work)).json()["input"] == "Why is the sky blue?"
     assert (
         await client.put(url, headers=ann.headers, json={**body, "shared": False})
     ).status_code == 204
@@ -60,6 +62,9 @@ async def test_method_visibility_and_explicit_release(client, study):
 
 async def test_reproduction_pins_method_revalidates_and_runs_only_on_request(client, study, db):
     bob = study["bob"]
+    assert (
+        await client.post(f"{W}/{study['ws']}/make-public", headers=study["ann"].headers)
+    ).is_success
     source = await db.get(Task, study["task"])
     v = await db.get(PipelineVersion, source.pipeline_version_id)
     db.add(
@@ -101,7 +106,7 @@ async def test_reproduction_pins_method_revalidates_and_runs_only_on_request(cli
     assert (await draft(origin=None)).status_code == 409
     assert (await draft(origin={**body["origin"], "revision": 2})).status_code == 409
     assert (await draft(origin={**body["origin"], "sha256": "0" * 64})).status_code == 409
-    assert (await draft(origin={**body["origin"], "source": study["work"]})).status_code == 404
+    assert (await draft(origin={**body["origin"], "source": "work:999999"})).status_code == 404
     assert (await draft(model_id=999999)).status_code == 404
     assert (await draft(resource_ids=[999999])).status_code == 422
     assert (
@@ -221,3 +226,78 @@ async def test_fork_can_still_reproduce_after_original_deletion(client, lab, db)
     assert response.status_code == 201
     detail = (await client.get(f"{API}/tasks/{response.json()['id']}", headers=bob.headers)).json()
     assert detail["origin"] == {**method["origin"], "source": None}
+
+
+async def test_closed_publication_is_result_only_even_for_forks(client, study, db, make_user):
+    reader = await make_user("reader")
+    ann, task = study["ann"], study["task"]
+    article = int(study["publication"].split(":")[1])
+    path = f"{API}/publications/{article}"
+    assert (await client.get(path)).json()["method_available"] is False
+    for headers in ({}, ann.headers, reader.headers):
+        assert (
+            await client.get(f"{API}/methods/{study['publication']}", headers=headers)
+        ).status_code == 404
+    assert (
+        await client.put(
+            f"{API}/tasks/{task}/share-input",
+            headers=ann.headers,
+            json={"revision": 1, "shared": True},
+        )
+    ).status_code == 409
+    assert (await client.post(path + "/fork", json={"name": "Test"})).status_code == 401
+    result = await client.post(path + "/fork", headers=reader.headers, json={"name": "Follow-up"})
+    assert result.status_code == 201
+    copy = result.json()
+    assert (
+        copy["forked_from_id"] is None and copy["has_snapshot"] and copy["visibility"] == "private"
+    )
+    assert not copy["description"]
+    target = f"{W}/{copy['id']}"
+    data = await client.get(target + "/snapshot", headers=reader.headers)
+    for forbidden in (
+        "workspace_id",
+        "task_id",
+        "pipeline",
+        "fake-model",
+        "Why is the sky blue?",
+        "resource_kinds",
+        "revision",
+    ):
+        assert forbidden not in data.text
+    saved = data.json()["article"]
+    assert saved["title"] == "Why the sky is blue" and saved["publisher"] == "Ann Lab"
+    assert (
+        saved["text"] == (await client.get(path)).json()["text"] and saved["sources"][0]["quotes"]
+    )
+    assert data.json()["works"] == []
+    source = await db.get(Task, task)
+    version = await db.get(PipelineVersion, source.pipeline_version_id)
+    body = dict(
+        title="Independent study",
+        input="My question",
+        model_id=source.model_id,
+        provider_id=1,
+        pipeline_id=version.pipeline_id,
+        pipeline_version_id=version.id,
+    )
+    for ref in (study["work"], study["publication"]):
+        response = await client.post(
+            target + "/tasks",
+            headers=reader.headers,
+            json={**body, "origin": {"source": ref, "revision": 1, "sha256": saved["sha256"]}},
+        )
+        assert response.status_code == 404
+    response = await client.post(
+        target + "/tasks", headers=reader.headers, json={**body, "based_on_publication_id": article}
+    )
+    assert response.status_code == 201
+    detail = (
+        await client.get(f"{API}/tasks/{response.json()['id']}", headers=reader.headers)
+    ).json()
+    assert detail["origin"] == {
+        "source": study["publication"],
+        "revision": None,
+        "sha256": saved["sha256"],
+    }
+    assert detail["status"] == "draft" and detail["input"] == "My question"
