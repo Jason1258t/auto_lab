@@ -9,6 +9,7 @@ from autolab.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from autolab.api.routers.operations import request_control
 from autolab.api.schemas.tasks import (
     InputPreviewOut,
+    OriginOut,
     PipelineInputOut,
     PlanStepOut,
     ResourceIn,
@@ -19,13 +20,18 @@ from autolab.api.schemas.tasks import (
     TaskStepOut,
     TaskUpdate,
 )
-from autolab.db.models import Publication, TaskStep, WorkRevision
+from autolab.db.models import Publication, TaskOrigin, TaskStep, WorkRevision
 from autolab.db.models.enums import TaskStatus
 from autolab.errors import AppError
 from autolab.operations import ListModules, ModuleCatalog
-from autolab.services import catalog, resources
+from autolab.services import catalog, research, resources
 from autolab.services import tasks as tasks_service
-from autolab.services.permissions import load_access, require_not_archived, require_owner
+from autolab.services.permissions import (
+    load_access,
+    require_not_archived,
+    require_owner,
+    require_task_editor,
+)
 from autolab.services.tasks import TaskView
 
 router = APIRouter(tags=["tasks"])
@@ -61,10 +67,19 @@ async def preview_inputs(
     settings: SettingsDep,
     pipeline_version_id: int | None = None,
     draft_id: int | None = None,
+    source: research.Source | None = None,
 ) -> InputPreviewOut:
     access = await load_access(db, workspace_id, principal.user)
+    require_task_editor(access)
+    pinned = None
+    if source:
+        if draft_id is not None:
+            raise AppError(422, "validation_error", "Choose a draft or a source")
+        pinned, _ = await research.validate_source(
+            db, access, source, pipeline_id, pipeline_version_id, settings
+        )
     pipeline, options = await tasks_service.preview_inputs(
-        db, access, pipeline_id, settings, pipeline_version_id, draft_id
+        db, access, pipeline_id, settings, pipeline_version_id, draft_id, pinned
     )
     return InputPreviewOut(
         format=pipeline.format,
@@ -109,6 +124,23 @@ async def create_task(
     settings: SettingsDep,
 ) -> TaskOut:
     access = await load_access(db, workspace_id, principal.user)
+    require_task_editor(access)
+    pinned = None
+    origin = None
+    if body.based_on_publication_id is not None:
+        if body.origin:
+            raise AppError(422, "validation_error", "Choose either a method or a publication")
+        origin = await research.follow_up(db, settings, access, body.based_on_publication_id)
+    elif body.origin:
+        pinned, origin = await research.validate_source(
+            db,
+            access,
+            body.origin.source,
+            body.pipeline_id,
+            body.pipeline_version_id,
+            settings,
+            body.origin,
+        )
     view = await tasks_service.create_task(
         db,
         access,
@@ -116,6 +148,8 @@ async def create_task(
         input=body.input,
         pipeline_id=body.pipeline_id,
         expected=body.pipeline_version_id,
+        pinned=pinned,
+        origin=origin,
         provider_id=body.provider_id,
         model_id=body.model_id,
         reviewer_id=body.reviewer_id,
@@ -160,7 +194,17 @@ async def get_task(
     wait_reason = None
     if view.task.status in (TaskStatus.QUEUED, TaskStatus.RUNNING):
         wait_reason = await request.app.state.dispatcher.wait_reason(task_id)
+    row = await db.get(TaskOrigin, task_id)
+    origin = None
+    if row:
+        source = None
+        if row.publication_id:
+            source = f"publication:{row.publication_id}"
+        elif row.source_task_id:
+            source = f"work:{row.source_task_id}"
+        origin = OriginOut(source=source, revision=row.revision, sha256=row.sha256)
     return TaskDetailOut(
+        origin=origin,
         allowed_actions=allowed,
         blocked_actions=blocked,
         work_revision=revision,

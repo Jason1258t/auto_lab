@@ -15,6 +15,7 @@ for the backup, image IDs and checks.
 
 | PR | What | Check after deploy |
 |---|---|---|
+| Research reuse | Migration 0021, method controls, forks | Verify private articles have no public method, public methods hide inputs by default, archive fork entry points, schema and counts. |
 
 ## Needs sudo (the author runs it)
 

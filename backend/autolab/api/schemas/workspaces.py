@@ -24,6 +24,8 @@ class WorkspaceOut(BaseModel):
     id: int
     name: str
     description: str | None
+    has_snapshot: bool | None = None
+    forked_from_id: int | None = None
     visibility: WorkspaceVisibility
     owner_id: int | None
     # Filled by the router (one extra query for a whole list).

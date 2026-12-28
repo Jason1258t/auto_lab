@@ -3,12 +3,13 @@
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from autolab.api.deps import CurrentPrincipal, DbSession, OptionalUser, SettingsDep
 from autolab.db.models.enums import FinishReason, LlmCallStatus, ReviewResult, TaskStatus
 from autolab.logstore import LogStore
+from autolab.services import research
 from autolab.services import reviews as reviews_service
 from autolab.services import works as works_service
 from autolab.services.permissions import load_access
@@ -242,3 +243,27 @@ async def get_call_log(
     """The full prompt and the model's answer."""
     log = await works_service.get_call_log(db, log_store, call_id, principal.user)
     return CallLogOut.model_validate(log)
+
+
+@router.get("/methods/{source}")
+async def method(
+    source: research.Source, db: DbSession, user: OptionalUser, response: Response
+) -> research.Method:
+    response.headers["Cache-Control"] = "private, no-store"
+    view, title = await research.resolve(db, source, user)
+    return await research.describe(db, source, view, title)
+
+
+class Sharing(BaseModel):
+    resource_ids: list[int] = Field(default_factory=list, max_length=12)
+    revision: int = Field(ge=1)
+    shared: bool = Field(strict=True)
+
+
+@router.put("/tasks/{task_id}/share-input", status_code=204)
+async def share_input(
+    task_id: int, body: Sharing, db: DbSession, principal: CurrentPrincipal
+) -> None:
+    await research.share_input(
+        db, principal.user, task_id, body.revision, body.shared, body.resource_ids
+    )

@@ -17,14 +17,14 @@ export const workspaceKeys = {
   detail: (id: number) => ['workspaces', 'detail', id] as const,
 }
 
-export function useInputPreview(workspaceId: number, pipelineId: number, version?: number | null, draftId?: number) {
+export function useInputPreview(workspaceId: number, pipelineId: number, version?: number | null, draftId?: number, source?: string) {
   return useQuery({
-    queryKey: ['resources', workspaceId, 'inputs', pipelineId, version, draftId],
+    queryKey: ['resources', workspaceId, 'inputs', pipelineId, version, draftId, source],
     enabled: workspaceId > 0 && pipelineId > 0,
     retry: false,
     staleTime: 0,
     queryFn: () => call(api.GET('/api/v1/workspaces/{workspace_id}/pipelines/{pipeline_id}/inputs', {
-      params: { path: { workspace_id: workspaceId, pipeline_id: pipelineId }, query: { pipeline_version_id: version, draft_id: draftId } },
+      params: { path: { workspace_id: workspaceId, pipeline_id: pipelineId }, query: { pipeline_version_id: version, draft_id: draftId, source } },
     })),
   })
 }

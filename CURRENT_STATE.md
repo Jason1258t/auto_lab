@@ -2,6 +2,19 @@
 
 Last updated 2026-12-28.
 
+## Research reuse · migration 0021
+
+- [Research reuse](docs/REPRODUCTION.md) covers accepted work, method
+  sharing and workspace forks. A publication from a closed workspace is
+  result-only. The reader can keep an independent copy and start a new
+  study. Only public workspace forks can include shared skills and context.
+- Architecture tests came first. PostgreSQL tests include a complete second
+  worker run with a fake adapter and a newer pipeline version present.
+  Chrome checks on local data cover both kinds of forks, input withdrawal
+  and links back to the source. No inference requests went to live models.
+- Next step for closer comparisons is an opt-in record of the model build
+  and external source versions. A pinned pipeline cannot freeze either.
+
 ## Open research deployed · PR #90
 
 - Deployed `d91a2bb` to home-server on 2026-12-28 at 18:39 UTC.

@@ -7,10 +7,13 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from autolab.api.deps import AdminPrincipal, CurrentPrincipal, DbSession, OptionalUser
+from autolab.api.deps import AdminPrincipal, CurrentPrincipal, DbSession, OptionalUser, SettingsDep
 from autolab.api.routers.results import QuoteOut, SourceOut
+from autolab.api.routers.workspaces import ForkIn, one_out
+from autolab.api.schemas.workspaces import WorkspaceOut
 from autolab.db.models import PublicationRating, Task
 from autolab.services import publications as publications_service
+from autolab.services import research
 from autolab.services.works import latest_work, work_content, work_not_found
 
 router = APIRouter(tags=["publications"])
@@ -56,6 +59,7 @@ class RatingIn(BaseModel):
 
 
 class PublicationDetail(PublicationOut):
+    method_available: bool
     my_rating: int | None
     can_rate: bool
     text: str  # markdown of the work
@@ -145,6 +149,7 @@ async def get_publication(
     view = await work_content(db, await db.get(Task, publication.work_id), work)
     return PublicationDetail(
         **publication_out(*row).model_dump(),
+        method_available=await research.public_method(db, view.task),
         my_rating=rating.score if rating else None,
         can_rate=user is not None and publisher.owner_id != user.id,
         text=view.text,
@@ -160,6 +165,20 @@ async def get_publication(
             for s in view.sources
         ],
     )
+
+
+@router.post("/publications/{publication_id}/fork", status_code=201)
+async def fork_publication(
+    publication_id: int,
+    body: ForkIn,
+    db: DbSession,
+    principal: CurrentPrincipal,
+    settings: SettingsDep,
+) -> WorkspaceOut:
+    child = await research.fork_article(db, settings, publication_id, principal.user, body.name)
+    result = await one_out(db, child, principal.user, [])
+    result.has_snapshot = True
+    return result
 
 
 @router.put("/publications/{publication_id}/rating", status_code=204)

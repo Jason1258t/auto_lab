@@ -12,7 +12,7 @@ import { renderApp } from '@/test/render'
 
 const PUBLISHER = { id: 4, name: 'Sky Lab', description: 'Notes about the sky.', created_at: '2026-10-07T10:00:00Z' }
 const DETAIL: PublicationDetail = {
-  rating_count: 0, rating_average: null, my_rating: null, can_rate: false, quote_count: 0,
+  method_available: true, rating_count: 0, rating_average: null, my_rating: null, can_rate: false, quote_count: 0,
   id: 3,
   title: 'Why is the sky blue?',
   description: 'A short answer.',
@@ -208,4 +208,54 @@ test('a reader can change and remove one rating', async () => {
   expect(await screen.findByText('5.0 / 5 · 1 vote')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Remove rating' }))
   expect(await screen.findByText('No ratings yet')).toBeVisible()
+})
+
+const METHOD = {
+  title: DETAIL.title, input: null, model: 'Demo model', pipeline_name: 'research', pipeline_id: 1,
+  pipeline_version_id: 1, version_name: '1.0.0', pipeline_sha256: 'a'.repeat(64),
+  origin: { source: 'publication:3', revision: 1, sha256: 'b'.repeat(64) },
+  shared_text: [], resource_kinds: [], steps: ['search'], quote_count: 2, source_count: 1, local_only: false,
+}
+
+test('a guest sees the method, fingerprints and prompt policy before signing in', async () => {
+  server.use(
+    http.get(API + '/publications/3', () => HttpResponse.json(DETAIL)),
+    http.get(API + '/methods/:source', () => HttpResponse.json(METHOD)),
+  )
+  renderApp('/publications/3')
+  await userEvent.click(await screen.findByRole('button', { name: 'Method and reproduction' }))
+  expect(await screen.findByText('a'.repeat(64))).toBeVisible()
+  expect(screen.getByText('b'.repeat(64))).toBeVisible()
+  expect(screen.getByText(/Original input is private/)).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Log in to reproduce' })).toHaveAttribute('href', '/login')
+})
+
+test('an owner previews the exact text before sharing it', async () => {
+  let shared = false
+  server.use(
+    ...doneTask({ ...OWNED, visibility: 'public' }),
+    http.get(API + '/methods/:source', () => HttpResponse.json({
+      ...METHOD, origin: { ...METHOD.origin, source: 'work:11' }, input: shared ? DONE.input : null,
+    })),
+    http.put(API + '/tasks/11/share-input', async ({ request }) => {
+      expect(await request.json()).toEqual({ revision: 1, shared: true })
+      shared = true
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  renderApp('/tasks/11')
+  await userEvent.click(await screen.findByRole('button', { name: 'Method and reproduction' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Review input for sharing' }))
+  const dialog = await screen.findByRole('alertdialog')
+  expect(within(dialog).getByText(DONE.input)).toBeVisible()
+  expect(shared).toBe(false)
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Share input' }))
+  expect(await screen.findByRole('button', { name: 'Stop sharing input' })).toBeVisible()
+})
+
+test('a result-only article offers a private fork without exposing a method', async () => {
+  server.use(http.get(API + '/publications/3', () => HttpResponse.json({ ...DETAIL, method_available: false })))
+  renderApp('/publications/3')
+  expect(await screen.findByRole('link', { name: 'Log in to build on this publication' })).toHaveAttribute('href', '/login')
+  expect(screen.queryByRole('button', { name: 'Method and reproduction' })).not.toBeInTheDocument()
 })

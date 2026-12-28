@@ -13,7 +13,7 @@ import {
 
 type Kind = Slot['kind']
 type Slot = components['schemas']['PipelineInputOut']
-type Target = { workspace: Workspace; pipelineId?: number; version?: number | null; draftId?: number; onAdded?: (id: number) => void }
+type Target = { workspace: Workspace; pipelineId?: number; version?: number | null; draftId?: number; source?: string; onAdded?: (id: number) => void }
 
 function LibraryChoice({ community, kind, item, choose }: {
   community: boolean
@@ -162,12 +162,12 @@ function ResourceFields({ workspace, slot, done }: { workspace: Workspace; slot:
   )
 }
 
-function ResourceSetup({ workspace, pipelineId, version, draftId, done }: Target & { done: (id: number) => void }) {
+function ResourceSetup({ workspace, pipelineId, version, draftId, source, done }: Target & { done: (id: number) => void }) {
   const { t } = useTranslation()
   const pipelines = usePipelines()
   const [pipeline, setPipeline] = useState(pipelineId ? String(pipelineId) : '')
   const [input, setInput] = useState('')
-  const preview = useInputPreview(workspace.id, Number(pipeline), version, draftId)
+  const preview = useInputPreview(workspace.id, Number(pipeline), version, draftId, source)
   const kinds: Kind[] = ['skill', 'context', 'mcp_search', 'mcp_context']
   const slots: Slot[] = !pipeline || preview.data?.format === 1
     ? kinds.map((kind) => ({ kind, name: null, max_chars: null, steps: [], choices: [], required: false }))
@@ -221,7 +221,7 @@ function ResourceSetup({ workspace, pipelineId, version, draftId, done }: Target
   )
 }
 
-export function AddResourceButton({ workspace, pipelineId, version, draftId, onAdded }: Target) {
+export function AddResourceButton({ workspace, pipelineId, version, draftId, source, onAdded }: Target) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   if (!workspaceRights(workspace).editTasks) return null
@@ -229,7 +229,7 @@ export function AddResourceButton({ workspace, pipelineId, version, draftId, onA
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button type="button" variant="outline" size="sm"><Plus />{t(pipelineId ? 'draft.own' : 'library.add')}</Button>} />
       <DialogContent className="sm:max-w-lg">
-        {open && <ResourceSetup workspace={workspace} pipelineId={pipelineId} draftId={draftId} version={version} done={(id) => {
+        {open && <ResourceSetup source={source} workspace={workspace} pipelineId={pipelineId} draftId={draftId} version={version} done={(id) => {
           setOpen(false)
           onAdded?.(id)
         }} />}

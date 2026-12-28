@@ -7,7 +7,7 @@ came from (original name and path) and its current name on disk.
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Text, UniqueConstraint
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from autolab.db.models.base import Base, bigint_pk, created_at
@@ -34,7 +34,14 @@ class WorkspaceFile(Base):
     )
     created_at: Mapped[datetime] = created_at()
 
+    fork_snapshot: Mapped[bool] = mapped_column(server_default=text("false"))
     __table_args__ = (
+        Index(
+            "workspace_files_snapshot_idx",
+            "workspace_id",
+            unique=True,
+            postgresql_where=text("fork_snapshot"),
+        ),
         # Also serves as the index for "files of a workspace".
         UniqueConstraint("workspace_id", "file_name"),
         CheckConstraint("size_bytes >= 0", name="workspace_files_size_bytes_check"),

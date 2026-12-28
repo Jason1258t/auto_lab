@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from autolab.db.models.enums import TaskStatus, TaskStepStatus
+from autolab.services.research import Origin
 
 
 class ResourceIn(BaseModel):
@@ -36,6 +37,8 @@ class InputPreviewOut(BaseModel):
 
 
 class TaskIn(BaseModel):
+    based_on_publication_id: int | None = Field(default=None, ge=1)
+    origin: Origin | None = None
     pipeline_version_id: int | None = Field(default=None, ge=1)
     resource_ids: list[int] = Field(default_factory=list, max_length=12)
     title: str = Field(min_length=1, max_length=300)
@@ -100,7 +103,14 @@ class PlanStepOut(BaseModel):
     kind: str
 
 
+class OriginOut(BaseModel):
+    source: str | None
+    revision: int | None
+    sha256: str
+
+
 class TaskDetailOut(TaskOut):
+    origin: OriginOut | None = None
     allowed_actions: list[str]
     blocked_actions: dict[str, str]
     work_revision: int | None
