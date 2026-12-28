@@ -6,8 +6,9 @@ to check a new version, and to write feedback. Words and rules:
 
 ## Before you start
 
-- The app runs: on the test server `http://home-server:8000` (see
-  `DEPLOY.md`), or locally `http://localhost:5173` (see `DEVELOPMENT.md`;
+- On Tailscale, [open the test server](http://home-server:8000) and check
+  the redirect to HTTPS on port 10443 before signing in (see
+  [deployment](../DEPLOY.md)). Or use `http://localhost:5173` (see `DEVELOPMENT.md`;
   a real run needs JetStream, Control, a registered worker and a reachable model).
 - You are an admin, and at least one model is **available**
   (Admin → Models). Example for Ollama: `qwen2.5:3b`.

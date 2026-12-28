@@ -1,6 +1,9 @@
 # Image audit · 2026-12-21
 
-## What runs on home-server
+## What ran on home-server on 21 December
+
+See [runtime](RUNTIME.md) for the current deployment. The counts below
+apply only to the listed images.
 
 Read-only check over Tailscale. The API root returned HTTP 200. All five
 containers were running with zero recorded restarts. Mongo reported healthy.

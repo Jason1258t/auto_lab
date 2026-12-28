@@ -1,7 +1,9 @@
 # Deploy (test server)
 
 Server: `master@home-server` (Ubuntu, GTX 1650 4 GB). Login with an SSH
-key only. Files: `compose.server.yaml`.
+key only. On the existing server use `~/.config/autolab/extension/compose`
+for all application updates. Running the base Compose file alone would
+drop the site settings, secret mounts and workspace tools.
 
 What runs where:
 
@@ -9,15 +11,43 @@ What runs where:
 |---|---|
 | PostgreSQL 16 | existing container `postgres` (`/opt/postgres`), database `autolab`, role `autolab_app` |
 | Ollama | on the host (systemd), port 11434 |
-| api, control, worker, NATS JetStream, MongoDB, SearxNG | `~/autolab`, `docker compose -f compose.server.yaml` |
+| api, control, worker, NATS JetStream, MongoDB, SearxNG, cloud | `~/autolab` with gateway, cloud and site overlays |
+| OpenBao and the KVM guest | Separate Compose projects in `~/.config/autolab/extension` |
+| HTTPS, redirect, certificate and token renewal | systemd user services with lingering enabled |
 
-Open **`http://home-server:8000`** in a browser: the API also serves the
-web app (built into the image), so the app and the API share one address.
-API docs: `http://home-server:8000/docs`. Use Tailscale. The host used to be
-called `test1a` on the LAN. Port 8000 binds to all host interfaces.
-Check firewall rules separately. The app still uses HTTP.
+On Tailscale, [open the app](http://home-server:8000). Bookmark the final
+`https://home-server.<tailnet>.ts.net:10443` address. The API docs are at
+`/docs` on the same origin. Port 8000 redirects GET and HEAD and rejects
+other methods. API clients must use HTTPS directly. Only the local TLS
+proxy forwards to `127.0.0.1:18087`. Both public listeners bind to the
+Tailscale addresses. Check the user service instances after an IP change.
 
-## First time
+## Live extensions
+
+The private operator directory contains the site configuration and a
+README for recovery. Keep it and `.env.cloud` outside version control.
+The wrapper combines `compose.server.yaml`, `compose.gateways.yaml`,
+`compose.cloud.yaml`, `cloud.yaml` and `site.yaml` in this order.
+
+- OpenBao uses private TLS and single-node Raft. The API has a writer,
+  Control has a reader and the backup job has a separate token.
+  The local static seal key permits automatic restart. A host compromise
+  can expose both data and key. Keep separate recovery material off host.
+  Check token renewal every six hours and daily Raft snapshots under
+  `~/autolab-backups/bao` (14 days). Back up the database, files and
+  secret store together before upgrades. Copy backups off host.
+- The [supervisor](docs/CLOUD.md) uses a restricted SQL role and the
+  guest engine socket. Never substitute the main server Docker socket.
+  Approved images live on a read-only guest disk. Runtime changes are
+  temporary. Preserve pinned image IDs when replacing the disk.
+- After a base image change, refresh the site's combined public and
+  private CA bundle from the new API image. Check the Python path in
+  `site.yaml` and build the supervisor from the same revision as the API.
+  The private `build-release` script builds tagged candidates from
+  `git archive`. This keeps files readable by the non-root image users
+  even when the checkout has mode 0600 files. It does not activate images.
+
+## First time on a separate server
 
 1. Database role (once). The password is generated on the server and
    only written into `~/autolab/.env`:
@@ -36,13 +66,11 @@ Check firewall rules separately. The app still uses HTTP.
    MONGO_URL=mongodb://mongo:27017
    SEARXNG_URL=http://searxng:8080
    SEARXNG_SECRET=<random>
-   # Plain HTTP on the home network: without this the browser drops the
-   # refresh cookie and you are logged out after 15 minutes or a reload.
-   # Remove it when HTTPS exists.
-   COOKIE_SECURE=false
+   COOKIE_SECURE=true
    ```
    No `CORS_ORIGINS` needed: the app comes from the same address as the
-   API.
+   API. Set up a trusted HTTPS proxy first. Override the base port
+   binding to listen on loopback and trust only your proxy for forwarded headers.
 4. [Provision the registration token](docs/DISPATCH.md#configure-and-inspect-a-pool)
    and set the absolute `WORKER_TOKENS_DIR` path. Run
    `mkdir -p data && docker compose -f compose.server.yaml up -d --build`
@@ -113,19 +141,29 @@ before applying migrations. Do not mix worker versions.
 
 ```bash
 cd ~/autolab && git pull --ff-only
-docker compose -f compose.server.yaml build api
-docker compose -f compose.server.yaml stop api worker control
-docker compose -f compose.server.yaml up -d --no-build   # migrations run first
+X="$HOME/.config/autolab/extension"
+site="$X/compose"
+"$X/build-release"
+# Set tag to the printed candidate tag. Keep the current tag for rollback.
+docker tag autolab:latest "autolab:before-${tag:?set the candidate tag}"
+cp "$X/cloud.yaml" "$X/cloud.before-$tag"
+sed -i "s|image: autolab-cloud-host:.*|image: autolab-cloud-host:$tag|" "$X/cloud.yaml"
+"$site" config --quiet
+"$site" stop api worker control cloud
+docker tag "autolab:$tag" autolab:latest
+"$site" up -d --no-build   # migrations run first
 ```
 
 Check the commit, image IDs, migration and pipeline sync.
 
 ```bash
 git rev-parse HEAD origin/main
-docker compose -f compose.server.yaml ps -a
+~/.config/autolab/extension/compose ps -a
+docker exec autolab-bao bao status
+systemctl --user list-timers 'autolab-*'
 docker inspect -f '{{.Name}} {{.Image}}' autolab-api-1 autolab-control-1 autolab-worker-1
 docker exec postgres psql -U admin -d autolab -c 'SELECT version_num FROM alembic_version'
-curl -fsS http://127.0.0.1:8000/api/v1/pipelines
+curl -fsS http://127.0.0.1:18087/api/v1/pipelines
 ```
 
 For PR #87 expect revision 0019. Check that the library loads after
@@ -181,6 +219,6 @@ calls, and the step says "the model did not answer". To undo: delete
 ## Look around
 
 ```bash
-docker compose -f compose.server.yaml ps
-docker compose -f compose.server.yaml logs -f control worker
+~/.config/autolab/extension/compose ps
+~/.config/autolab/extension/compose logs -f control worker cloud
 ```
