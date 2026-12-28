@@ -101,6 +101,16 @@ its reader on control. Verify `docker compose -f compose.server.yaml exec api au
 and check the worker ID, pool and free memory. Use the same overlay on
 all subsequent updates if personal gateways are enabled.
 
+For 0021, check for active tasks and hosted containers before stopping
+writers. Save both image IDs, site settings and matched PostgreSQL,
+data, MongoDB and OpenBao backups. Verify their checksums. Apply 0021
+and start API, Control, worker and supervisor from the same source.
+Compare row counts and the served schema with the generated client.
+Check that a private article has no method and a public archive offers
+a fork. Old work inputs and resource texts start hidden. Use a disposable
+lab for writes. Downgrade loses origin links and sharing choices. Check
+[research reuse](docs/REPRODUCTION.md) before restoring a backup.
+
 For 0020, check that no tasks are running or queued. Save the current
 image IDs, site overlays, database, files and log store. Verify the
 OpenBao snapshot. Apply the migration before starting the new API.
