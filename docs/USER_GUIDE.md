@@ -81,6 +81,10 @@ creating a workspace to open this tab immediately.
 
 ## Account and connections
 
+On the test server, connect to Tailscale and [open the app](http://home-server:8000).
+Check that you have reached the HTTPS address on port 10443. Bookmark
+that address. Sign in again if you previously used the HTTP site.
+
 Open your avatar to rename your profile, manage **My API gateways**,
 sign out here or confirm **Sign out everywhere**. Configure keys and
 models on the account page. The app checks local key storage configuration
@@ -88,6 +92,14 @@ before showing key fields. This check cannot prove the vault is reachable
 or a provider accepts the key. Use **Settings → API gateways** to link
 or unlink a workspace. In **Containers**, copy the setup request if the
 host or approved images are missing.
+
+To try a tool on the test server, open your own workspace and go to
+**Settings → Containers → New container**. Choose MCP context and the
+prepared **FastMCP notes** image. Give the resource a name and enter
+`notes` as the tool. Save, start, wait for **Running** and select **Test run**.
+The result should contain `From prepared FastMCP`. Stop it when done.
+For your own code, choose **Python 3.13** and see the [examples](CLOUD.md#tool-contracts).
+Keep keys out of code. Use [HTTPS MCP connections](EXTENSIONS.md) for remote services.
 
 ## Members and roles
 

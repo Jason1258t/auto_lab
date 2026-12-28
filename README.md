@@ -29,7 +29,7 @@ writing are examples. Agent steps are a future extension.
 - `DEVELOPMENT.md`: on your machine (Docker + uv + npm).
 - `docs/LOCAL_DEMO.md`: offline demo preparation, checked local startup,
   mock test fallback, and a map of the code.
-- `DEPLOY.md`: the test server (`http://home-server:8000`).
+- [Test server](DEPLOY.md) over Tailscale. [Open the HTTPS app via the redirect](http://home-server:8000).
 - `DEPLOY_PENDING.md`: merged changes not yet on the server.
 
 ## How it is built

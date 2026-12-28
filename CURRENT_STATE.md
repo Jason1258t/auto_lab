@@ -1,6 +1,45 @@
 # Current state
 
-Last updated 2026-12-27.
+Last updated 2026-12-28.
+
+## Personal keys and workspace tools on home-server · 28 December
+
+- Server checkout `986dded`, migration 0019. The app still runs the PR #87
+  release. [Deployment](DEPLOY.md) now uses the private site wrapper.
+  Keep the site overlays on upgrades. The old browser URL redirects to
+  Tailscale HTTPS on port 10443. The API listens on loopback behind the
+  proxy. Cookies are secure. The certificate timer runs daily.
+- OpenBao 2.7.4 runs with private TLS, persistent Raft and a local static
+  seal key. This is one host and one recovery operator. The initial root
+  token was revoked. Service token renewal runs every six hours. Daily
+  snapshots stay on the same host for 14 days. The store reopened after
+  restart. Checked separate writer and reader permissions, wrong binding
+  rejection and deletion. Over HTTPS a disposable account created,
+  rotated and erased a dummy provider key and registered and removed a
+  bearer-authenticated MCP resource. No paid provider request was made.
+- Control used a registered Cloudflare Docs MCP tool and returned two
+  results. The API reported both attempt and response times. On this host
+  Control uses IPv4 DNS answers because outbound IPv6 was unavailable.
+- The cloud supervisor has read-only access to the required deployment
+  rows and columns. It connects to a dedicated KVM guest. No application
+  container has the main Docker socket. All workspace owners can use
+  Python 3.13, Uppercase and FastMCP notes. See [tool limits](docs/CLOUD.md)
+  and the [deployment diagram](docs/RUNTIME.md). The VM shares its guest
+  kernel across workspaces. Its disk overlay is temporary.
+- The HTTPS API ran a prepared plugin, custom Python plugin, prepared
+  FastMCP context, Python MCP context and Python MCP search. All five
+  worked again after a supervisor restart. Verified calls from Control
+  and tested the key form, MCP form and two tool calls in Chromium.
+  Stopped and removed the test deployments, workspaces and accounts.
+  The worker was live and the queue was empty. Verified the 128 MiB
+  memory limit, CPU quota, process limit, loopback-only network and
+  disabled privilege escalation. Guest swap is absent.
+- During setup the server disk was slow. Cold FastMCP import exceeded
+  the call timeout. The supervisor now imports it at startup. Flush the
+  guest before saving a new disk and verify file contents after boot.
+- Next: test off-host recovery with matched backups and monitor disk
+  pressure and cold starts. Verify provider discovery and inference with
+  a real account key when the owner chooses a provider.
 
 ## Deployed worker broker, workspace tools and task UX · PR #87
 

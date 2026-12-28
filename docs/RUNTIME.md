@@ -3,16 +3,17 @@
 For the application and data-store boundaries, see the
 [C4 level 2 container diagram](C4_CONTAINERS.md).
 
-The first diagram shows the test server after PR #87 at migration 0019.
+The first diagram shows the test server at migration 0019 after enabling workspace tools.
 The source diagrams also show optional services. See [schema and decisions](../ARCHITECTURE.md),
 [image inventory](IMAGES.md) and [proposals](IMPROVEMENTS.md).
 
-## Deployment on home-server · 27 December 2026
+## Deployment on home-server · 28 December 2026
 
 ```mermaid
 flowchart LR
-  browser["Browser via Tailscale"] -->|HTTP 8000| api
+  browser["Browser via Tailscale"] -->|HTTPS 10443| proxy
   subgraph host["home-server (Ubuntu)"]
+    proxy["TLS proxy"] -->|loopback 18087| api
     subgraph compose["AutoLab Compose"]
       migrate["Alembic"] -->|must finish| api["FastAPI + React build"]
       migrate -->|must finish| control["Control"]
@@ -22,7 +23,13 @@ flowchart LR
       api -->|read logs| mongo["MongoDB 8.2"]
       control -->|write and delete logs| mongo
       control --> search["SearxNG"]
+      api <-->|Unix socket| cloud["Workspace supervisor"]
+      control <-->|Unix socket| cloud
     end
+    api -->|write and erase| bao["OpenBao / private TLS / Raft"]
+    control -->|read| bao
+    cloud -->|limited SELECT| pg
+    cloud -->|private socket| vm["KVM guest / dedicated Docker / offline tools"]
     api --> pg["PostgreSQL 16 / external network"]
     control --> pg
     control -->|host gateway| ollama["Ollama on host"]
@@ -30,16 +37,20 @@ flowchart LR
     control --> disk
   end
   search --> engines["Search engines"]
+  control --> external["Personal providers and HTTPS MCP"]
   worker --> pages["Untrusted source pages"]
 ```
 
 The worker has one read-only registration secret and the execution network.
-Control handles Ollama requests and default search. The optional OpenBao
-and workspace container services are disabled on this installation.
+Control handles Ollama requests and default search. It reads a personal key
+or MCP token when it needs to make the request. The API can replace or
+remove a key. The worker has no access to the store or the container host.
+Only the supervisor talks to the guest Docker engine. The reviewed images
+support Python, a prepared plugin and a prepared MCP context server.
 
-The previous LAN host was called test1a. Use [the app](http://home-server:8000)
-on Tailscale and `ssh master@home-server`. The current port mapping does
-not enforce tailnet-only access. See [deployment](../DEPLOY.md).
+Use [the redirect](http://home-server:8000) on Tailscale and
+`ssh master@home-server`. The proxy listens on the Tailscale addresses.
+Use HTTPS directly for API clients. See [deployment](../DEPLOY.md).
 
 The web build and Python code ship together. This keeps the API and
 client on one origin. It also makes a UI change rebuild the shared image.
