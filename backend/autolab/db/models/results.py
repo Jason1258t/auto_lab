@@ -31,6 +31,8 @@ class Work(Base):
     )
     created_at: Mapped[datetime] = created_at()
 
+    input_shared: Mapped[bool] = mapped_column(server_default=text("false"))
+
 
 class WorkRevision(Base):
     __tablename__ = "work_revisions"
@@ -158,4 +160,29 @@ class PublicationRating(Base):
     score: Mapped[int] = mapped_column(SmallInteger)
     __table_args__ = (
         CheckConstraint("score BETWEEN 1 AND 5", name="publication_ratings_score_check"),
+    )
+
+
+class TaskOrigin(Base):
+    """A removed source leaves the revision and result digest in place."""
+
+    __tablename__ = "task_origins"
+
+    task_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("tasks.id", ondelete="CASCADE"), primary_key=True
+    )
+    source_task_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("works.task_id", ondelete="SET NULL"), index=True
+    )
+    publication_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("publications.id", ondelete="SET NULL"), index=True
+    )
+    revision: Mapped[int]
+    sha256: Mapped[str] = mapped_column(Text)
+    __table_args__ = (
+        CheckConstraint("revision > 0", name="task_origins_revision_check"),
+        CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="task_origins_sha256_check"),
+        CheckConstraint(
+            "num_nonnulls(source_task_id, publication_id) <= 1", name="task_origins_check"
+        ),
     )

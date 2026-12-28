@@ -3,6 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query, status
+from pydantic import BaseModel, ConfigDict, Field
 
 from autolab.api.deps import CurrentPrincipal, DbSession, OptionalUser, SettingsDep
 from autolab.api.schemas.workspaces import (
@@ -15,6 +16,7 @@ from autolab.api.schemas.workspaces import (
 )
 from autolab.db.models import User, Workspace
 from autolab.services import members as members_service
+from autolab.services import research
 from autolab.services import workspaces as workspaces_service
 from autolab.services.permissions import WorkspaceAccess, load_access
 
@@ -201,3 +203,29 @@ async def list_activity(
     access = await load_access(db, workspace_id, principal.user)
     events = await workspaces_service.list_activity(db, access, limit, offset)
     return [ActivityEventOut.model_validate(e) for e in events]
+
+
+class ForkIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/{workspace_id}/fork", status_code=201)
+async def fork(
+    workspace_id: int,
+    body: ForkIn,
+    db: DbSession,
+    principal: CurrentPrincipal,
+    settings: SettingsDep,
+) -> WorkspaceOut:
+    copy = await research.fork(db, settings, workspace_id, principal.user, body.name)
+    return await one_out(db, copy, principal.user, [])
+
+
+@router.get("/{workspace_id}/snapshot")
+async def snapshot(
+    workspace_id: int, db: DbSession, principal: CurrentPrincipal, settings: SettingsDep
+) -> research.Snapshot | None:
+    return await research.snapshot(
+        db, settings, await load_access(db, workspace_id, principal.user)
+    )

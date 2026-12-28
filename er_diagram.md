@@ -24,6 +24,10 @@ covered by the line to `task_steps` (composite FK `(task_id, step_index)`).
 ```mermaid
 erDiagram
     users |o--o{ workspaces : "owns / created"
+    workspaces |o--o{ workspaces : "forked from"
+    tasks ||--o| task_origins : "records"
+    publications |o--o{ task_origins : "inspired"
+    works |o--o{ task_origins : "inspired"
     workspaces ||--o{ memberships : "has"
     users ||--o{ memberships : "is member"
     roles ||--o{ memberships : "grants"
@@ -110,6 +114,7 @@ erDiagram
         timestamptz created_at
     }
     workspaces {
+        bigint forked_from_id FK
         bigint id PK
         text name
         text description
@@ -130,6 +135,7 @@ erDiagram
         smallint role_id PK, FK
     }
     workspace_files {
+        boolean fork_snapshot
         bigint id PK
         bigint workspace_id FK "CASCADE"
         text original_name
@@ -319,6 +325,7 @@ erDiagram
         timestamptz created_at
     }
     works {
+        boolean input_shared
         bigint task_id PK, FK
         timestamptz created_at
     }
@@ -361,6 +368,13 @@ erDiagram
         text description
         bigint owner_id FK "SET NULL"
         timestamptz created_at
+    }
+    task_origins {
+        bigint task_id PK,FK
+        bigint source_task_id FK
+        bigint publication_id FK
+        integer revision
+        text sha256
     }
     publication_ratings {
         bigint publication_id PK,FK
@@ -422,6 +436,10 @@ erDiagram
     }
 
     users |o--o{ workspaces : "owns / created"
+    workspaces |o--o{ workspaces : "forked from"
+    tasks ||--o| task_origins : "records"
+    publications |o--o{ task_origins : "inspired"
+    works |o--o{ task_origins : "inspired"
     workspaces ||--o{ memberships : "has"
     users ||--o{ memberships : "is member"
     roles ||--o{ memberships : "grants"

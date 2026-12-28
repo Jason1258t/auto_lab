@@ -92,6 +92,7 @@ Table users {
 }
 
 Table workspaces {
+  forked_from_id bigint
   id bigint [pk, increment]
   name text [not null]
   description text
@@ -106,6 +107,7 @@ Table workspaces {
   }
 }
 
+Ref: workspaces.forked_from_id > workspaces.id [delete: set null]
 Ref: workspaces.created_by > users.id [delete: set null]
 Ref: workspaces.owner_id > users.id [delete: set null]
 
@@ -131,6 +133,7 @@ Ref: memberships.user_id > users.id [delete: cascade]
 Ref: memberships.role_id > roles.id [delete: restrict]
 
 Table workspace_files {
+  fork_snapshot boolean [not null, default: false]
   id bigint [pk, increment]
   workspace_id bigint [not null]
   original_name text [not null]
@@ -394,6 +397,7 @@ TableGroup results_and_evidence {
 }
 
 Table works {
+  input_shared boolean [not null, default: false]
   task_id bigint [pk]
   created_at timestamptz [not null, default: `now()`]
 }
@@ -472,6 +476,23 @@ Table publishers {
 }
 
 Ref: publishers.owner_id > users.id [delete: set null]
+
+Table task_origins {
+  task_id bigint [pk]
+  source_task_id bigint
+  publication_id bigint
+  revision integer [not null]
+  sha256 text [not null]
+
+  indexes {
+    source_task_id
+    publication_id
+  }
+}
+
+Ref: task_origins.task_id - tasks.id [delete: cascade]
+Ref: task_origins.source_task_id > works.task_id [delete: set null]
+Ref: task_origins.publication_id > publications.id [delete: set null]
 
 Table publication_ratings {
   publication_id bigint [not null]

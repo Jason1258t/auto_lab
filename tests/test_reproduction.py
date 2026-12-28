@@ -78,7 +78,7 @@ async def test_reproduction_pins_method_revalidates_and_runs_only_on_request(cli
     target = await create(client, bob, "Verification")
     path = f"{W}/{target}"
     body = dict(
-        title="Repeat",
+        title=source.title,
         input=source.input,
         pipeline_id=v.pipeline_id,
         model_id=source.model_id,
@@ -192,3 +192,32 @@ async def test_missing_result_rolls_back_whole_fork(client, study, db):
     response = await client.post(url + "/fork", headers=headers, json={"name": "Incomplete"})
     assert response.status_code == 409
     assert (await client.get(W + "?scope=mine&q=Incomplete", headers=headers)).json() == []
+
+
+async def test_fork_can_still_reproduce_after_original_deletion(client, lab, db):  # noqa: F811
+    ann, bob, task = lab["ann"], lab["bob"], lab["task"]
+    assert (await review(client, task, bob, result="accepted")).is_success
+    path = f"{W}/{lab['ws']}"
+    assert (await client.post(path + "/make-public", headers=ann.headers)).is_success
+    share = f"{API}/tasks/{task}/share-input"
+    assert (
+        await client.put(share, headers=ann.headers, json={"revision": 1, "shared": True})
+    ).is_success
+    fork = await client.post(path + "/fork", headers=bob.headers, json={"name": "My copy"})
+    copy = f"{W}/{fork.json()['id']}"
+    model = (await db.get(Task, task)).model_id
+    assert (await client.delete(f"{API}/tasks/{task}", headers=ann.headers)).is_success
+    method = (await client.get(copy + "/snapshot", headers=bob.headers)).json()["works"][0][
+        "method"
+    ]
+    assert method["input"] == "Why is the sky blue?"
+    body = {
+        key: method[key]
+        for key in ("title", "input", "origin", "pipeline_id", "pipeline_version_id")
+    }
+    response = await client.post(
+        copy + "/tasks", headers=bob.headers, json={**body, "model_id": model, "provider_id": 1}
+    )
+    assert response.status_code == 201
+    detail = (await client.get(f"{API}/tasks/{response.json()['id']}", headers=bob.headers)).json()
+    assert detail["origin"] == {**method["origin"], "source": None}

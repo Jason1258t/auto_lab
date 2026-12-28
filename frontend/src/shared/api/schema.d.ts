@@ -572,6 +572,23 @@ export interface paths {
         patch: operations["update_me_api_v1_me_patch"];
         trace?: never;
     };
+    "/api/v1/methods/{source}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Method */
+        get: operations["method_api_v1_methods__source__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models": {
         parameters: {
             query?: never;
@@ -795,6 +812,23 @@ export interface paths {
         put?: never;
         /** Add Review */
         post: operations["add_review_api_v1_tasks__task_id__reviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/share-input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Share Input */
+        put: operations["share_input_api_v1_tasks__task_id__share_input_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1045,6 +1079,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/fork": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fork */
+        post: operations["fork_api_v1_workspaces__workspace_id__fork_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/leave": {
         parameters: {
             query?: never;
@@ -1196,6 +1247,23 @@ export interface paths {
         post?: never;
         /** Remove Resource */
         delete: operations["remove_resource_api_v1_workspaces__workspace_id__resources__resource_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Snapshot */
+        get: operations["snapshot_api_v1_workspaces__workspace_id__snapshot_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1397,6 +1465,22 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** Citation */
+        Citation: {
+            /**
+             * Accessed At
+             * Format: date-time
+             */
+            accessed_at: string;
+            /** Kind */
+            kind: string;
+            /** Location */
+            location: string;
+            /** Quotes */
+            quotes: components["schemas"]["Evidence"][];
+            /** Title */
+            title: string;
+        };
         /** CloudOverview */
         CloudOverview: {
             /** Deployments */
@@ -1471,6 +1555,15 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** Evidence */
+        Evidence: {
+            /** Claim */
+            claim: string;
+            /** Placement */
+            placement: string | null;
+            /** Quote */
+            quote: string;
+        };
         /** FileOut */
         FileOut: {
             /** Content Type */
@@ -1500,6 +1593,11 @@ export interface components {
          * @enum {string}
          */
         FinishReason: "stop" | "length" | "other";
+        /** ForkIn */
+        ForkIn: {
+            /** Name */
+            name: string;
+        };
         /** GatewayIn */
         GatewayIn: {
             /**
@@ -1726,6 +1824,36 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** Method */
+        Method: {
+            /** Input */
+            input: string | null;
+            /** Local Only */
+            local_only: boolean;
+            /** Model */
+            model: string | null;
+            origin: components["schemas"]["Origin"];
+            /** Pipeline Id */
+            pipeline_id: number;
+            /** Pipeline Name */
+            pipeline_name: string;
+            /** Pipeline Sha256 */
+            pipeline_sha256: string;
+            /** Pipeline Version Id */
+            pipeline_version_id: number;
+            /** Quote Count */
+            quote_count: number;
+            /** Resource Kinds */
+            resource_kinds: string[];
+            /** Source Count */
+            source_count: number;
+            /** Steps */
+            steps: string[];
+            /** Title */
+            title: string;
+            /** Version Name */
+            version_name: string;
+        };
         /** ModelIn */
         ModelIn: {
             /** Base Url */
@@ -1855,6 +1983,24 @@ export interface components {
             total: number;
             /** Workers */
             workers: components["schemas"]["WorkerReading"][];
+        };
+        /** Origin */
+        Origin: {
+            /** Revision */
+            revision: number;
+            /** Sha256 */
+            sha256: string;
+            /** Source */
+            source: string;
+        };
+        /** OriginOut */
+        OriginOut: {
+            /** Revision */
+            revision: number;
+            /** Sha256 */
+            sha256: string;
+            /** Source */
+            source: string | null;
         };
         /** PackageEdit */
         PackageEdit: {
@@ -2205,6 +2351,16 @@ export interface components {
              */
             text: string;
         };
+        /** SavedWork */
+        SavedWork: {
+            method: components["schemas"]["Method"];
+            /** Sources */
+            sources: components["schemas"]["Citation"][];
+            /** Summary */
+            summary: string | null;
+            /** Text */
+            text: string;
+        };
         /** ServerIn */
         ServerIn: {
             /** Endpoint */
@@ -2236,6 +2392,13 @@ export interface components {
             /** Tool */
             tool: string;
         };
+        /** Sharing */
+        Sharing: {
+            /** Revision */
+            revision: number;
+            /** Shared */
+            shared: boolean;
+        };
         /** SignupIn */
         SignupIn: {
             /** Display Name */
@@ -2249,6 +2412,13 @@ export interface components {
             password: string;
             /** Username */
             username: string;
+        };
+        /** Snapshot */
+        Snapshot: {
+            /** Name */
+            name: string;
+            /** Works */
+            works: components["schemas"]["SavedWork"][];
         };
         /** SourceOut */
         SourceOut: {
@@ -2311,6 +2481,7 @@ export interface components {
             model_id: number;
             /** Model Name */
             model_name?: string | null;
+            origin?: components["schemas"]["OriginOut"] | null;
             /** Pipeline Name */
             pipeline_name: string;
             /** Pipeline Version */
@@ -2351,6 +2522,7 @@ export interface components {
             input: string;
             /** Model Id */
             model_id: number;
+            origin?: components["schemas"]["Origin"] | null;
             /** Pipeline Id */
             pipeline_id: number;
             /** Pipeline Version Id */
@@ -2600,6 +2772,8 @@ export interface components {
             created_at: string;
             /** Description */
             description: string | null;
+            /** Forked From Id */
+            forked_from_id?: number | null;
             /** Id */
             id: number;
             /**
@@ -3876,6 +4050,37 @@ export interface operations {
             };
         };
     };
+    method_api_v1_methods__source__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Method"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_models_api_v1_models_get: {
         parameters: {
             query?: {
@@ -4416,6 +4621,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReviewOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    share_input_api_v1_tasks__task_id__share_input_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Sharing"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -5082,6 +5320,41 @@ export interface operations {
             };
         };
     };
+    fork_api_v1_workspaces__workspace_id__fork_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     leave_api_v1_workspaces__workspace_id__leave_post: {
         parameters: {
             query?: never;
@@ -5340,6 +5613,7 @@ export interface operations {
             query?: {
                 pipeline_version_id?: number | null;
                 draft_id?: number | null;
+                source?: string | null;
             };
             header?: never;
             path: {
@@ -5454,6 +5728,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    snapshot_api_v1_workspaces__workspace_id__snapshot_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Snapshot"] | null;
+                };
             };
             /** @description Validation Error */
             422: {

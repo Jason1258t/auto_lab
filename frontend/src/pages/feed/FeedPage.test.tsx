@@ -209,3 +209,46 @@ test('a reader can change and remove one rating', async () => {
   await user.click(screen.getByRole('button', { name: 'Remove rating' }))
   expect(await screen.findByText('No ratings yet')).toBeVisible()
 })
+
+const METHOD = {
+  title: DETAIL.title, input: null, model: 'Demo model', pipeline_name: 'research', pipeline_id: 1,
+  pipeline_version_id: 1, version_name: '1.0.0', pipeline_sha256: 'a'.repeat(64),
+  origin: { source: 'publication:3', revision: 1, sha256: 'b'.repeat(64) },
+  resource_kinds: [], steps: ['search'], quote_count: 2, source_count: 1, local_only: false,
+}
+
+test('a guest sees the method, fingerprints and prompt policy before signing in', async () => {
+  server.use(
+    http.get(API + '/publications/3', () => HttpResponse.json(DETAIL)),
+    http.get(API + '/methods/:source', () => HttpResponse.json(METHOD)),
+  )
+  renderApp('/publications/3')
+  await userEvent.click(await screen.findByRole('button', { name: 'Method and reproduction' }))
+  expect(await screen.findByText('a'.repeat(64))).toBeVisible()
+  expect(screen.getByText('b'.repeat(64))).toBeVisible()
+  expect(screen.getByText(/Original input is private/)).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Log in to reproduce' })).toHaveAttribute('href', '/login')
+})
+
+test('an owner previews the exact text before sharing it', async () => {
+  let shared = false
+  server.use(
+    ...doneTask(),
+    http.get(API + '/methods/:source', () => HttpResponse.json({
+      ...METHOD, origin: { ...METHOD.origin, source: 'work:11' }, input: shared ? DONE.input : null,
+    })),
+    http.put(API + '/tasks/11/share-input', async ({ request }) => {
+      expect(await request.json()).toEqual({ revision: 1, shared: true })
+      shared = true
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  renderApp('/tasks/11')
+  await userEvent.click(await screen.findByRole('button', { name: 'Method and reproduction' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Review input for sharing' }))
+  const dialog = await screen.findByRole('alertdialog')
+  expect(within(dialog).getByText(DONE.input)).toBeVisible()
+  expect(shared).toBe(false)
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Share input' }))
+  expect(await screen.findByRole('button', { name: 'Stop sharing input' })).toBeVisible()
+})

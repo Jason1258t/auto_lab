@@ -39,6 +39,9 @@ class Workspace(Base):
     owner_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
+    forked_from_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("workspaces.id", ondelete="SET NULL"), index=True
+    )
     # Public once, public forever: a DB trigger blocks public -> private.
     visibility: Mapped[WorkspaceVisibility] = mapped_column(
         pg_enum(WorkspaceVisibility, "workspace_visibility"),

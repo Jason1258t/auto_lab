@@ -24,6 +24,7 @@ from autolab.db.models import (
     Pipeline,
     PipelineVersion,
     Task,
+    TaskOrigin,
     TaskStep,
     User,
 )
@@ -201,11 +202,14 @@ async def preview_inputs(
     settings: Settings,
     expected: int | None = None,
     draft_id: int | None = None,
+    pinned: PipelineVersion | None = None,
 ) -> tuple[PipelineFile, dict[str, list[int]]]:
     """Read only. Show compatible choices without running steps or calling tools."""
     require_task_editor(access)
     require_not_archived(access)
-    if draft_id is None:
+    if pinned is not None:
+        version = pinned
+    elif draft_id is None:
         version = await _newest_version(db, pipeline_id, expected)
     else:
         version = await db.scalar(
@@ -275,14 +279,16 @@ async def create_task(
     settings: Settings,
     resource_ids: list[int] | None = None,
     expected: int | None = None,
+    pinned: PipelineVersion | None = None,
+    origin: TaskOrigin | None = None,
 ) -> TaskView:
-    """New tasks use the newest pipeline version. Reviewer = the creator
+    """Only reproduction drafts keep an earlier version. Reviewer = the creator
     unless another one is given."""
     access = await lock_workspace(db, access)
     require_task_editor(access)
     user = access.user
     assert user is not None  # require_task_editor needs a logged-in user
-    version = await _newest_version(db, pipeline_id, expected)
+    version = pinned or await _newest_version(db, pipeline_id, expected)
     await check_model(db, model_id, access.workspace.id, provider_id)
     if not reviewer_given:
         reviewer_id = user.id
@@ -298,6 +304,10 @@ async def create_task(
         reviewer_id=reviewer_id,
     )
     db.add(task)
+    if origin is not None:
+        await db.flush()
+        origin.task_id = task.id
+        db.add(origin)
     definition = task_definition(version)
     if resource_ids or definition.inputs:
         await db.flush()

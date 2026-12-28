@@ -85,6 +85,7 @@ async def store_file(
     original_path: str | None,
     content_type: str | None,
     actor: User | None,
+    fork_snapshot: bool = False,
 ) -> WorkspaceFile:
     """Copy a file into the workspace folder and add its row. No access
     check here: the API checks before (add_file), the CLI is for admins."""
@@ -98,6 +99,7 @@ async def store_file(
             original_name=original_name,
             original_path=original_path,
             file_name=temp.name,
+            fork_snapshot=fork_snapshot,
             size_bytes=size,
             sha256=sha256,
             content_type=content_type,
