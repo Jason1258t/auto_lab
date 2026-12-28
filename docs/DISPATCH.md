@@ -1,7 +1,7 @@
 # Task delivery and personal gateways
 
 The [runtime](RUNTIME.md) and [container diagram](C4_CONTAINERS.md)
-describe the local source. Use migration 0019 and the [task contract](TASK_LIFECYCLE.md). See the [workspace cloud](EXTENSIONS.md#workspace-cloud)
+describe the local source. Use migration 0020 and the [task contract](TASK_LIFECYCLE.md). See the [workspace cloud](EXTENSIONS.md#workspace-cloud)
 for tool permissions and MCP token bindings.
 
 ## Decision and scope

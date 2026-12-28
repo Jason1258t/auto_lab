@@ -1,6 +1,6 @@
 # Workspaces, community and execution
 
-These instructions apply after migrations 0010 through 0019 and the
+These instructions apply after migrations 0010 through 0020 and the
 matching API, control, worker and frontend update. See [deployment checks](../DEPLOY.md).
 
 ## Workspace cloud
@@ -135,6 +135,13 @@ adapter and needs no MCP registration.
 | Community | Signed-in users of this installation | An author previews and publishes a revision. Only that author can withdraw it. |
 
 ## Community packages and stars
+
+Search by name, title or description and filter by type and author.
+Use **Link to this release** to share a specific version with another
+signed-in reader. **Make a private copy** starts your adaptation at v1.
+Publishing that copy keeps a link to the original release until withdrawal.
+An agent profile installs as a skill. Select a matching skill input before
+running a task. An agent profile cannot grant itself access to tools.
 
 Click the star to bookmark a package. Click it again to remove your star.
 Authors can star their own packages. The count is public to signed-in users.

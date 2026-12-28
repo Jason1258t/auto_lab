@@ -208,7 +208,8 @@ the API does not reveal that it exists.
 | Reviews | `GET /tasks/{id}/reviews`, `POST /tasks/{id}/reviews` requires `revision` |
 | Works | `GET /tasks/{id}/work` (summary, text, sources, quotes), `GET /workspaces/{id}/works` |
 | Publishers | `GET /publishers/mine`, `POST /publishers`, `GET /publishers/{id}` |
-| Publications | `GET /publications` (public feed), `GET /publications/{id}`, `POST /publications` |
+| Publications | `GET /publications` (q, publisher_id, evidence, sort), `GET /publications/{id}`, `POST /publications`, `PUT/DELETE /publications/{id}/rating` |
+| Library | `GET /library` and `GET /community` filter by q and kind. `GET /community/{release_id}` returns a specific release to a signed-in reader. |
 | Activity | `GET /workspaces/{id}/activity`, `GET /admin/activity` |
 | Files | `GET /workspaces/{id}/files`, `POST /workspaces/{id}/files` (multipart: `file`, optional `original_path`), `GET /workspaces/{id}/files/{file_id}/download`, `DELETE /workspaces/{id}/files/{file_id}` |
 | Catalog | `GET /models`, `GET /pipelines` (newest versions) |
@@ -340,6 +341,10 @@ Validate input bindings first, then test the worker and task form with fake tool
 
 15. Workspace cloud, MCP registrations and scoped plugin manifests (0016).
 16. Owner-managed Python and prepared Docker tools via the private cloud host (0017).
+
+17. Task revisions, evidence and operation times (0018–0019).
+18. Search before pagination, reader ratings, linked community copies
+    and instruction-only agent profiles (0020).
 
 ## Open questions
 

@@ -2,8 +2,7 @@
 
 Changes merged into `main` but not yet on the test server. Whoever has
 server access deploys (the agent, when it has access). How: `DEPLOY.md`,
-"Update" (`git pull` + `docker compose -f compose.server.yaml up -d
---build`; migrations run first, pipeline files sync at Control startup).
+"Update". Use the site wrapper on home-server and keep its overlays.
 
 After a deploy: check the items below, then empty the list (keep the
 header) and write the date in `CURRENT_STATE.md`.
@@ -17,6 +16,7 @@ Migration 0019 is current. The live browser checks included
 
 | PR | What | Check after deploy |
 |---|---|---|
+| Open research | 0020, ratings and linked agent profiles | Check quoted evidence, archives, rating order and community releases |
 
 ## Needs sudo (the author runs it)
 

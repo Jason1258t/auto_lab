@@ -66,7 +66,7 @@ uv run autolab workers                         # telemetry and provider limits
 uv run autolab queues --watch                  # load and task events
 ```
 
-Use migration 0019 and matching processes. See [task lifecycle](docs/TASK_LIFECYCLE.md).
+Use migration 0020 and matching processes. See [task lifecycle](docs/TASK_LIFECYCLE.md).
 Generate web types with `cd frontend && npm run api:types` after API changes.
 Run `uv run pytest -q tests/test_reviews.py tests/test_worker.py tests/test_migrations.py`
 with a disposable TEST_DATABASE_URL and TEST_NATS_URL. Migration tests drop the test schema.

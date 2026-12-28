@@ -86,16 +86,28 @@ checks. There are no synthetic calls to test the connection.
 | 1 | People and access | `users`, `workspaces`, `roles`, `memberships`, `workspace_files` | done (workspace visibility added 2026-10-01) |
 | 2 | Model catalog | `model_providers`, `models`, `capabilities`, `model_capabilities` | done |
 | 3 | Tasks | `pipelines`, `pipeline_versions`, `tasks`, `task_steps`, `llm_calls`, `llm_responses`, `log_deletions`, `task_file_deletions` | 0019 |
-| 4 | Results and evidence | `works`, `work_revisions`, `work_sources`, `quotes`, `task_reviews`, `publishers`, `publications` | done |
+| 4 | Results and evidence | `works`, `work_revisions`, `work_sources`, `quotes`, `task_reviews`, `publishers`, `publications`, `publication_ratings` | 0020 |
 | 5 | Audit and logging | `activity_events` (system logs live in files) | done |
 | 6 | Auth | `password_credentials`, `user_identities`, `auth_providers`, `admins`, `sessions` | done |
 | 7 | Workspace resources | `workspace_resources`, `task_resources` | 0010 |
-| 8 | Sharing | `library_items`, `community_packages`, `community_releases`, `package_stars` | 0011–0012 |
+| 8 | Sharing | `library_items`, `community_packages`, `community_releases`, `package_stars` | 0020 |
 | 9 | Personal gateways | `account_gateways`, `workspace_gateways` | 0015 |
 | 10 | Workspace cloud | `workspace_mcp_servers`, plugin kind on `workspace_resources` | 0019 |
 | 11 | Workspace containers | `workspace_containers` | 0017 |
 
 ### Key design decisions
+
+- **Publication discovery.** PostgreSQL filters public metadata and the
+  latest published evidence before pagination. Markdown stays on disk.
+  The public read model omits the workspace and account identities.
+  Reader ratings use one row per publication and account. A score is
+  1 through 5. Removing either parent removes the rating. The publisher
+  owner cannot vote. Reader votes never change a review or task status.
+- **Adaptations.** Personal and community copies can reference a specific
+  source release. Withdrawal clears the reference with SET NULL. Copies
+  keep their own text. The link records attribution supplied by a user.
+  Agent profiles are instruction text installed as skills. They grant
+  no credentials, tools or execution privileges.
 
 - **Package identity.** One package per author, kind and original name.
   Public title and description are editable. Each release belongs to one

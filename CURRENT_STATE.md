@@ -2,6 +2,28 @@
 
 Last updated 2026-12-28.
 
+## Open research and community · migration 0020
+
+- Tests first in `tests/test_open_research.py`. Engine and worker imports
+  stayed separate from publication services. The first run exposed four
+  missing API contracts. The catalog also showed profiles that the
+  personal library could not save.
+- Search now runs before pagination in the feed, publisher pages,
+  workspace lists, works and both libraries. Public archives use the
+  existing free scope. Guests can read accepted work and sign in to take
+  a lab. A reader can replace or remove a rating. Ranking uses average,
+  vote count and publication date. Evidence search excludes older revisions.
+- Community supports exact release links, private adaptations with
+  attribution and agent profiles installed as skills. Public workspaces,
+  publications and signed-in packages keep separate access rules.
+- Compared SQL snapshot and diagrams with migrated PostgreSQL. Chromium
+  checked 55 local sample articles, archive reading, a quote match beyond
+  the first page, sign-in, rating changes and agent publication. 145
+  frontend tests passed. See DEPLOY_PENDING.md for live status.
+- Next measure query time with a larger evidence corpus. Consider full
+  article text indexing and a moderation policy for package reports.
+  A reader rating measures opinion. It does not verify a claim.
+
 ## Personal keys and workspace tools on home-server · 28 December
 
 - Server checkout `986dded`, migration 0019. The app still runs the PR #87
