@@ -50,7 +50,7 @@ def _event(db: AsyncSession, action: str, actor: User, workspace: Workspace) -> 
 
 
 async def list_workspaces(
-    db: AsyncSession, user: User | None, scope: Scope, limit: int, offset: int
+    db: AsyncSession, user: User | None, scope: Scope, limit: int, offset: int, q: str = ""
 ) -> list[Workspace]:
     """mine: owned or member of. public: all public ones. free: public,
     archived, without owner (anyone can take them)."""
@@ -67,6 +67,11 @@ async def list_workspaces(
             Workspace.visibility == WorkspaceVisibility.PUBLIC,
             Workspace.archived_at.is_not(None),
             Workspace.owner_id.is_(None),
+        )
+    if term := q.strip():
+        query = query.where(
+            Workspace.name.icontains(term, autoescape=True)
+            | Workspace.description.icontains(term, autoescape=True)
         )
     query = query.order_by(Workspace.created_at.desc(), Workspace.id.desc())
     return list(await db.scalars(query.limit(limit).offset(offset)))

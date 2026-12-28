@@ -1,7 +1,7 @@
 -- AutoLab database schema (PostgreSQL 14+).
 -- Snapshot for the course and the ER diagram. The source of truth for the
 -- DDL is the Alembic migrations (migrations/versions/). This file matches
--- migrations 0001-0019 (see scripts/db-demo.sh). After
+-- migrations 0001-0020 (see scripts/db-demo.sh). After
 -- each new migration, update it and check it the same way.
 -- Design notes and reasons: drafts/schema_design.md and drafts/.
 --
@@ -467,6 +467,20 @@ CREATE TABLE publications (
     description  text,
     published_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE publication_ratings (
+    publication_id bigint NOT NULL REFERENCES publications (id) ON DELETE CASCADE,
+    user_id bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    score smallint NOT NULL CHECK (score BETWEEN 1 AND 5),
+    PRIMARY KEY (publication_id, user_id)
+);
+CREATE INDEX publication_ratings_user_id_idx ON publication_ratings (user_id);
+ALTER TABLE library_items ADD COLUMN source_release_id bigint
+    REFERENCES community_releases (id) ON DELETE SET NULL;
+ALTER TABLE community_releases ADD COLUMN source_release_id bigint
+    REFERENCES community_releases (id) ON DELETE SET NULL;
+CREATE INDEX library_items_source_release_id_idx ON library_items (source_release_id);
+CREATE INDEX community_releases_source_release_id_idx ON community_releases (source_release_id);
 
 -- =====================================================================
 -- Group 5: Audit and logging

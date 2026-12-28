@@ -22,6 +22,7 @@ from autolab.db.models.files import WorkspaceFile
 from autolab.db.models.people import Membership, Role, User, Workspace
 from autolab.db.models.results import (
     Publication,
+    PublicationRating,
     Publisher,
     Quote,
     TaskReview,
@@ -59,6 +60,7 @@ __all__ = [
     "Pipeline",
     "PipelineVersion",
     "Publication",
+    "PublicationRating",
     "Publisher",
     "Quote",
     "Role",

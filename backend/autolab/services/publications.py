@@ -7,11 +7,22 @@ a publisher they own. A work is published once (publications.work_id is
 unique). Publications are public.
 """
 
-from sqlalchemy import select
+from sqlalchemy import delete, desc, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from autolab.db.models import Publication, Publisher, Task, User, Work
+from autolab.db.models import (
+    Publication,
+    PublicationRating,
+    Publisher,
+    Quote,
+    Task,
+    User,
+    Work,
+    WorkRevision,
+    WorkSource,
+)
 from autolab.db.models.enums import TaskStatus
 from autolab.errors import AppError
 from autolab.services import activity
@@ -114,28 +125,116 @@ async def publish(
     return publication
 
 
+def publication_query(q: str = "", evidence: bool = False):
+    # Ratings and quotes have different cardinalities. Count them separately.
+    ratings = (
+        select(
+            PublicationRating.publication_id,
+            func.count().label("votes"),
+            func.avg(PublicationRating.score).label("average"),
+        )
+        .group_by(PublicationRating.publication_id)
+        .subquery()
+    )
+    latest = (
+        select(func.max(WorkRevision.revision))
+        .where(WorkRevision.task_id == WorkSource.work_id)
+        .correlate(WorkSource)
+        .scalar_subquery()
+    )
+    term = q.strip()
+    fields = [WorkSource.work_id, func.count().label("quotes")]
+    if term:
+        fields.append(
+            func.bool_or(
+                WorkSource.title.icontains(term, autoescape=True)
+                | Quote.claim.icontains(term, autoescape=True)
+                | Quote.quote.icontains(term, autoescape=True)
+            ).label("matches")
+        )
+    sources = (
+        select(*fields)
+        .join(Quote, Quote.work_source_id == WorkSource.id)
+        .where(WorkSource.revision == latest)
+        .group_by(WorkSource.work_id)
+        .subquery()
+    )
+    query = (
+        select(
+            Publication,
+            Publisher,
+            func.coalesce(ratings.c.votes, 0).label("rating_count"),
+            ratings.c.average.label("rating_average"),
+            func.coalesce(sources.c.quotes, 0).label("quote_count"),
+        )
+        .join(Publisher, Publisher.id == Publication.publisher_id)
+        .outerjoin(ratings, ratings.c.publication_id == Publication.id)
+        .outerjoin(sources, sources.c.work_id == Publication.work_id)
+    )
+    if evidence:
+        query = query.where(sources.c.quotes > 0)
+    if term:
+        query = query.where(
+            Publication.title.icontains(term, autoescape=True)
+            | Publication.description.icontains(term, autoescape=True)
+            | Publisher.name.icontains(term, autoescape=True)
+            | sources.c.matches
+        )
+    return query
+
+
 async def list_publications(
-    db: AsyncSession, publisher_id: int | None, limit: int, offset: int
-) -> list[tuple[Publication, Publisher]]:
-    """The public feed, newest first (index on (publisher_id, published_at))."""
-    query = select(Publication, Publisher).join(Publisher, Publisher.id == Publication.publisher_id)
+    db: AsyncSession,
+    publisher_id: int | None,
+    limit: int,
+    offset: int,
+    *,
+    q: str,
+    evidence: bool,
+    sort: str,
+):
+    query = publication_query(q, evidence)
     if publisher_id is not None:
         query = query.where(Publication.publisher_id == publisher_id)
+    if sort == "rating":
+        query = query.order_by(desc("rating_average").nulls_last(), desc("rating_count"))
     query = query.order_by(Publication.published_at.desc(), Publication.id.desc())
-    return [(p, pub) for p, pub in await db.execute(query.limit(limit).offset(offset))]
+    return (await db.execute(query.limit(limit).offset(offset))).all()
 
 
-async def get_publication(db: AsyncSession, publication_id: int) -> tuple[Publication, Publisher]:
+async def get_publication(db: AsyncSession, publication_id: int):
+    row = (await db.execute(publication_query().where(Publication.id == publication_id))).first()
+    if row is None:
+        raise publication_not_found(publication_id)
+    return row
+
+
+async def rate(db: AsyncSession, publication_id: int, user: User, score: int | None) -> None:
     row = (
         await db.execute(
-            select(Publication, Publisher)
+            select(Publication.id, Publisher.owner_id)
             .join(Publisher, Publisher.id == Publication.publisher_id)
             .where(Publication.id == publication_id)
+            .with_for_update(read=True, of=Publication)
         )
     ).first()
     if row is None:
         raise publication_not_found(publication_id)
-    return row[0], row[1]
+    if score is None:
+        await db.execute(
+            delete(PublicationRating).filter_by(publication_id=publication_id, user_id=user.id)
+        )
+    else:
+        if row.owner_id == user.id:
+            raise forbidden("You cannot rate your own publication")
+        await db.execute(
+            insert(PublicationRating)
+            .values(publication_id=publication_id, user_id=user.id, score=score)
+            .on_conflict_do_update(
+                index_elements=["publication_id", "user_id"], set_={"score": score}
+            )
+        )
+    await db.commit()
 
 
 async def delete_publication(db: AsyncSession, publication_id: int) -> None:

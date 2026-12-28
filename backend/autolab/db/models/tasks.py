@@ -265,6 +265,9 @@ class LibraryItem(Base):
     version: Mapped[int]
     content: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = created_at()
+    source_release_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("community_releases.id", ondelete="SET NULL"), index=True
+    )
 
     __table_args__ = (
         UniqueConstraint("owner_id", "kind", "name", "version"),
@@ -325,6 +328,9 @@ class CommunityRelease(Base):
     published_at: Mapped[datetime] = created_at()
     package_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("community_packages.id", ondelete="CASCADE")
+    )
+    source_release_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("community_releases.id", ondelete="SET NULL"), index=True
     )
 
     __table_args__ = (

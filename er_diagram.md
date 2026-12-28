@@ -42,6 +42,8 @@ erDiagram
     workspaces ||--o{ tasks : "holds"
     users ||--o{ library_items : "owns"
     users ||--o{ community_packages : "publishes"
+    community_releases |o--o{ library_items : "adapted into"
+    community_releases |o--o{ community_releases : "adapted into"
     community_packages ||--o{ community_releases : "versions"
     community_packages ||--o{ package_stars : "receives"
     users ||--o{ package_stars : "stars"
@@ -70,6 +72,8 @@ erDiagram
     tasks ||--o{ task_reviews : "is reviewed"
     users |o--o{ task_reviews : "writes"
     users |o--o{ publishers : "owns"
+    publications ||--o{ publication_ratings : "receives"
+    users ||--o{ publication_ratings : "rates"
     publishers ||--o{ publications : "signs"
     works ||--o| publications : "is published as"
 
@@ -196,6 +200,7 @@ erDiagram
         timestamptz created_at
     }
     library_items {
+        bigint source_release_id FK
         bigint id PK
         bigint owner_id FK
         text kind
@@ -213,6 +218,7 @@ erDiagram
         text description
     }
     community_releases {
+        bigint source_release_id FK
         bigint id PK
         bigint package_id FK
         integer version
@@ -356,6 +362,11 @@ erDiagram
         bigint owner_id FK "SET NULL"
         timestamptz created_at
     }
+    publication_ratings {
+        bigint publication_id PK,FK
+        bigint user_id PK,FK
+        smallint score
+    }
     publications {
         bigint id PK
         bigint work_id FK, UK "RESTRICT"
@@ -427,6 +438,8 @@ erDiagram
     workspaces ||--o{ tasks : "holds"
     users ||--o{ library_items : "owns"
     users ||--o{ community_packages : "publishes"
+    community_releases |o--o{ library_items : "adapted into"
+    community_releases |o--o{ community_releases : "adapted into"
     community_packages ||--o{ community_releases : "versions"
     community_packages ||--o{ package_stars : "receives"
     users ||--o{ package_stars : "stars"
@@ -454,6 +467,8 @@ erDiagram
     tasks ||--o{ task_reviews : "is reviewed"
     users |o--o{ task_reviews : "writes"
     users |o--o{ publishers : "owns"
+    publications ||--o{ publication_ratings : "receives"
+    users ||--o{ publication_ratings : "rates"
     publishers ||--o{ publications : "signs"
     works ||--o| publications : "is published as"
     users ||--o| password_credentials : "logs in with"
