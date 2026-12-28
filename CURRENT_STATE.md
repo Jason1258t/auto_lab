@@ -2,6 +2,38 @@
 
 Last updated 2026-12-28.
 
+## Open research deployed · PR #90
+
+- Deployed `d91a2bb` to home-server on 2026-12-28 at 18:39 UTC.
+  [PR checks](https://github.com/Jason1258t/auto_lab/actions/runs/52356691063)
+  and [main checks](https://github.com/Jason1258t/auto_lab/actions/runs/52357203042)
+  passed. Python had 281 passes and three skips. All 145 client tests passed.
+  The release tree matched `2e49311`. Migration 0020 is live.
+- API, Control and worker run image `e33d8cf8601b`. DNS failures interrupted
+  the first app build and the supervisor build. The app built on retry.
+  The supervisor uses `effaa39de1f4`, built from the installed supervisor
+  image and the new backend. Its Dockerfile, lockfile, engine and dependency
+  definitions were unchanged. Compared all backend Python files in both
+  images with Git. Kept the HTTPS, OpenBao and cloud overlays and the
+  server's local Mongo log rotation settings.
+- No active tasks or hosted deployments at cutover. Docker reported exit
+  137 after the stop timeout for the old API, worker and supervisor.
+  No OOM flag. The API logged a completed shutdown. Monitor disk latency
+  and intermittent network access. The new processes had zero restarts.
+  Worker `local` reported in pool `default`. The queue was empty.
+- Backup checksums passed in `~/autolab-backups/20261228-pr90/backup-183423`
+  for PostgreSQL, data, MongoDB, OpenBao and settings. The previous app
+  is tagged `autolab:20261228-before-pr90`. The previous supervisor is
+  `autolab-cloud-host:986dded-r1`. No restore or off-host copy was tested.
+  Counts stayed at 48 tasks, 31 work revisions, 15 publications, 152 quotes
+  and 16 community releases.
+- HTTPS checks read every article and matched the live API to generated
+  types. All 15 articles have quotes (26 total). Search by quote worked.
+  Found eight public labs including two archives. Chromium verified guest
+  search, the article view, archive navigation, the mobile quote filter and
+  the community sign-in requirement. Rating writes, profile publication
+  and adaptation tests used local data only. No live model calls.
+
 ## Open research and community · migration 0020
 
 - Tests first in `tests/test_open_research.py`. Engine and worker imports
@@ -19,7 +51,7 @@ Last updated 2026-12-28.
 - Compared SQL snapshot and diagrams with migrated PostgreSQL. Chromium
   checked 55 local sample articles, archive reading, a quote match beyond
   the first page, sign-in, rating changes and agent publication. 145
-  frontend tests passed. See DEPLOY_PENDING.md for live status.
+  frontend tests passed. See the release record above for live checks.
 - Next measure query time with a larger evidence corpus. Consider full
   article text indexing and a moderation policy for package reports.
   A reader rating measures opinion. It does not verify a claim.
