@@ -397,6 +397,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/comparisons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare */
+        get: operations["compare_api_v1_comparisons_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gateways": {
         parameters: {
             query?: never;
@@ -548,6 +565,23 @@ export interface paths {
         put?: never;
         /** Publish */
         post: operations["publish_api_v1_library__item_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lineage/{source}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Family */
+        get: operations["family_api_v1_lineage__source__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1417,6 +1451,26 @@ export interface components {
             /** Original Path */
             original_path?: string | null;
         };
+        /** Branch */
+        Branch: {
+            /** Archived */
+            archived: boolean;
+            /**
+             * Date
+             * Format: date-time
+             */
+            date: string;
+            /** Parent */
+            parent: string | null;
+            /** Publisher */
+            publisher: string | null;
+            /** Ref */
+            ref: string;
+            /** Relation */
+            relation: ("fork" | "article_fork" | "reproduction" | "follow_up") | null;
+            /** Title */
+            title: string;
+        };
         /**
          * CallLogOut
          * @description The full prompt and the model's answer (None while it runs, or if
@@ -1482,6 +1536,17 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** Change */
+        Change: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Left Line */
+            left_line: number;
+            /** Right Line */
+            right_line: number;
+        };
         /** Citation */
         Citation: {
             /**
@@ -1506,6 +1571,29 @@ export interface components {
             images: components["schemas"]["Image"][];
             /** Online */
             online: boolean;
+        };
+        /** Comparison */
+        Comparison: {
+            /** Added */
+            added: components["schemas"]["EvidenceLink"][];
+            /** Added Claims */
+            added_claims: string[];
+            /** Added Sources */
+            added_sources: string[];
+            /** Changes */
+            changes: components["schemas"]["Change"][];
+            left: components["schemas"]["Metrics"];
+            /** Removed */
+            removed: components["schemas"]["EvidenceLink"][];
+            /** Removed Claims */
+            removed_claims: string[];
+            /** Removed Sources */
+            removed_sources: string[];
+            /** Retained */
+            retained: number;
+            right: components["schemas"]["Metrics"];
+            /** Same Result */
+            same_result: boolean;
         };
         /** ContainerIn */
         ContainerIn: {
@@ -1576,6 +1664,17 @@ export interface components {
         Evidence: {
             /** Claim */
             claim: string;
+            /** Placement */
+            placement: string | null;
+            /** Quote */
+            quote: string;
+        };
+        /** EvidenceLink */
+        EvidenceLink: {
+            /** Claim */
+            claim: string;
+            /** Location */
+            location: string;
             /** Placement */
             placement: string | null;
             /** Quote */
@@ -1872,6 +1971,26 @@ export interface components {
             title: string;
             /** Version Name */
             version_name: string;
+        };
+        /** Metrics */
+        Metrics: {
+            /** Claims */
+            claims: number;
+            /** Quotes */
+            quotes: number;
+            /** Rating */
+            rating: number | null;
+            /** Ref */
+            ref: string;
+            /** Sources */
+            sources: number;
+            /** Title */
+            title: string;
+            /** Unsourced */
+            unsourced: number;
+            usage: components["schemas"]["Usage"] | null;
+            /** Votes */
+            votes: number;
         };
         /** ModelIn */
         ModelIn: {
@@ -2719,6 +2838,24 @@ export interface components {
              * @default bearer
              */
             token_type: string;
+        };
+        /** Tree */
+        Tree: {
+            /** Focus */
+            focus: string;
+            /** Nodes */
+            nodes: components["schemas"]["Branch"][];
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** Usage */
+        Usage: {
+            /** Estimated Cost */
+            estimated_cost: string | null;
+            /** Input Tokens */
+            input_tokens: number | null;
+            /** Output Tokens */
+            output_tokens: number | null;
         };
         /** UserOut */
         UserOut: {
@@ -3691,6 +3828,38 @@ export interface operations {
             };
         };
     };
+    compare_api_v1_comparisons_get: {
+        parameters: {
+            query: {
+                left: string;
+                right: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mine_api_v1_gateways_get: {
         parameters: {
             query?: never;
@@ -4056,6 +4225,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReleaseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    family_api_v1_lineage__source__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tree"];
                 };
             };
             /** @description Validation Error */

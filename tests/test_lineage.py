@@ -186,6 +186,9 @@ async def test_private_article_links_only_results_and_visible_publication_forks(
     assert data.status_code == 200
     for side in ["left", "right"]:
         assert data.json()[side]["usage"] is None
+    # The published Markdown can contain the task heading. Metadata must use the article title.
+    assert "Hidden task title" not in tree.text
+    assert data.json()["right"]["title"] == new.json()["title"]
     for body in (tree.text, data.text):
         assert not any(
             token in body
@@ -193,7 +196,6 @@ async def test_private_article_links_only_results_and_visible_publication_forks(
                 "New lab",
                 "workspace:",
                 "work:",
-                "Hidden task title",
                 "fake-model",
                 "pipeline",
                 "workspace_id",
@@ -234,3 +236,31 @@ async def test_archive_fork_tree_and_saved_original_survive_deletion(client, stu
     response = await compare(client, f"snapshot:{key}", f"work:{key}", bob)
     assert response.status_code == 200 and response.json()["same_result"]
     assert response.json()["left"]["usage"] is None
+
+
+async def test_tree_budget_and_missing_references(client, make_user, db, monkeypatch):
+    from autolab.db.models import Workspace
+    from autolab.services import lineage
+
+    owner = await make_user("treeowner")
+    root = await create(client, owner)
+    await client.post(f"{W}/{root}/make-public", headers=owner.headers)
+    monkeypatch.setattr(lineage, "MAX_NODES", 4)
+    for i in range(7):
+        db.add(
+            Workspace(
+                name=f"Child {i}",
+                owner_id=owner.id,
+                created_by=owner.id,
+                forked_from_id=root,
+                visibility="public",
+            )
+        )
+    await db.commit()
+    data = (await client.get(TREE + f"workspace:{root}")).json()
+    assert data["truncated"] and len(data["nodes"]) == 4
+    limited = (await client.get(TREE + data["nodes"][2]["ref"])).json()
+    assert limited["focus"] in {n["ref"] for n in limited["nodes"]}
+    assert (await client.get(TREE + "workspace:0")).status_code == 422
+    assert (await client.get(TREE + "task:1")).status_code == 422
+    assert (await compare(client, "workspace:1", "work:3")).status_code == 422

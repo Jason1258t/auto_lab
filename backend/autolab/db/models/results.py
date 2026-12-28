@@ -186,3 +186,15 @@ class TaskOrigin(Base):
             "num_nonnulls(source_task_id, publication_id) <= 1", name="task_origins_check"
         ),
     )
+
+
+class PublicationFork(Base):
+    """Only the edge disappears if either side is removed."""
+
+    __tablename__ = "publication_forks"
+    workspace_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    publication_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("publications.id", ondelete="CASCADE"), index=True
+    )
