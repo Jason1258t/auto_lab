@@ -1001,7 +1001,8 @@
        "context",
        "pipeline",
        "mcp_search",
-       "mcp_context"
+       "mcp_context",
+       "agent"
       ],
       "title": "Kind",
       "type": "string"
@@ -1011,6 +1012,19 @@
       "minLength": 1,
       "title": "Name",
       "type": "string"
+     },
+     "source_release_id": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "maximum": 9.223372036854776e+18,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Release Id"
      },
      "version": {
       "maximum": 2147483647.0,
@@ -1046,7 +1060,8 @@
        "context",
        "pipeline",
        "mcp_search",
-       "mcp_context"
+       "mcp_context",
+       "agent"
       ],
       "title": "Kind",
       "type": "string"
@@ -1056,6 +1071,19 @@
       "minLength": 1,
       "title": "Name",
       "type": "string"
+     },
+     "source_release_id": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "maximum": 9.223372036854776e+18,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Release Id"
      },
      "version": {
       "maximum": 2147483647.0,
@@ -2389,6 +2417,10 @@
    },
    "PublicationDetail": {
     "properties": {
+     "can_rate": {
+      "title": "Can Rate",
+      "type": "boolean"
+     },
      "description": {
       "anyOf": [
        {
@@ -2404,6 +2436,17 @@
       "title": "Id",
       "type": "integer"
      },
+     "my_rating": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "My Rating"
+     },
      "published_at": {
       "format": "date-time",
       "title": "Published At",
@@ -2411,6 +2454,25 @@
      },
      "publisher": {
       "$ref": "#/components/schemas/PublisherOut"
+     },
+     "quote_count": {
+      "title": "Quote Count",
+      "type": "integer"
+     },
+     "rating_average": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rating Average"
+     },
+     "rating_count": {
+      "title": "Rating Count",
+      "type": "integer"
      },
      "sources": {
       "items": {
@@ -2434,6 +2496,11 @@
      "description",
      "published_at",
      "publisher",
+     "rating_count",
+     "rating_average",
+     "quote_count",
+     "my_rating",
+     "can_rate",
      "text",
      "sources"
     ],
@@ -2502,6 +2569,25 @@
      "publisher": {
       "$ref": "#/components/schemas/PublisherOut"
      },
+     "quote_count": {
+      "title": "Quote Count",
+      "type": "integer"
+     },
+     "rating_average": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rating Average"
+     },
+     "rating_count": {
+      "title": "Rating Count",
+      "type": "integer"
+     },
      "title": {
       "title": "Title",
       "type": "string"
@@ -2512,7 +2598,10 @@
      "title",
      "description",
      "published_at",
-     "publisher"
+     "publisher",
+     "rating_count",
+     "rating_average",
+     "quote_count"
     ],
     "title": "PublicationOut",
     "type": "object"
@@ -2615,6 +2704,21 @@
     "title": "QuoteOut",
     "type": "object"
    },
+   "RatingIn": {
+    "properties": {
+     "score": {
+      "maximum": 5.0,
+      "minimum": 1.0,
+      "title": "Score",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "score"
+    ],
+    "title": "RatingIn",
+    "type": "object"
+   },
    "ReleaseOut": {
     "properties": {
      "author": {
@@ -2645,7 +2749,8 @@
        "context",
        "pipeline",
        "mcp_search",
-       "mcp_context"
+       "mcp_context",
+       "agent"
       ],
       "title": "Kind",
       "type": "string"
@@ -2663,6 +2768,19 @@
      "package_id": {
       "title": "Package Id",
       "type": "integer"
+     },
+     "source_release_id": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "maximum": 9.223372036854776e+18,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Release Id"
      },
      "star_count": {
       "title": "Star Count",
@@ -5275,6 +5393,41 @@
      },
      {
       "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 200,
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "kind",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "skill",
+          "context",
+          "pipeline",
+          "mcp_search",
+          "mcp_context",
+          "agent"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Kind"
+      }
+     },
+     {
+      "in": "query",
       "name": "author",
       "required": false,
       "schema": {
@@ -5509,6 +5662,51 @@
      }
     ],
     "summary": "Withdraw",
+    "tags": [
+     "library"
+    ]
+   },
+   "get": {
+    "operationId": "get_release_api_v1_community__release_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "release_id",
+      "required": true,
+      "schema": {
+       "title": "Release Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReleaseOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Release",
     "tags": [
      "library"
     ]
@@ -5957,6 +6155,41 @@
        ],
        "title": "Before"
       }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 200,
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "kind",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "skill",
+          "context",
+          "pipeline",
+          "mcp_search",
+          "mcp_context",
+          "agent"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Kind"
+      }
      }
     ],
     "responses": {
@@ -6279,6 +6512,41 @@
      },
      {
       "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 200,
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "evidence",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Evidence",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "default": "recent",
+       "enum": [
+        "recent",
+        "rating"
+       ],
+       "title": "Sort",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "limit",
       "required": false,
       "schema": {
@@ -6413,7 +6681,100 @@
       "description": "Validation Error"
      }
     },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
     "summary": "Get Publication",
+    "tags": [
+     "publications"
+    ]
+   }
+  },
+  "/api/v1/publications/{publication_id}/rating": {
+   "delete": {
+    "operationId": "remove_rating_api_v1_publications__publication_id__rating_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "publication_id",
+      "required": true,
+      "schema": {
+       "title": "Publication Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Remove Rating",
+    "tags": [
+     "publications"
+    ]
+   },
+   "put": {
+    "operationId": "rate_api_v1_publications__publication_id__rating_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "publication_id",
+      "required": true,
+      "schema": {
+       "title": "Publication Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RatingIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Rate",
     "tags": [
      "publications"
     ]
@@ -7032,6 +7393,17 @@
        "minimum": 0,
        "title": "Offset",
        "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 200,
+       "title": "Q",
+       "type": "string"
       }
      }
     ],
@@ -8967,6 +9339,17 @@
        "minimum": 0,
        "title": "Offset",
        "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 200,
+       "title": "Q",
+       "type": "string"
       }
      }
     ],

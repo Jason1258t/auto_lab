@@ -15,17 +15,17 @@ export const publicationKeys = {
 }
 
 /** The public feed, newest first; one publisher's only if given. */
-export function usePublications(publisherId: number | null = null) {
-  return usePagedList<Publication>(publicationKeys.feed(publisherId), (page) =>
+export function usePublications(publisherId: number | null = null, q = '', evidence = false, sort: 'rating' | 'recent' = 'recent') {
+  return usePagedList<Publication>([...publicationKeys.feed(publisherId), q, evidence, sort], (page) =>
     call(api.GET('/api/v1/publications', {
-      params: { query: { ...page, publisher_id: publisherId ?? undefined } },
+      params: { query: { ...page, q, evidence, sort, publisher_id: publisherId ?? undefined } },
     })),
   )
 }
 
-export function usePublication(id: number) {
+export function usePublication(id: number, userId?: number) {
   return useQuery({
-    queryKey: publicationKeys.one(id),
+    queryKey: [...publicationKeys.one(id), userId],
     queryFn: () =>
       call(api.GET('/api/v1/publications/{publication_id}', { params: { path: { publication_id: id } } })),
   })

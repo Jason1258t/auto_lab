@@ -14,7 +14,7 @@ static checks and creative writing.
 
 ## How people work
 
-1. Save a private pipeline, skill, context note or MCP tool description
+1. Save a private pipeline, skill, agent profile, context note or MCP tool description
    in **Library → Personal**. People can author YAML themselves.
 2. Share a copy with a workspace or publish a reviewed revision to the
    community. Neither action implies the other. The signed-in catalog
@@ -29,6 +29,14 @@ static checks and creative writing.
 4. Workers run versioned steps and record attempts, results and usage.
    Reviewers can accept work or request a revision. The owner decides
    whether to publish a finished work.
+
+## Reading and reuse
+
+Anyone can search publications and their quoted evidence, visit public
+labs and read accepted work in public archives. Sign in to rate a paper,
+take a free lab, or adapt an exact release from Library → Community.
+Check the author and contents before installing an instruction. Publishing
+a copy is always a separate step.
 
 ## Current implementation and limits
 

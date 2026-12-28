@@ -390,6 +390,7 @@ TableGroup results_and_evidence {
   task_reviews
   publishers
   publications
+  publication_ratings
 }
 
 Table works {
@@ -471,6 +472,20 @@ Table publishers {
 }
 
 Ref: publishers.owner_id > users.id [delete: set null]
+
+Table publication_ratings {
+  publication_id bigint [not null]
+  user_id bigint [not null]
+  score smallint [not null, note: '1 to 5']
+
+  indexes {
+    (publication_id, user_id) [pk]
+    user_id
+  }
+}
+
+Ref: publication_ratings.publication_id > publications.id [delete: cascade]
+Ref: publication_ratings.user_id > users.id [delete: cascade]
 
 Table publications {
   id bigint [pk, increment]
@@ -623,7 +638,10 @@ Ref: workspace_resources.workspace_id > workspaces.id [delete: cascade]
 Ref: task_resources.(workspace_id, task_id) > tasks.(workspace_id, id) [delete: cascade]
 Ref: task_resources.(workspace_id, resource_id) > workspace_resources.(workspace_id, id) [delete: restrict]
 
+Ref: library_items.source_release_id > community_releases.id [delete: set null]
+
 Table library_items {
+  source_release_id bigint
   id bigint [pk, increment]
   owner_id bigint [not null]
   kind text [not null]
@@ -652,7 +670,10 @@ Table community_packages {
   }
 }
 
+Ref: community_releases.source_release_id > community_releases.id [delete: set null]
+
 Table community_releases {
+  source_release_id bigint
   id bigint [pk, increment]
   version integer [not null]
   content text [not null]

@@ -198,6 +198,7 @@ async def list_works(
     user: OptionalUser,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
+    q: str = Query("", max_length=200),
 ) -> list[WorkListItem]:
     access = await load_access(db, workspace_id, user)
     return [
@@ -209,7 +210,7 @@ async def list_works(
             summary=work.summary,
             updated_at=work.updated_at,
         )
-        for task, work in await works_service.list_works(db, access, limit, offset)
+        for task, work in await works_service.list_works(db, access, limit, offset, q)
     ]
 
 

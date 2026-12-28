@@ -29,10 +29,10 @@ export function useWork(taskId: number, enabled = true, revision?: number) {
   })
 }
 
-export function useWorks(workspaceId: number) {
-  return usePagedList<WorkListItem>(workKeys.list(workspaceId), (query) =>
+export function useWorks(workspaceId: number, q = '') {
+  return usePagedList<WorkListItem>([...workKeys.list(workspaceId), q], (query) =>
     call(api.GET('/api/v1/workspaces/{workspace_id}/works', {
-      params: { path: { workspace_id: workspaceId }, query },
+      params: { path: { workspace_id: workspaceId }, query: { ...query, q } },
     })),
   )
 }

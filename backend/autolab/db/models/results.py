@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    SmallInteger,
     Text,
     UniqueConstraint,
     func,
@@ -142,4 +143,19 @@ class Publication(Base):
 
     __table_args__ = (
         Index("publications_publisher_published_idx", "publisher_id", text("published_at DESC")),
+    )
+
+
+class PublicationRating(Base):
+    __tablename__ = "publication_ratings"
+
+    publication_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("publications.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    score: Mapped[int] = mapped_column(SmallInteger)
+    __table_args__ = (
+        CheckConstraint("score BETWEEN 1 AND 5", name="publication_ratings_score_check"),
     )

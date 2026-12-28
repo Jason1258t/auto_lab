@@ -1,3 +1,4 @@
+export { PublicationStats } from './PublicationStats'
 export { PublicationList } from './PublicationList'
 export {
   publicationKeys,

@@ -13,12 +13,27 @@ def missing() -> AppError:
     return AppError(404, "not_found", "Package or release not found")
 
 
+async def check_source(db: AsyncSession, release_id: int) -> None:
+    # Hold the reference until the new independent copy commits.
+    if (
+        await db.scalar(
+            select(CommunityRelease.id)
+            .where(CommunityRelease.id == release_id)
+            .with_for_update(read=True)
+        )
+        is None
+    ):
+        raise missing()
+
+
 async def publish(db: AsyncSession, user_id: int, item_id: int) -> int:
     item = await db.scalar(
         select(LibraryItem).where(LibraryItem.id == item_id, LibraryItem.owner_id == user_id)
     )
     if not item:
         raise missing()
+    if item.source_release_id is not None:
+        await check_source(db, item.source_release_id)
     key = dict(author_id=user_id, kind=item.kind, name=item.name)
     await db.execute(
         insert(CommunityPackage).values(**key, title=item.name).on_conflict_do_nothing()
@@ -26,7 +41,12 @@ async def publish(db: AsyncSession, user_id: int, item_id: int) -> int:
     package_id = await db.scalar(select(CommunityPackage.id).filter_by(**key).with_for_update())
     release_id = await db.scalar(
         insert(CommunityRelease)
-        .values(package_id=package_id, version=item.version, content=item.content)
+        .values(
+            package_id=package_id,
+            version=item.version,
+            content=item.content,
+            source_release_id=item.source_release_id,
+        )
         .on_conflict_do_nothing()
         .returning(CommunityRelease.id)
     )
@@ -39,6 +59,8 @@ async def browse(
     db: AsyncSession,
     user_id: int,
     *,
+    q: str = "",
+    kind: str | None = None,
     author: str = "",
     starred: bool = False,
     popular: bool = False,
@@ -66,6 +88,7 @@ async def browse(
             p.description,
             r.version,
             r.content,
+            r.source_release_id,
             User.username.label("author"),
             User.display_name.label("author_display_name"),
             (p.author_id == user_id).label("mine"),
@@ -86,6 +109,16 @@ async def browse(
             .subquery()
         )
         stmt = stmt.join(latest, (latest.c.package_id == p.id) & (r.version == latest.c.version))
+    if kind:
+        stmt = stmt.where(p.kind == kind)
+    if term := q.strip():
+        stmt = stmt.where(
+            or_(
+                p.name.icontains(term, autoescape=True),
+                p.title.icontains(term, autoescape=True),
+                p.description.icontains(term, autoescape=True),
+            )
+        )
     term = author.strip().lstrip("@").strip()
     if term:
         stmt = stmt.where(

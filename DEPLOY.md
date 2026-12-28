@@ -101,6 +101,14 @@ its reader on control. Verify `docker compose -f compose.server.yaml exec api au
 and check the worker ID, pool and free memory. Use the same overlay on
 all subsequent updates if personal gateways are enabled.
 
+For 0020, check that no tasks are running or queued. Save the current
+image IDs, site overlays, database, files and log store. Verify the
+OpenBao snapshot. Apply the migration before starting the new API.
+Check article search, quote counts, rating order, public archives and
+signed-in community versions. Keep the existing site wrapper. Downgrade
+drops ratings and attribution links and requires no agent profiles.
+Prefer restoring the matched backup if the release must be reversed.
+
 Upgrade through 0019 before starting the matching API and Control.
 0019 adds nullable timestamps for queue entry and registered MCP calls.
 Old rows have no invented times. A downgrade drops these observations.

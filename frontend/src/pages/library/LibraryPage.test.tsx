@@ -124,3 +124,23 @@ test('community search can recover from a server filter with no results', async 
   expect(await screen.findByRole('button', { name: /Skill.*Style/ })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Starred' })).toHaveAttribute('aria-pressed', 'false')
 })
+
+test('a pinned agent release can become an attributed private copy', async () => {
+  const agent = { ...item, title: 'Editor', kind: 'agent', version: 7, author: 'bob', mine: false }
+  let saved: unknown
+  server.use(...signedIn,
+    http.get(`${API}/community`, () => HttpResponse.json([])),
+    http.get(`${API}/community/8`, () => HttpResponse.json(agent)),
+    http.get(`${API}/workspaces`, () => HttpResponse.json([])),
+    http.post(`${API}/library`, async ({ request }) => {
+      saved = await request.json()
+      return HttpResponse.json({ ...item, id: 90 }, { status: 201 })
+    }),
+  )
+  renderApp('/library?tab=community&release=8')
+  const user = userEvent.setup()
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.click(dialog.getByText('Make a private copy'))
+  await user.click(dialog.getByText('Save privately'))
+  expect(saved).toEqual({ name: item.name, content: item.content, kind: 'agent', version: 1, source_release_id: 8 })
+})

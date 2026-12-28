@@ -386,7 +386,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Get Release */
+        get: operations["get_release_api_v1_community__release_id__get"];
         put?: never;
         post?: never;
         /** Withdraw */
@@ -638,6 +639,24 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publications/{publication_id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rate */
+        put: operations["rate_api_v1_publications__publication_id__rating_put"];
+        post?: never;
+        /** Remove Rating */
+        delete: operations["remove_rating_api_v1_publications__publication_id__rating_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1570,9 +1589,11 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "skill" | "context" | "pipeline" | "mcp_search" | "mcp_context";
+            kind: "skill" | "context" | "pipeline" | "mcp_search" | "mcp_context" | "agent";
             /** Name */
             name: string;
+            /** Source Release Id */
+            source_release_id?: number | null;
             /** Version */
             version: number;
         };
@@ -1586,9 +1607,11 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "skill" | "context" | "pipeline" | "mcp_search" | "mcp_context";
+            kind: "skill" | "context" | "pipeline" | "mcp_search" | "mcp_context" | "agent";
             /** Name */
             name: string;
+            /** Source Release Id */
+            source_release_id?: number | null;
             /** Version */
             version: number;
         };
@@ -1986,16 +2009,26 @@ export interface components {
         };
         /** PublicationDetail */
         PublicationDetail: {
+            /** Can Rate */
+            can_rate: boolean;
             /** Description */
             description: string | null;
             /** Id */
             id: number;
+            /** My Rating */
+            my_rating: number | null;
             /**
              * Published At
              * Format: date-time
              */
             published_at: string;
             publisher: components["schemas"]["PublisherOut"];
+            /** Quote Count */
+            quote_count: number;
+            /** Rating Average */
+            rating_average: number | null;
+            /** Rating Count */
+            rating_count: number;
             /** Sources */
             sources: components["schemas"]["SourceOut"][];
             /** Text */
@@ -2026,6 +2059,12 @@ export interface components {
              */
             published_at: string;
             publisher: components["schemas"]["PublisherOut"];
+            /** Quote Count */
+            quote_count: number;
+            /** Rating Average */
+            rating_average: number | null;
+            /** Rating Count */
+            rating_count: number;
             /** Title */
             title: string;
         };
@@ -2061,6 +2100,11 @@ export interface components {
             /** Quote */
             quote: string;
         };
+        /** RatingIn */
+        RatingIn: {
+            /** Score */
+            score: number;
+        };
         /** ReleaseOut */
         ReleaseOut: {
             /** Author */
@@ -2077,13 +2121,15 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "skill" | "context" | "pipeline" | "mcp_search" | "mcp_context";
+            kind: "skill" | "context" | "pipeline" | "mcp_search" | "mcp_context" | "agent";
             /** Mine */
             mine: boolean;
             /** Name */
             name: string;
             /** Package Id */
             package_id: number;
+            /** Source Release Id */
+            source_release_id?: number | null;
             /** Star Count */
             star_count: number;
             /** Starred */
@@ -3216,6 +3262,8 @@ export interface operations {
         parameters: {
             query?: {
                 before?: number | null;
+                q?: string;
+                kind?: ("skill" | "context" | "pipeline" | "mcp_search" | "mcp_context" | "agent") | null;
                 author?: string;
                 starred?: boolean;
                 sort?: "recent" | "stars";
@@ -3325,6 +3373,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_release_api_v1_community__release_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                release_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3651,6 +3730,8 @@ export interface operations {
         parameters: {
             query?: {
                 before?: number | null;
+                q?: string;
+                kind?: ("skill" | "context" | "pipeline" | "mcp_search" | "mcp_context" | "agent") | null;
             };
             header?: never;
             path?: never;
@@ -3851,6 +3932,9 @@ export interface operations {
         parameters: {
             query?: {
                 publisher_id?: number | null;
+                q?: string;
+                evidence?: boolean;
+                sort?: "recent" | "rating";
                 limit?: number;
                 offset?: number;
             };
@@ -3932,6 +4016,68 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PublicationDetail"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rate_api_v1_publications__publication_id__rating_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publication_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_rating_api_v1_publications__publication_id__rating_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publication_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -4321,6 +4467,7 @@ export interface operations {
                 scope?: "mine" | "public" | "free";
                 limit?: number;
                 offset?: number;
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -5456,6 +5603,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                q?: string;
             };
             header?: never;
             path: {

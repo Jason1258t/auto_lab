@@ -64,8 +64,9 @@ async def list_workspaces(
     scope: workspaces_service.Scope = "mine",
     limit: Limit = 50,
     offset: Offset = 0,
+    q: str = Query("", max_length=200),
 ) -> list[WorkspaceOut]:
-    found = await workspaces_service.list_workspaces(db, user, scope, limit, offset)
+    found = await workspaces_service.list_workspaces(db, user, scope, limit, offset, q)
     roles = await workspaces_service.my_roles(db, user, [w.id for w in found]) if user else {}
     owners = await workspaces_service.owners(db, found)
     return [

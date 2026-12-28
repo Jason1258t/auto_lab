@@ -49,9 +49,9 @@ export function useKeyStorage() {
   })
 }
 
-export function useWorkspaces(scope: WorkspaceScope) {
-  return usePagedList<Workspace>(workspaceKeys.list(scope), (page) =>
-    call(api.GET('/api/v1/workspaces', { params: { query: { scope, ...page } } })),
+export function useWorkspaces(scope: WorkspaceScope, q = '') {
+  return usePagedList<Workspace>([...workspaceKeys.list(scope), q], (page) =>
+    call(api.GET('/api/v1/workspaces', { params: { query: { scope, q, ...page } } })),
   )
 }
 

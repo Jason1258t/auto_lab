@@ -2,14 +2,14 @@
 shown."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from autolab.api.deps import AdminPrincipal, CurrentPrincipal, DbSession
+from autolab.api.deps import AdminPrincipal, CurrentPrincipal, DbSession, OptionalUser
 from autolab.api.routers.results import QuoteOut, SourceOut
-from autolab.db.models import Task
+from autolab.db.models import PublicationRating, Task
 from autolab.services import publications as publications_service
 from autolab.services.works import latest_work, work_content, work_not_found
 
@@ -18,6 +18,7 @@ admin_router = APIRouter(prefix="/admin", tags=["admin"])
 
 
 class PublisherIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     name: str = Field(min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=2000)
 
@@ -32,6 +33,7 @@ class PublisherOut(BaseModel):
 
 
 class PublicationIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     task_id: int  # the work = the task's result
     publisher_id: int
     title: str = Field(min_length=1, max_length=300)
@@ -44,20 +46,34 @@ class PublicationOut(BaseModel):
     description: str | None
     published_at: datetime
     publisher: PublisherOut
+    rating_count: int
+    rating_average: float | None
+    quote_count: int
+
+
+class RatingIn(BaseModel):
+    score: int = Field(strict=True, ge=1, le=5)
 
 
 class PublicationDetail(PublicationOut):
+    my_rating: int | None
+    can_rate: bool
     text: str  # markdown of the work
     sources: list[SourceOut]
 
 
-def publication_out(publication, publisher) -> PublicationOut:
+def publication_out(
+    publication, publisher, rating_count, rating_average, quote_count
+) -> PublicationOut:
     return PublicationOut(
         id=publication.id,
         title=publication.title,
         description=publication.description,
         published_at=publication.published_at,
         publisher=PublisherOut.model_validate(publisher),
+        rating_count=rating_count,
+        rating_average=rating_average,
+        quote_count=quote_count,
     )
 
 
@@ -96,30 +112,41 @@ async def publish(
         title=body.title,
         description=body.description,
     )
-    publisher = await publications_service.get_publisher(db, publication.publisher_id)
-    return publication_out(publication, publisher)
+    return publication_out(*await publications_service.get_publication(db, publication.id))
 
 
 @router.get("/publications")
 async def list_publications(
     db: DbSession,
     publisher_id: int | None = None,
+    q: str = Query("", max_length=200),
+    evidence: bool = False,
+    sort: Literal["recent", "rating"] = "recent",
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[PublicationOut]:
-    rows = await publications_service.list_publications(db, publisher_id, limit, offset)
-    return [publication_out(p, pub) for p, pub in rows]
+    rows = await publications_service.list_publications(
+        db, publisher_id, limit, offset, q=q, evidence=evidence, sort=sort
+    )
+    return [publication_out(*row) for row in rows]
 
 
 @router.get("/publications/{publication_id}")
-async def get_publication(publication_id: int, db: DbSession) -> PublicationDetail:
-    publication, publisher = await publications_service.get_publication(db, publication_id)
+async def get_publication(
+    publication_id: int, db: DbSession, user: OptionalUser, response: Response
+) -> PublicationDetail:
+    response.headers["Cache-Control"] = "private, no-store"
+    row = await publications_service.get_publication(db, publication_id)
+    publication, publisher = row[:2]
+    rating = await db.get(PublicationRating, (publication_id, user.id)) if user else None
     work = await latest_work(db, publication.work_id)
     if work is None:
         raise work_not_found(publication.work_id)
     view = await work_content(db, await db.get(Task, publication.work_id), work)
     return PublicationDetail(
-        **publication_out(publication, publisher).model_dump(),
+        **publication_out(*row).model_dump(),
+        my_rating=rating.score if rating else None,
+        can_rate=user is not None and publisher.owner_id != user.id,
         text=view.text,
         sources=[
             SourceOut(
@@ -133,6 +160,18 @@ async def get_publication(publication_id: int, db: DbSession) -> PublicationDeta
             for s in view.sources
         ],
     )
+
+
+@router.put("/publications/{publication_id}/rating", status_code=204)
+async def rate(
+    publication_id: int, body: RatingIn, principal: CurrentPrincipal, db: DbSession
+) -> None:
+    await publications_service.rate(db, publication_id, principal.user, body.score)
+
+
+@router.delete("/publications/{publication_id}/rating", status_code=204)
+async def remove_rating(publication_id: int, principal: CurrentPrincipal, db: DbSession) -> None:
+    await publications_service.rate(db, publication_id, principal.user, None)
 
 
 @admin_router.delete("/publications/{publication_id}", status_code=status.HTTP_204_NO_CONTENT)

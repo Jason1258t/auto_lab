@@ -108,7 +108,7 @@ async def work_content(db: AsyncSession, task: Task, work: WorkRevision) -> Work
 
 
 async def list_works(
-    db: AsyncSession, access: WorkspaceAccess, limit: int, offset: int
+    db: AsyncSession, access: WorkspaceAccess, limit: int, offset: int, q: str = ""
 ) -> list[tuple[Task, WorkRevision]]:
     """Works of a workspace, newest first. Outsiders of a public workspace
     see only accepted ones."""
@@ -127,6 +127,11 @@ async def list_works(
         .limit(limit)
         .offset(offset)
     )
+    if term := q.strip():
+        query = query.where(
+            Task.title.icontains(term, autoescape=True)
+            | WorkRevision.summary.icontains(term, autoescape=True)
+        )
     if not access.can_see_inside:
         query = query.where(Task.status == TaskStatus.DONE)
     return [(task, work) for task, work in await db.execute(query)]

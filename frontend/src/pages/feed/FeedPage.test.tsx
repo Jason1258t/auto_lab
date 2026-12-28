@@ -12,6 +12,7 @@ import { renderApp } from '@/test/render'
 
 const PUBLISHER = { id: 4, name: 'Sky Lab', description: 'Notes about the sky.', created_at: '2026-10-07T10:00:00Z' }
 const DETAIL: PublicationDetail = {
+  rating_count: 0, rating_average: null, my_rating: null, can_rate: false, quote_count: 0,
   id: 3,
   title: 'Why is the sky blue?',
   description: 'A short answer.',
@@ -135,16 +136,16 @@ test('anyone reads the feed and a publisher page without login', async () => {
   expect(asked).toEqual([null, '4'])
 })
 
-test('publication search includes newly loaded pages and supports compact view', async () => {
+test('server search finds a publication beyond the first page and keeps compact view', async () => {
   const user = userEvent.setup()
   const page = Array.from({ length: 50 }, (_, id) => ({ ...DETAIL, id, title: 'Paper ' + id }))
   server.use(http.get(`${API}/publications`, ({ request }) =>
-    HttpResponse.json(new URL(request.url).searchParams.get('offset') === '50'
+    HttpResponse.json(new URL(request.url).searchParams.get('q') === 'rain'
       ? [{ ...DETAIL, id: 101, title: 'Rainfall' }] : page),
   ))
   renderApp('/feed')
   expect(await screen.findByRole('button', { name: 'Summaries' })).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.getAllByRole('article')).toHaveLength(50)
+  expect(await screen.findAllByRole('article')).toHaveLength(50)
   expect(screen.getAllByText('A short answer.')).toHaveLength(50)
   expect(document.querySelector('article [data-topic]')).toHaveAttribute('data-topic', 'report')
   await user.click(await screen.findByRole('button', { name: 'Compact' }))
@@ -152,17 +153,59 @@ test('publication search includes newly loaded pages and supports compact view',
   expect(screen.queryByText('A short answer.')).toBeNull()
   expect(document.querySelector('article [data-topic]')).toBeNull()
   await user.type(screen.getByRole('searchbox'), 'rain')
-  expect(screen.getByRole('status')).toHaveTextContent('No matching publications')
-  await user.click(screen.getByRole('button', { name: 'Load more' }))
+  expect(screen.getByRole('searchbox')).toHaveFocus()
   expect(await screen.findByRole('link', { name: 'Rainfall' })).toHaveAttribute('href', '/publications/101')
   expect(screen.queryByText('Paper 1')).toBeNull()
 })
 
 test('clearing an unmatched query keeps Compact and restores search focus', async () => {
-  server.use(http.get(`${API}/publications`, () => HttpResponse.json([DETAIL])))
+  server.use(http.get(`${API}/publications`, ({ request }) => HttpResponse.json(new URL(request.url).searchParams.get('q') ? [] : [DETAIL])))
   renderApp('/feed?view=list&q=rain')
   await userEvent.setup().click(await screen.findByRole('button', { name: 'Clear filters' }))
   expect(screen.getByRole('searchbox')).toHaveFocus()
   expect(screen.getByRole('button', { name: 'Compact' })).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.getByRole('link', { name: DETAIL.title })).toBeVisible()
+  expect(await screen.findByRole('link', { name: DETAIL.title })).toBeVisible()
+})
+
+test('search by evidence, rank results and return to the same filters', async () => {
+  server.use(
+    http.get(`${API}/publications`, ({ request }) => {
+      const q = new URL(request.url).searchParams
+      return HttpResponse.json(q.get('q') === 'scatter' && q.get('sort') === 'rating' && q.get('evidence') === 'true'
+        ? [{ ...DETAIL, quote_count: 2 }] : [])
+    }),
+    http.get(`${API}/publications/3`, () => HttpResponse.json(DETAIL)),
+  )
+  renderApp('/feed?q=scatter')
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'With quotes' }))
+  await user.selectOptions(screen.getByLabelText('Sort publications'), 'rating')
+  expect(await screen.findByText('2 quotes')).toBeVisible()
+  await user.click(screen.getByRole('link', { name: DETAIL.title }))
+  expect(await screen.findByText('Log in to rate')).toBeVisible()
+  expect(screen.getByRole('article').querySelector('a')).toHaveAttribute('href', '/feed?q=scatter&evidence=true&sort=rating')
+})
+
+test('a reader can change and remove one rating', async () => {
+  let score: number | null = 2
+  server.use(
+    ...signedIn,
+    http.get(`${API}/publications/3`, () => HttpResponse.json({
+      ...DETAIL, can_rate: true, my_rating: score, rating_average: score, rating_count: score ? 1 : 0,
+    })),
+    http.put(`${API}/publications/3/rating`, async ({ request }) => {
+      score = (await request.json() as { score: number }).score
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.delete(`${API}/publications/3/rating`, () => {
+      score = null
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  renderApp('/publications/3')
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Rate 5 out of 5' }))
+  expect(await screen.findByText('5.0 / 5 · 1 vote')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Remove rating' }))
+  expect(await screen.findByText('No ratings yet')).toBeVisible()
 })

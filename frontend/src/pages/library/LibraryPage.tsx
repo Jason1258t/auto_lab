@@ -4,10 +4,11 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 
-import { useLibrary, type LibraryFilters as Filters } from '@/entities/library'
+import { useLibrary, useRelease, type LibraryFilters as Filters } from '@/entities/library'
 import { useSession } from '@/entities/session'
 import { useResources, useWorkspaces } from '@/entities/workspace'
 import { Gateways } from '@/features/gateways'
+import { useSearchTerm } from '@/shared/lib/useSearchTerm'
 import { api, call, errorText, type components } from '@/shared/api'
 import {
   Button,
@@ -36,17 +37,19 @@ import { ResourceKind } from './ResourceKind'
 type Item = components['schemas']['ItemOut']
 type Release = components['schemas']['ReleaseOut']
 type Kind = Item['kind']
-const kinds: Kind[] = ['skill', 'context', 'pipeline', 'mcp_search', 'mcp_context']
+const kinds: Kind[] = ['skill', 'agent', 'context', 'pipeline', 'mcp_search', 'mcp_context']
 
-function Editor({ initial, close }: { initial?: Item; close: () => void }) {
+function Editor({ initial, close }: { initial?: Item | Release; close: () => void }) {
   const { t } = useTranslation()
   const cache = useQueryClient()
+  const fork = initial && 'mine' in initial && !initial.mine
+  const source = fork ? initial.id : initial?.source_release_id
   const [name, setName] = useState(initial?.name ?? '')
   const [kind, setKind] = useState<Kind>(initial?.kind ?? 'skill')
-  const [version, setVersion] = useState(String(initial ? initial.version + 1 : 1))
+  const [version, setVersion] = useState(String(initial && !fork ? initial.version + 1 : 1))
   const [content, setContent] = useState(initial?.content ?? '')
   const save = useMutation({
-    mutationFn: () => call(api.POST('/api/v1/library', { body: { name, kind, version: Number(version), content } })),
+    mutationFn: () => call(api.POST('/api/v1/library', { body: { name, kind, version: Number(version), content, source_release_id: source } })),
     onSuccess: async () => {
       cache.removeQueries({ queryKey: ['library'], type: 'inactive' })
       await cache.invalidateQueries({ queryKey: ['library'] })
@@ -72,7 +75,8 @@ function Editor({ initial, close }: { initial?: Item; close: () => void }) {
         hint={t('library.guides.' + kind)}
       />
       {kind === 'pipeline' && <p className="rounded-lg bg-sky p-3 text-sm">{t('library.pipelineScope')}</p>}
-      {initial && <p className="text-sm text-muted-foreground">{t('library.versionHint')}</p>}
+      {fork && <p className="text-sm text-muted-foreground">{t('library.forkHint', { author: initial.author, version: initial.version })}</p>}
+      {initial && !fork && <p className="text-sm text-muted-foreground">{t('library.versionHint')}</p>}
       <FormField id="item-name" label={t('library.name')} value={name} onChange={setName} maxLength={100} />
       <FormField id="version" type="number" label={t('library.version')} value={version} onChange={setVersion} />
       <FormField
@@ -92,35 +96,45 @@ function Editor({ initial, close }: { initial?: Item; close: () => void }) {
   )
 }
 
+function isRelease(item: Item | Release): item is Release {
+  return 'author' in item
+}
+
+function releaseLink(id: number) {
+  return `/library?tab=community&release=${id}`
+}
+
 function Shelf({ community }: { community: boolean }) {
   const { t } = useTranslation()
   const { me } = useSession()
   const cache = useQueryClient()
-  const [selected, setSelected] = useState<Item | Release>()
+  const [params, setParams] = useSearchParams()
+  const releaseId = community ? Number(params.get('release')) : 0
+  const linked = useRelease(me?.id, releaseId)
+  const [picked, setSelected] = useState<Item | Release>()
+  const selected = picked ?? (linked.isSuccess ? linked.data : undefined)
   const [editing, setEditing] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [notice, setNotice] = useState('')
   const [filters, setFilters] = useState<Filters>({ author: '', starred: false, sort: 'recent' })
   const [editingPackage, setEditingPackage] = useState(false)
-  const list = useLibrary(me?.id, community, filters)
   const search = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
-  const [kind, setKind] = useState('')
+  const [kind, setKind] = useState<Kind | ''>('')
+  const q = useSearchTerm(query)
+  const list = useLibrary(me?.id, community, { ...filters, q, kind: kind || undefined })
   const items = list.data?.pages.flat() ?? []
-  const term = query.trim().toLowerCase()
-  const visible = items.filter(
-    (item) =>
-      (!kind || item.kind === kind) &&
-      [item.name, ...('author' in item ? [item.title, item.description] : [])].some((value) =>
-        value.toLowerCase().includes(term),
-      ),
-  )
   function resetFilters() {
     setQuery('')
     setKind('')
     setFilters({ ...filters, author: '', starred: false })
   }
   function close() {
+    if (params.has('release')) {
+      const next = new URLSearchParams(params)
+      next.delete('release')
+      setParams(next, { replace: true })
+    }
     setSelected(undefined)
     setEditing(false)
     setEditingPackage(false)
@@ -153,8 +167,8 @@ function Shelf({ community }: { community: boolean }) {
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <SearchBox ref={search} label={t('library.search')} value={query} change={setQuery} />
-        <NativeSelect value={kind} aria-label={t('library.filter')} onChange={(e) => setKind(e.target.value)}>
+        <SearchBox ref={search} label={t('library.search')} value={query} change={(v) => setQuery(v.slice(0, 200))} />
+        <NativeSelect value={kind} aria-label={t('library.filter')} onChange={(e) => setKind(e.target.value as Kind | '')}>
           <option value="">{t('library.all')}</option>
           {kinds.map((k) => (
             <option key={k} value={k}>
@@ -165,19 +179,23 @@ function Shelf({ community }: { community: boolean }) {
         {community && <Search filters={filters} change={setFilters} />}
       </div>
       {kind && <p className="text-sm text-muted-foreground">{t('library.guides.' + kind)}</p>}
-      {items.length > 0 && !visible.length && <NoMatches message={t('library.noResults')} reset={resetFilters} search={search} />}
+      {linked.isLoading && <p>{t('common.loading')}</p>}
+      {linked.isError && <div>
+        <FormError error={errorText(linked.error)} onRetry={() => void linked.refetch()} />
+        <Button variant="outline" onClick={close}>{t('library.browse')}</Button>
+      </div>}
       {notice && <p role="status">{notice}</p>}
       {list.isPending && <p>{t('common.loading')}</p>}
       {list.isError && <FormError error={errorText(list.error)} onRetry={() => void list.refetch()} />}
       {list.isSuccess && !items.length && (
-        community && (filters.author || filters.starred) ? (
-          <NoMatches message={t('library.noMatch')} reset={resetFilters} search={search} />
+        q || kind || filters.author || filters.starred ? (
+          <NoMatches message={t(community ? 'library.noMatch' : 'library.noResults')} reset={resetFilters} search={search} />
         ) : (
           <EmptyState illustration="journals">{t(community ? 'library.emptyPublic' : 'library.empty')}</EmptyState>
         )
       )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {visible.map((item) =>
+        {items.map((item) =>
           'author' in item ? (
             <PackageCard
               key={item.package_id}
@@ -201,7 +219,7 @@ function Shelf({ community }: { community: boolean }) {
                 <ResourceKind kind={item.kind} version={item.version} />
               </span>
               <span className="font-heading text-xl font-semibold wrap-anywhere">{item.name}</span>
-              {(item.kind === 'skill' || item.kind === 'context') && (
+              {(item.kind === 'skill' || item.kind === 'agent' || item.kind === 'context') && (
                 <span className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">{item.content}</span>
               )}
               <span className="mt-auto flex w-full items-center gap-2 border-t pt-3 text-xs text-muted-foreground">
@@ -230,21 +248,32 @@ function Shelf({ community }: { community: boolean }) {
             selected && (
               <>
                 <DialogTitle className="pr-8 wrap-anywhere">
-                  {'author' in selected ? selected.title : selected.name} · v{selected.version}
+                  {isRelease(selected) ? selected.title : selected.name} · v{selected.version}
                 </DialogTitle>
                 <ResourceKind kind={selected.kind} />
+                {selected.kind === 'agent' && <p>{t('library.guides.agent')}</p>}
+                <div className="flex flex-wrap gap-4">
+                  {isRelease(selected) && (
+                    <Link className="text-link" to={releaseLink(selected.id)}>{t('library.permalink')}</Link>
+                  )}
+                  {selected.source_release_id != null && (
+                    <Link className="text-link" to={releaseLink(selected.source_release_id)}>
+                      {t('library.originalRelease', { id: selected.source_release_id })}
+                    </Link>
+                  )}
+                </div>
                 <p>
-                  {'author' in selected
+                  {isRelease(selected)
                     ? t('library.publisher', { author: selected.author, displayName: selected.author_display_name })
                     : t('library.private')}
                 </p>
-                {'author' in selected && selected.description && (
+                {isRelease(selected) && selected.description && (
                   <p className="whitespace-pre-wrap wrap-anywhere">{selected.description}</p>
                 )}
                 <pre className="max-h-60 overflow-auto rounded-lg bg-muted p-4 text-sm whitespace-pre-wrap wrap-anywhere">
                   {selected.content}
                 </pre>
-                {editingPackage && 'author' in selected ? (
+                {editingPackage && isRelease(selected) ? (
                   <PackageEditor item={selected} close={close} />
                 ) : confirm ? (
                   <>
@@ -262,14 +291,14 @@ function Shelf({ community }: { community: boolean }) {
                     <Install item={selected} />
                     <div className="flex flex-wrap gap-2 border-t pt-4">
                       <Button variant="outline" onClick={() => setEditing(true)}>
-                        {t('mine' in selected && !selected.mine ? 'library.copy' : 'library.revise')}
+                        {t(isRelease(selected) && !selected.mine ? 'library.copy' : 'library.revise')}
                       </Button>
-                      {'mine' in selected && selected.mine && (
+                      {isRelease(selected) && selected.mine && (
                         <Button variant="outline" onClick={() => setEditingPackage(true)}>
                           {t('library.editPackage')}
                         </Button>
                       )}
-                      {(!community || ('mine' in selected && selected.mine)) && (
+                      {(!community || (isRelease(selected) && selected.mine)) && (
                         <Button variant="outline" onClick={() => setConfirm(true)}>
                           {t(community ? 'library.withdraw' : 'library.review')}
                         </Button>
@@ -342,7 +371,7 @@ export function LibraryPage() {
         </TabsList>
       </Tabs>
       <p className="text-sm text-muted-foreground">{t('shelves.' + tab)}</p>
-      {tab === 'catalog' ? <Catalog /> : tab === 'gateways' ? <Gateways /> : tab === 'workspace' ? <Installed /> : <Shelf key={tab} community={tab === 'community'} />}
+      {tab === 'catalog' ? <Catalog /> : tab === 'gateways' ? <Gateways /> : tab === 'workspace' ? <Installed /> : <Shelf key={tab + (params.get('release') ?? '')} community={tab === 'community'} />}
     </section>
   )
 }

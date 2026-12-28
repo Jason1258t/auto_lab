@@ -2,15 +2,14 @@ import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 
-import { PublicationList, usePublications, usePublisher } from '@/entities/publication'
+import { PublicationList, usePublisher } from '@/entities/publication'
 import { ApiError, errorText } from '@/shared/api'
-import { FormError, MissingPage, LoadMore, PageHeader } from '@/shared/ui'
+import { FormError, MissingPage, PageHeader } from '@/shared/ui'
 
 export function PublisherPage() {
   const { t } = useTranslation()
   const id = Number(useParams().publisherId)
   const publisher = usePublisher(id)
-  const publications = usePublications(id)
   if (publisher.error instanceof ApiError && publisher.error.status === 404) {
     return <MissingPage message={t('feed.publisherNotFound')} to="/feed" back={t('nav.feed')} />
   }
@@ -26,10 +25,8 @@ export function PublisherPage() {
           <PageHeader title={publisher.data.name} description={publisher.data.description} />
         </div>
       )}
-      {(publisher.isPending || publications.isPending) && <p>{t('common.loading')}</p>}
-      {publications.isError && <FormError error={errorText(publications.error)} onRetry={() => void publications.refetch()} />}
-      {publisher.data && publications.data && <PublicationList publications={publications.data} />}
-      <LoadMore filters list={publications} />
+      {publisher.isPending && <p>{t('common.loading')}</p>}
+      {publisher.data && <PublicationList publisherId={id} />}
     </section>
   )
 }

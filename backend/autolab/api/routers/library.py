@@ -17,10 +17,14 @@ from autolab_engine.pipelines import PipelineError, parse_pipeline
 router = APIRouter(tags=["library"])
 
 
+Kind = Literal["skill", "context", "pipeline", "mcp_search", "mcp_context", "agent"]
+
+
 class ItemIn(BaseModel):
+    source_release_id: int | None = Field(default=None, gt=0, le=2**63 - 1)
     name: str = Field(min_length=1, max_length=100)
     version: int = Field(ge=1, le=2147483647)
-    kind: Literal["skill", "context", "pipeline", "mcp_search", "mcp_context"]
+    kind: Kind
     content: str = Field(min_length=1, max_length=100000)
 
 
@@ -48,9 +52,17 @@ class PackageEdit(BaseModel):
 
 @router.get("/library")
 async def mine(
-    principal: CurrentPrincipal, db: DbSession, before: int | None = None
+    principal: CurrentPrincipal,
+    db: DbSession,
+    before: int | None = None,
+    q: str = Query("", max_length=200),
+    kind: Kind | None = None,
 ) -> list[ItemOut]:
     stmt = select(LibraryItem).where(LibraryItem.owner_id == principal.user.id)
+    if term := q.strip():
+        stmt = stmt.where(LibraryItem.name.icontains(term, autoescape=True))
+    if kind:
+        stmt = stmt.where(LibraryItem.kind == kind)
     if before is not None:
         stmt = stmt.where(LibraryItem.id < before)
     return [
@@ -75,6 +87,8 @@ async def save(body: ItemIn, principal: CurrentPrincipal, db: DbSession) -> Item
             raise AppError(422, "invalid_pipeline", "Invalid pipeline YAML") from exc
     if body.kind.startswith("mcp_") and not re.fullmatch(r"[a-z][a-z0-9_.-]{0,62}", body.content):
         raise AppError(422, "validation_error", "Use a public tool name only")
+    if body.source_release_id is not None:
+        await community.check_source(db, body.source_release_id)
     row = await db.scalar(
         insert(LibraryItem)
         .values(owner_id=principal.user.id, **body.model_dump())
@@ -100,6 +114,8 @@ async def browse(
     principal: CurrentPrincipal,
     db: DbSession,
     before: int | None = None,
+    q: str = Query("", max_length=200),
+    kind: Kind | None = None,
     author: str = Query("", max_length=100),
     starred: bool = False,
     sort: Literal["recent", "stars"] = "recent",
@@ -107,12 +123,22 @@ async def browse(
     rows = await community.browse(
         db,
         principal.user.id,
+        q=q,
+        kind=kind,
         author=author,
         starred=starred,
         popular=sort == "stars",
         before=before,
     )
     return [ReleaseOut(**row) for row in rows]
+
+
+@router.get("/community/{release_id}")
+async def get_release(release_id: int, principal: CurrentPrincipal, db: DbSession) -> ReleaseOut:
+    rows = await community.browse(db, principal.user.id, release_id=release_id)
+    if not rows:
+        raise community.missing()
+    return ReleaseOut(**rows[0])
 
 
 @router.patch("/community/packages/{package_id}", status_code=204)
