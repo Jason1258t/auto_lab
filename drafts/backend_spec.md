@@ -208,6 +208,8 @@ the API does not reveal that it exists.
 | Reviews | `GET /tasks/{id}/reviews`, `POST /tasks/{id}/reviews` requires `revision` |
 | Works | `GET /tasks/{id}/work` (summary, text, sources, quotes), `GET /workspaces/{id}/works` |
 | Publishers | `GET /publishers/mine`, `POST /publishers`, `GET /publishers/{id}` |
+| Reproduction | `GET /methods/{source}`, `PUT /tasks/{id}/share-input`, optional `source` on input preview and `origin` on task creation |
+| Forks | `POST /workspaces/{id}/fork`, `POST /publications/{id}/fork`, `GET /workspaces/{id}/snapshot`. See [visibility and follow-up rules](../docs/REPRODUCTION.md). |
 | Publications | `GET /publications` (q, publisher_id, evidence, sort), `GET /publications/{id}`, `POST /publications`, `PUT/DELETE /publications/{id}/rating` |
 | Library | `GET /library` and `GET /community` filter by q and kind. `GET /community/{release_id}` returns a specific release to a signed-in reader. |
 | Activity | `GET /workspaces/{id}/activity`, `GET /admin/activity` |

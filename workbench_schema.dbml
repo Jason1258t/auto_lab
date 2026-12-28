@@ -645,6 +645,7 @@ Ref: workspace_mcp_servers.resource_id - workspace_resources.id [delete: restric
 Ref: workspace_mcp_servers.owner_id > users.id [delete: set null]
 
 Table task_resources {
+  shared boolean [not null, default: false]
   workspace_id bigint [not null]
   task_id bigint [not null]
   resource_id bigint [not null]

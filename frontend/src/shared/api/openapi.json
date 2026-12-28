@@ -1497,6 +1497,13 @@
       "title": "Resource Kinds",
       "type": "array"
      },
+     "shared_text": {
+      "items": {
+       "$ref": "#/components/schemas/SharedText"
+      },
+      "title": "Shared Text",
+      "type": "array"
+     },
      "source_count": {
       "title": "Source Count",
       "type": "integer"
@@ -1530,6 +1537,7 @@
      "model",
      "input",
      "resource_kinds",
+     "shared_text",
      "source_count",
      "quote_count"
     ],
@@ -3452,8 +3460,43 @@
     "title": "ServerOut",
     "type": "object"
    },
+   "SharedText": {
+    "properties": {
+     "content": {
+      "title": "Content",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "skill",
+       "context"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "name",
+     "content"
+    ],
+    "title": "SharedText",
+    "type": "object"
+   },
    "Sharing": {
     "properties": {
+     "resource_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 12,
+      "title": "Resource Ids",
+      "type": "array"
+     },
      "revision": {
       "minimum": 1.0,
       "title": "Revision",
@@ -4663,6 +4706,26 @@
      "paused"
     ],
     "title": "WorkerState",
+    "type": "object"
+   },
+   "WorkspaceForkIn": {
+    "properties": {
+     "install_text": {
+      "default": false,
+      "title": "Install Text",
+      "type": "boolean"
+     },
+     "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "WorkspaceForkIn",
     "type": "object"
    },
    "WorkspaceIn": {
@@ -9026,7 +9089,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/ForkIn"
+        "$ref": "#/components/schemas/WorkspaceForkIn"
        }
       }
      },

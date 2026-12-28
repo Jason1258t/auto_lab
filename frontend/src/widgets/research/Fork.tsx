@@ -27,11 +27,12 @@ export function ForkButton({ workspace, article }: ForkTarget) {
   const navigate = useNavigate()
   const [name, setName] = useState(() => t(article ? 'fork.articleName' : 'fork.name', { name: article ? article.title : workspace.name }).slice(0, 200))
   const [open, setOpen] = useState(false)
+  const [install, setInstall] = useState(false)
   const fork = useMutation({
     mutationFn: () => article ? call(api.POST('/api/v1/publications/{publication_id}/fork', {
       params: { path: { publication_id: article.id } }, body: { name: name.trim() },
     })) : call(api.POST('/api/v1/workspaces/{workspace_id}/fork', {
-      params: { path: { workspace_id: workspace.id } }, body: { name: name.trim() },
+      params: { path: { workspace_id: workspace.id } }, body: { name: name.trim(), install_text: install },
     })),
     onSuccess: copy => {
       cache.setQueryData(workspaceKeys.detail(copy.id), copy)
@@ -53,6 +54,10 @@ export function ForkButton({ workspace, article }: ForkTarget) {
           <DialogDescription>{t(article ? 'fork.articleDescription' : 'fork.description')}</DialogDescription>
         </DialogHeader>
         <p className="rounded-lg bg-sky p-3 text-sm">{t(article ? 'fork.onlyResult' : 'fork.excluded')}</p>
+        {!article && <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={install} onChange={e => setInstall(e.target.checked)} />
+          {t('fork.install')}
+        </label>}
         <FormField id="fork-name" label={t('workspace.name')} value={name} onChange={setName} maxLength={200} />
         {fork.isError && <FormError error={errorText(fork.error)} />}
         <DialogFooter>

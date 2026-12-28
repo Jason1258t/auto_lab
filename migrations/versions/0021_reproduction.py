@@ -16,6 +16,7 @@ def upgrade() -> None:
         ALTER TABLE workspace_files ADD COLUMN fork_snapshot boolean NOT NULL DEFAULT false;
         CREATE UNIQUE INDEX workspace_files_snapshot_idx ON workspace_files (workspace_id)
             WHERE fork_snapshot;
+        ALTER TABLE task_resources ADD COLUMN shared boolean NOT NULL DEFAULT false;
         ALTER TABLE works ADD COLUMN input_shared boolean NOT NULL DEFAULT false;
         CREATE TABLE task_origins (
             task_id bigint PRIMARY KEY REFERENCES tasks (id) ON DELETE CASCADE,
@@ -33,6 +34,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.execute("""
         DROP TABLE task_origins;
+        ALTER TABLE task_resources DROP COLUMN shared;
         ALTER TABLE works DROP COLUMN input_shared;
         ALTER TABLE workspace_files DROP COLUMN fork_snapshot;
         ALTER TABLE workspaces DROP COLUMN forked_from_id;

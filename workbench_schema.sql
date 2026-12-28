@@ -1,7 +1,7 @@
 -- AutoLab database schema (PostgreSQL 14+).
 -- Snapshot for the course and the ER diagram. The source of truth for the
 -- DDL is the Alembic migrations (migrations/versions/). This file matches
--- migrations 0001-0020 (see scripts/db-demo.sh). After
+-- migrations 0001-0021 (see scripts/db-demo.sh). After
 -- each new migration, update it and check it the same way.
 -- Design notes and reasons: drafts/schema_design.md and drafts/.
 --
@@ -669,6 +669,7 @@ CREATE INDEX workspaces_forked_from_id_idx ON workspaces (forked_from_id);
 ALTER TABLE workspace_files ADD COLUMN fork_snapshot boolean NOT NULL DEFAULT false;
 CREATE UNIQUE INDEX workspace_files_snapshot_idx ON workspace_files (workspace_id)
     WHERE fork_snapshot;
+ALTER TABLE task_resources ADD COLUMN shared boolean NOT NULL DEFAULT false;
 ALTER TABLE works ADD COLUMN input_shared boolean NOT NULL DEFAULT false;
 CREATE TABLE task_origins (
     task_id bigint PRIMARY KEY REFERENCES tasks (id) ON DELETE CASCADE,

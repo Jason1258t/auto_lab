@@ -6,10 +6,10 @@ import json
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, TypeAdapter, ValidationError
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from autolab.config import Settings
@@ -28,6 +28,7 @@ from autolab.db.models import (
     WorkspaceFile,
 )
 from autolab.db.models.enums import TaskStatus, WorkspaceVisibility
+from autolab.db.models.tasks import TaskResource
 from autolab.errors import AppError
 from autolab.services import files, resources, tasks, works
 from autolab.services.permissions import (
@@ -50,6 +51,13 @@ class Origin:
 
 
 @dataclass(frozen=True)
+class SharedText:
+    kind: Literal["skill", "context"]
+    name: str
+    content: str
+
+
+@dataclass(frozen=True)
 class Method:
     origin: Origin
     title: str
@@ -63,6 +71,7 @@ class Method:
     model: str | None
     input: str | None
     resource_kinds: list[str]
+    shared_text: list[SharedText]
     source_count: int
     quote_count: int
 
@@ -173,6 +182,18 @@ async def describe(db: AsyncSession, source: str, view: works.WorkView, title: s
     personal = await db.get(AccountGateway, model.provider_id)
     work = await db.get(Work, task.id)
     plan = await tasks.pipeline_plan(db, version.id)
+    attached = await resources.attached(db, task.id)
+    shared_ids = (
+        set(
+            await db.scalars(
+                select(TaskResource.resource_id).where(
+                    TaskResource.task_id == task.id, TaskResource.shared
+                )
+            )
+        )
+        if work.input_shared
+        else set()
+    )
     return Method(
         origin=Origin(source, view.work.revision, digest(view)),
         title=task.title if work.input_shared else title,
@@ -186,7 +207,12 @@ async def describe(db: AsyncSession, source: str, view: works.WorkView, title: s
         steps=[step.kind for step in plan.steps],
         model=None if personal else model.name,
         input=task.input if work.input_shared else None,
-        resource_kinds=[r.kind for r in await resources.attached(db, task.id)],
+        resource_kinds=[r.kind for r in attached],
+        shared_text=[
+            SharedText(r.kind, r.name, r.content)
+            for r in attached
+            if r.id in shared_ids and r.kind in ("skill", "context")
+        ],
         source_count=len(view.sources),
         quote_count=sum(len(item.quotes) for item in view.sources),
     )
@@ -242,7 +268,7 @@ async def validate_source(
 
 
 async def share_input(
-    db: AsyncSession, user: User, task_id: int, revision: int, shared: bool
+    db: AsyncSession, user: User, task_id: int, revision: int, shared: bool, resource_ids: list[int]
 ) -> None:
     _, access = await tasks.load_task(db, task_id, user)
     require_owner(await lock_workspace(db, access))
@@ -253,12 +279,23 @@ async def share_input(
     work = await db.get(Work, task_id)
     if shared and not await public_method(db, task):
         raise AppError(409, "private_workspace", "Only public workspaces can share inputs")
+    if resource_ids:
+        allowed = {
+            r.id for r in await resources.attached(db, task_id) if r.kind in ("skill", "context")
+        }
+        if not shared or not set(resource_ids) <= allowed:
+            raise AppError(422, "invalid_resources", "Choose attached skills and context only")
+    await db.execute(
+        update(TaskResource)
+        .where(TaskResource.task_id == task_id)
+        .values(shared=TaskResource.resource_id.in_(resource_ids))
+    )
     work.input_shared = shared
     await db.commit()
 
 
 async def fork(
-    db: AsyncSession, settings: Settings, source_id: int, user: User, name: str
+    db: AsyncSession, settings: Settings, source_id: int, user: User, name: str, install_text: bool
 ) -> Workspace:
     """The new workspace and its one file commit together. Never inherit member access."""
     public = await lock_workspace(db, await load_access(db, source_id, None), active=False)
@@ -278,11 +315,19 @@ async def fork(
     async def content():
         # Stream one accepted result at a time under the normal workspace upload limit.
         yield b'{"name":' + json.dumps(parent.name).encode() + b',"works":['
+        installed: set[str] = set()
         offset = 0
         while page := await works.list_works(db, public, 50, offset):
             for task, revision in page:
                 view = await works.work_content(db, task, revision)
                 method = await describe(db, f"work:{task.id}", view, task.title)
+                if install_text:
+                    for item in method.shared_text:
+                        if item.name not in installed:
+                            await resources.insert_resource(
+                                db, child.id, item.name, item.kind, item.content
+                            )
+                            installed.add(item.name)
                 if offset:
                     yield b","
                 yield work_type.dump_json(

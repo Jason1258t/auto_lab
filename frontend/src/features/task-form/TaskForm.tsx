@@ -16,7 +16,7 @@ import {
   DialogTrigger, FormError, FormField, SelectField,
 } from '@/shared/ui'
 
-import { Resources, type Installer } from './Resources'
+import { Resources, SharedInputs, type Installer } from './Resources'
 import { TaskGuide } from './TaskGuide'
 import { useSelection } from './useSelection'
 import { useTaskModel } from './TaskModel'
@@ -126,6 +126,8 @@ function Draft({ workspace, addResource, task, copy, method, article, done, dirt
     <FormField id="task-title" label={t('task.titleField')} value={title} onChange={setTitle} maxLength={300} />
     <FormField id="task-input" label={t('task.input')} hint={t('task.inputHint')} value={input}
       onChange={setInput} maxLength={20000} multiline />
+    {method && !copy && !!method.shared_text.length && preview.data && <SharedInputs workspace={workspace}
+      items={method.shared_text} selection={selection} dirty={dirty} />}
     {preview.data && <Resources workspace={workspace} preview={preview.data} selection={selection}
       installer={addResource} pipeline={Number(pipeline)} version={version} draftId={task?.id} dirty={dirty} />}
     {preview.isLoading && <p role="status">{t('common.loading')}</p>}
@@ -133,6 +135,7 @@ function Draft({ workspace, addResource, task, copy, method, article, done, dirt
       names: required.map(s => s.name ?? t('library.' + s.kind)).join(', '),
     })}</p>}
     {model.fields}
+    {method?.model && model.label && method.model !== model.label && <p role="status">{t('research.differentModel')}</p>}
     {!task && <SelectField id="task-reviewer" label={t('task.reviewer')} value={person ? reviewer : 'missing'}
       onChange={setReviewer} options={person ? people : [{ value: 'missing', label: t('draft.lost') }, ...people]} />}
     {members.isError && <FormError error={errorText(members.error)} onRetry={() => void members.refetch()} />}

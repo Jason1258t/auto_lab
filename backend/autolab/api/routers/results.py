@@ -255,6 +255,7 @@ async def method(
 
 
 class Sharing(BaseModel):
+    resource_ids: list[int] = Field(default_factory=list, max_length=12)
     revision: int = Field(ge=1)
     shared: bool = Field(strict=True)
 
@@ -263,4 +264,6 @@ class Sharing(BaseModel):
 async def share_input(
     task_id: int, body: Sharing, db: DbSession, principal: CurrentPrincipal
 ) -> None:
-    await research.share_input(db, principal.user, task_id, body.revision, body.shared)
+    await research.share_input(
+        db, principal.user, task_id, body.revision, body.shared, body.resource_ids
+    )

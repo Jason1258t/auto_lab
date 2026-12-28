@@ -221,15 +221,21 @@ class ForkIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
 
 
+class WorkspaceForkIn(ForkIn):
+    install_text: bool = Field(default=False, strict=True)
+
+
 @router.post("/{workspace_id}/fork", status_code=201)
 async def fork(
     workspace_id: int,
-    body: ForkIn,
+    body: WorkspaceForkIn,
     db: DbSession,
     principal: CurrentPrincipal,
     settings: SettingsDep,
 ) -> WorkspaceOut:
-    copy = await research.fork(db, settings, workspace_id, principal.user, body.name)
+    copy = await research.fork(
+        db, settings, workspace_id, principal.user, body.name, body.install_text
+    )
     return await one_out(db, copy, principal.user, [])
 
 

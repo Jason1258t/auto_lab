@@ -83,13 +83,13 @@ checks. There are no synthetic calls to test the connection.
 
 | # | Group | Tables | Status |
 |---|---|---|---|
-| 1 | People and access | `users`, `workspaces`, `roles`, `memberships`, `workspace_files` | done (workspace visibility added 2026-10-01) |
+| 1 | People and access | `users`, `workspaces`, `roles`, `memberships`, `workspace_files` | 0021 |
 | 2 | Model catalog | `model_providers`, `models`, `capabilities`, `model_capabilities` | done |
 | 3 | Tasks | `pipelines`, `pipeline_versions`, `tasks`, `task_steps`, `llm_calls`, `llm_responses`, `log_deletions`, `task_file_deletions` | 0019 |
-| 4 | Results and evidence | `works`, `work_revisions`, `work_sources`, `quotes`, `task_reviews`, `publishers`, `publications`, `publication_ratings` | 0020 |
+| 4 | Results and evidence | `works`, `work_revisions`, `work_sources`, `quotes`, `task_reviews`, `publishers`, `publications`, `publication_ratings`, `task_origins` | 0021 |
 | 5 | Audit and logging | `activity_events` (system logs live in files) | done |
 | 6 | Auth | `password_credentials`, `user_identities`, `auth_providers`, `admins`, `sessions` | done |
-| 7 | Workspace resources | `workspace_resources`, `task_resources` | 0010 |
+| 7 | Workspace resources | `workspace_resources`, `task_resources` | 0021 |
 | 8 | Sharing | `library_items`, `community_packages`, `community_releases`, `package_stars` | 0020 |
 | 9 | Personal gateways | `account_gateways`, `workspace_gateways` | 0015 |
 | 10 | Workspace cloud | `workspace_mcp_servers`, plugin kind on `workspace_resources` | 0019 |
@@ -97,6 +97,17 @@ checks. There are no synthetic calls to test the connection.
 
 ### Key design decisions
 
+- **Reproduction and follow-ups (0021).** A public work can provide its
+  method. A publication from a private workspace provides only the
+  published result. A reader can save it and choose a new question, model
+  and pipeline. Private teams may repeat their own work in place.
+  [Research reuse](docs/REPRODUCTION.md) covers the data boundary.
+- **Fork lifetime.** A fork is a new private workspace. A snapshot file
+  contains the accepted public reports and their evidence or one saved
+  publication. It is an independent reference, with no inherited review,
+  task, membership or tool access. Deleting the parent clears the optional
+  workspace link. Deleting a source clears its task origin link. The
+  result digest remains with the new task until that task is deleted.
 - **Publication discovery.** PostgreSQL filters public metadata and the
   latest published evidence before pagination. Markdown stays on disk.
   The public read model omits the workspace and account identities.

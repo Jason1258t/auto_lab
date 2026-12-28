@@ -1862,6 +1862,8 @@ export interface components {
             quote_count: number;
             /** Resource Kinds */
             resource_kinds: string[];
+            /** Shared Text */
+            shared_text: components["schemas"]["SharedText"][];
             /** Source Count */
             source_count: number;
             /** Steps */
@@ -2433,8 +2435,22 @@ export interface components {
             /** Tool */
             tool: string;
         };
+        /** SharedText */
+        SharedText: {
+            /** Content */
+            content: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "skill" | "context";
+            /** Name */
+            name: string;
+        };
         /** Sharing */
         Sharing: {
+            /** Resource Ids */
+            resource_ids?: number[];
             /** Revision */
             revision: number;
             /** Shared */
@@ -2797,6 +2813,16 @@ export interface components {
         WorkerState: {
             /** Paused */
             paused: boolean;
+        };
+        /** WorkspaceForkIn */
+        WorkspaceForkIn: {
+            /**
+             * Install Text
+             * @default false
+             */
+            install_text: boolean;
+            /** Name */
+            name: string;
         };
         /** WorkspaceIn */
         WorkspaceIn: {
@@ -5412,7 +5438,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ForkIn"];
+                "application/json": components["schemas"]["WorkspaceForkIn"];
             };
         };
         responses: {

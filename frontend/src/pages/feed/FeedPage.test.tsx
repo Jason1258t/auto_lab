@@ -214,7 +214,7 @@ const METHOD = {
   title: DETAIL.title, input: null, model: 'Demo model', pipeline_name: 'research', pipeline_id: 1,
   pipeline_version_id: 1, version_name: '1.0.0', pipeline_sha256: 'a'.repeat(64),
   origin: { source: 'publication:3', revision: 1, sha256: 'b'.repeat(64) },
-  resource_kinds: [], steps: ['search'], quote_count: 2, source_count: 1, local_only: false,
+  shared_text: [], resource_kinds: [], steps: ['search'], quote_count: 2, source_count: 1, local_only: false,
 }
 
 test('a guest sees the method, fingerprints and prompt policy before signing in', async () => {

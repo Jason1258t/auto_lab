@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { catalog, CatalogOrigin } from '@/entities/library'
-import { useAddResource, type Workspace } from '@/entities/workspace'
+import { useAddResource, useResources, type Workspace } from '@/entities/workspace'
 import { errorText, type components } from '@/shared/api'
 import { Button, FormError } from '@/shared/ui'
 
@@ -165,5 +165,38 @@ export function Resources({ workspace, selection, preview, installer, pipeline, 
         <Button type="button" size="sm" variant="outline" onClick={() => { show('installed'); if (mode) void resources.refetch() }}>{t('draft.retry')}</Button>
       </div>
     </details>
+  </section>
+}
+
+export function SharedInputs({ workspace, items, selection, dirty }: {
+  workspace: Workspace
+  items: components['schemas']['SharedText'][]
+  selection: Selection
+  dirty: () => void
+}) {
+  const { t } = useTranslation()
+  const resources = useResources(workspace.id)
+  const add = useAddResource(workspace.id)
+  function attach(id: number) {
+    dirty()
+    selection.change(ids => ids.includes(id) ? ids : [...ids, id])
+  }
+  return <section className="grid gap-2 rounded-lg border p-3 text-sm">
+    <strong>{t('research.reviewText')}</strong>
+    {items.map(item => {
+      const row = resources.data?.find(r => r.name === item.name)
+      const collision = row && (row.content !== item.content || row.kind !== item.kind)
+      return <details key={item.name}>
+        <summary className="cursor-pointer">{item.name} · {t('library.' + item.kind)}</summary>
+        <p className="my-2 max-h-48 overflow-auto whitespace-pre-wrap">{item.content}</p>
+        {collision ? <p>{t('draft.collision')}</p> : <Button type="button" variant="outline" size="sm"
+          disabled={!resources.isSuccess || add.isPending || (row && selection.ids.includes(row.id))}
+          onClick={() => row ? attach(row.id) : add.mutate(item, { onSuccess: saved => attach(saved.id) })}>
+          {t(row ? 'research.attach' : 'research.install')}
+        </Button>}
+      </details>
+    })}
+    {resources.isError && <FormError error={errorText(resources.error)} />}
+    {add.isError && <FormError error={errorText(add.error)} />}
   </section>
 }

@@ -24,16 +24,21 @@ function ShareInput({ task, method }: { task: TaskDetail; method: Method }) {
   const { t } = useTranslation()
   const cache = useQueryClient()
   const shared = method.input !== null
+  const texts = task.resources?.filter(item => item.kind === 'skill' || item.kind === 'context') ?? []
+  const [selected, setSelected] = useState<number[]>([])
   const change = useMutation({
     mutationFn: () => call(api.PUT('/api/v1/tasks/{task_id}/share-input', {
-      params: { path: { task_id: task.id } }, body: { revision: method.origin.revision, shared: !shared },
+      params: { path: { task_id: task.id } }, body: {
+        revision: method.origin.revision, shared: !shared,
+        ...(!shared && selected.length ? { resource_ids: selected } : {}),
+      },
     })),
     onSuccess: () => cache.invalidateQueries({ queryKey: ['method'] }),
   })
   return <div className="grid gap-2 justify-items-start">
     {shared ? <Button variant="outline" disabled={change.isPending} onClick={() => change.mutate()}>
       {t('research.stop')}
-    </Button> : <AlertDialog>
+    </Button> : <AlertDialog onOpenChange={open => { if (open) setSelected([]) }}>
       <AlertDialogTrigger render={<Button disabled={change.isPending} variant="outline">{t('research.review')}</Button>} />
       <AlertDialogContent className="max-h-[90svh] overflow-y-auto">
         <AlertDialogHeader>
@@ -42,6 +47,17 @@ function ShareInput({ task, method }: { task: TaskDetail; method: Method }) {
         </AlertDialogHeader>
         <strong className="wrap-anywhere">{task.title}</strong>
         <p className="max-h-60 overflow-auto rounded-lg bg-muted p-3 whitespace-pre-wrap wrap-anywhere">{task.input}</p>
+        {!!texts.length && <fieldset className="grid gap-3 text-sm">
+          <legend className="mb-2 font-semibold">{t('research.optional')}</legend>
+          {texts.map(item => <label key={item.id} className="grid gap-1">
+            <span className="flex items-center gap-2">
+              <input type="checkbox" checked={selected.includes(item.id)} onChange={event => setSelected(event.target.checked
+                ? [...selected, item.id] : selected.filter(id => id !== item.id))} />
+              {item.name} · {t('library.' + item.kind)}
+            </span>
+            <span className="max-h-32 overflow-auto whitespace-pre-wrap wrap-anywhere">{item.content}</span>
+          </label>)}
+        </fieldset>}
         <AlertDialogFooter>
           <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
           <AlertDialogAction onClick={() => change.mutate()}>{t('research.share')}</AlertDialogAction>
@@ -107,6 +123,10 @@ export function MethodCard({ method, task, workspace, workspaceId }: Omit<Contex
       <summary className="cursor-pointer font-semibold">{t('research.shared')}</summary>
       <p className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap">{method.input}</p>
     </details> : <p>{t('research.private')}</p>}
+    {method.shared_text.map(item => <details key={item.name}>
+      <summary className="cursor-pointer font-semibold">{item.name} · {t('library.' + item.kind)}</summary>
+      <p className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap">{item.content}</p>
+    </details>)}
     {task && workspace?.visibility === 'public' && workspace.is_owner && !workspace.archived_at && <ShareInput task={task} method={method} />}
     <CopyButton label={t('research.copy')} text={JSON.stringify(method, null, 2)} />
     <p className="border-t pt-3 text-muted-foreground">{t('research.caution')}</p>

@@ -239,6 +239,8 @@ class WorkspaceResource(Base):
 class TaskResource(Base):
     __tablename__ = "task_resources"
 
+    shared: Mapped[bool] = mapped_column(server_default=text("false"))
+
     workspace_id: Mapped[int] = mapped_column(BigInteger)
     task_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     resource_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, index=True)

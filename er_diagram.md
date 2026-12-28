@@ -262,6 +262,7 @@ erDiagram
         timestamptz last_response_at
     }
     task_resources {
+        boolean shared
         bigint workspace_id FK
         bigint task_id PK, FK
         bigint resource_id PK, FK
