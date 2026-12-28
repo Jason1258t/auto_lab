@@ -18,6 +18,7 @@ from autolab.db.models import (
     ModelProvider,
     Publication,
     PublicationRating,
+    Publisher,
     Task,
     TaskOrigin,
     User,
@@ -45,6 +46,7 @@ class Metrics:
     unsourced: int
     rating: float | None
     votes: int
+    publisher: str | None
     usage: Usage | None
 
 
@@ -135,6 +137,7 @@ def _result(
     totals: Usage | None = None,
     rating: float | None = None,
     votes: int = 0,
+    publisher: str | None = None,
 ) -> _Result:
     evidence = Counter(
         EvidenceLink(q.claim, q.quote, item.location, q.placement)
@@ -149,9 +152,10 @@ def _result(
         evidence.total(),
         len(locations),
         text.count("⚠ no source"),
-        rating,
-        votes,
-        totals,
+        rating=rating,
+        votes=votes,
+        usage=totals,
+        publisher=publisher,
     )
     return _Result(task_id, metrics, text, digest, locations, evidence)
 
@@ -203,8 +207,11 @@ async def _read(db: AsyncSession, settings: Settings, ref: str, user: User | Non
         view = await works.work_content(db, task, revision)
         title = article.title
         show_usage = await research.public_method(db, task)
-    rating, votes = None, 0
+    rating, votes, publisher = None, 0, None
     if article:
+        publisher = await db.scalar(
+            select(Publisher.name).where(Publisher.id == article.publisher_id)
+        )
         value, votes = (
             await db.execute(
                 select(func.avg(PublicationRating.score), func.count()).where(
@@ -223,6 +230,7 @@ async def _read(db: AsyncSession, settings: Settings, ref: str, user: User | Non
         await usage(db, task.id) if show_usage else None,
         rating,
         votes,
+        publisher,
     )
 
 

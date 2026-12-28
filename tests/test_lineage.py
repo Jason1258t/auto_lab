@@ -79,6 +79,8 @@ async def test_exact_repeat_needs_two_readable_results_and_no_new_calls(client, 
     assert response.status_code == 200
     assert "no-store" in response.headers["cache-control"]
     report = response.json()
+    assert report["left"]["publisher"] == "Ann Lab"
+    assert report["right"]["publisher"] is None
     assert report["same_result"] and not report["changes"]
     assert report["left"]["claims"] and report["right"]["quotes"]
     assert not report["removed"] and not report["added"]

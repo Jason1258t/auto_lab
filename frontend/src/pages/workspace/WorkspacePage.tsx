@@ -11,7 +11,7 @@ import { useWorkspace, useWorkspaceFacts, workspaceRights, type Workspace } from
 import { WorkspaceActions } from '@/features/workspace-actions'
 import { ApiError, errorText } from '@/shared/api'
 import { Alert, AlertDescription, FormError, MissingPage, Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui'
-import { ForkButton, ForkSnapshot } from '@/widgets/research'
+import { ForkButton, ForkSnapshot, StudyTools } from '@/widgets/research'
 import { WorkspaceActivity } from '@/widgets/workspace-activity'
 import { WorkspaceFiles } from '@/widgets/workspace-files'
 import { WorkspaceMembers } from '@/widgets/workspace-members'
@@ -46,6 +46,7 @@ function WorkspaceHeader({ workspace }: { workspace: Workspace }) {
       {workspace.description && (
         <p className="max-w-3xl whitespace-pre-line text-muted-foreground">{workspace.description}</p>
       )}
+      <StudyTools key={workspace.id} source={'workspace:' + workspace.id} />
       {workspace.archived_at && (
         <Alert>
           <AlertDescription>{t('workspace.archivedNote')}</AlertDescription>

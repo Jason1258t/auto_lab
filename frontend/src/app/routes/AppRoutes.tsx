@@ -9,6 +9,7 @@ import { WorkspacesPage } from '@/pages/workspaces'
 
 import { AppLayout, RequireAuth, WaitForSession } from '../layouts/AppLayout'
 
+const ComparePage = lazy(() => import('@/pages/compare').then(m => ({ default: m.ComparePage })))
 const AdminPage = lazy(() => import('@/pages/admin').then((m) => ({ default: m.AdminPage })))
 const LibraryPage = lazy(() => import('@/pages/library').then((m) => ({ default: m.LibraryPage })))
 const TaskPage = lazy(() => import('@/pages/task').then((m) => ({ default: m.TaskPage })))
@@ -52,6 +53,7 @@ export function AppRoutes() {
         <Route path="/labs" element={<WorkspacesPage publicOnly />} />
         <Route path="/workspaces/:workspaceId" element={<WorkspacePage />} />
         <Route path="/works/:taskId" element={<WorkPage />} />
+        <Route path="/compare" element={<ComparePage />} />
         <Route path="/feed" element={<FeedPage />} />
         <Route path="/publications/:publicationId" element={<PublicationPage />} />
         <Route path="/publishers/:publisherId" element={<PublisherPage />} />

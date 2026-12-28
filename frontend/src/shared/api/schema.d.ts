@@ -1976,6 +1976,8 @@ export interface components {
         Metrics: {
             /** Claims */
             claims: number;
+            /** Publisher */
+            publisher: string | null;
             /** Quotes */
             quotes: number;
             /** Rating */

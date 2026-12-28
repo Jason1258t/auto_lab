@@ -21,7 +21,7 @@ import { ApiError, errorText } from '@/shared/api'
 import { formatDateTime } from '@/shared/lib/format'
 import { Button, Card, CardContent, CardHeader, CardTitle, FormError, MissingPage } from '@/shared/ui'
 
-import { Research, sourcePath } from '@/widgets/research'
+import { Research, sourcePath, StudyTools } from '@/widgets/research'
 
 import { TaskRun } from './TaskRun'
 
@@ -101,6 +101,8 @@ function TaskView({ task }: { task: TaskDetail }) {
         </Link> : <strong>{task.origin.revision === null ? t('fork.articleRemoved') : t('research.removed', { revision: task.origin.revision })}</strong>}
         <code className="text-xs break-all">{task.origin.sha256}</code>
       </div>}
+      {space && task.status === 'done' && !history && <StudyTools source={'work:' + task.id}
+        original={task.origin?.source ?? (task.origin && space.has_snapshot ? 'snapshot:' + task.id : undefined)} />}
       {space && task.status === 'done' && !history && <Research key={task.id} source={'work:' + task.id} task={task} workspace={space} />}
       {task.publication_id && <Link className="text-link" to={'/publications/' + task.publication_id}>{t('task.viewPublication')}</Link>}
       {task.publication_id && canEdit && <p className="text-sm text-muted-foreground">{t('task.publishedLock')}</p>}
