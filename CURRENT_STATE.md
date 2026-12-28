@@ -2,7 +2,29 @@
 
 Last updated 2026-12-28.
 
-## Research comparison and trees · ready for deployment
+## Research comparison and trees deployed · PR #94
+
+- Deployed `f6a3009` on 2026-12-28 at 21:37 UTC. The release tree
+  matched `1f9f789`. Schema 0022 is live. API, Control and worker use
+  `f5a6a381e14c` and the supervisor uses `4aeef6abfad9`. All four were
+  running with zero restarts. Worker `local` reported in pool `default`.
+- Backup `~/autolab-backups/20261228-pr94/backup-213422` passed checksum
+  checks. The old API logged shutdown but Docker reported exit 137 for
+  both the old API and idle worker after 90 seconds. Neither was marked
+  OOM killed. Control and supervisor exited 0. No tasks were queued or
+  running. Counts matched before and after the migration, with 15 articles,
+  48 tasks, 31 revisions, 16 community releases and 152 quotes.
+- Guest HTTPS checks covered 15 comparisons and 37 tree views across
+  articles, accepted works and public labs. No live forks or derived
+  studies existed yet. The 12 open articles had no recorded model calls.
+  The three private articles exposed no method or usage. Chrome checked
+  the article pair, tabs, swap and an archive. Served API types matched.
+- [PR checks](https://github.com/Jason1258t/auto_lab/actions/runs/52389722307)
+  and [main checks](https://github.com/Jason1258t/auto_lab/actions/runs/52390308901)
+  passed. The PR had 295 backend passes and three skips. Locally 294
+  passed and four skipped, including MongoDB. All 149 client tests passed.
+  A disposable database passed downgrade and upgrade. Its schema matched
+  the SQL snapshot and diagrams.
 
 - Schema 0022 links new labs to their source article. Existing task
   origins and workspace forks form the other tree edges. The UI shows
@@ -13,11 +35,12 @@ Last updated 2026-12-28.
 - Local Chrome checked a three-generation family, a workspace fork,
   search, link selection, swapping, all three tabs and the direct link
   from an accepted task. Test widths were 320, 390 and 1250 pixels.
-  Next, verify the migration and read-only views on home-server.
+  Next, investigate why idle processes can outlast the stop timeout.
+  Recheck branch navigation when the first public derivatives appear.
 
 ## Research reuse deployed · PR #92
 
-- Deployed `ef445b3` on 2026-12-28 at 21:02 UTC. Schema 0021 is live.
+- Deployed `ef445b3` on 2026-12-28 at 21:02 UTC with schema 0021.
   API, Control and worker use `a40f82ab1efe`. The cloud supervisor uses
   `8f5ab66d3048`. All four were running with zero restarts. Worker
   `local` reported in pool `default`. The queue was empty.
