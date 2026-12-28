@@ -19,6 +19,7 @@ from autolab.db.models import (
     Pipeline,
     PipelineVersion,
     Publication,
+    PublicationFork,
     Publisher,
     Task,
     TaskOrigin,
@@ -379,6 +380,7 @@ async def fork_article(
     child = Workspace(name=name, owner_id=user.id, created_by=user.id)
     db.add(child)
     await db.flush()
+    db.add(PublicationFork(workspace_id=child.id, publication_id=article.id))
 
     async def content():
         yield snapshot_type.dump_json(Snapshot(article.title, [], saved))

@@ -193,6 +193,77 @@
     "title": "Body_upload_file_api_v1_workspaces__workspace_id__files_post",
     "type": "object"
    },
+   "Branch": {
+    "properties": {
+     "archived": {
+      "title": "Archived",
+      "type": "boolean"
+     },
+     "date": {
+      "format": "date-time",
+      "title": "Date",
+      "type": "string"
+     },
+     "parent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parent"
+     },
+     "publisher": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Publisher"
+     },
+     "ref": {
+      "title": "Ref",
+      "type": "string"
+     },
+     "relation": {
+      "anyOf": [
+       {
+        "enum": [
+         "fork",
+         "article_fork",
+         "reproduction",
+         "follow_up"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Relation"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ref",
+     "title",
+     "parent",
+     "relation",
+     "date",
+     "publisher",
+     "archived"
+    ],
+    "title": "Branch",
+    "type": "object"
+   },
    "CallLogOut": {
     "description": "The full prompt and the model's answer (None while it runs, or if\nthe call failed). Texts may contain fetched web pages: untrusted data,\nshow them only as plain text.",
     "properties": {
@@ -432,6 +503,34 @@
     "title": "CatalogEntry",
     "type": "object"
    },
+   "Change": {
+    "properties": {
+     "after": {
+      "title": "After",
+      "type": "string"
+     },
+     "before": {
+      "title": "Before",
+      "type": "string"
+     },
+     "left_line": {
+      "title": "Left Line",
+      "type": "integer"
+     },
+     "right_line": {
+      "title": "Right Line",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "before",
+     "after",
+     "left_line",
+     "right_line"
+    ],
+    "title": "Change",
+    "type": "object"
+   },
    "Citation": {
     "properties": {
      "accessed_at": {
@@ -496,6 +595,88 @@
      "deployments"
     ],
     "title": "CloudOverview",
+    "type": "object"
+   },
+   "Comparison": {
+    "properties": {
+     "added": {
+      "items": {
+       "$ref": "#/components/schemas/EvidenceLink"
+      },
+      "title": "Added",
+      "type": "array"
+     },
+     "added_claims": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Added Claims",
+      "type": "array"
+     },
+     "added_sources": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Added Sources",
+      "type": "array"
+     },
+     "changes": {
+      "items": {
+       "$ref": "#/components/schemas/Change"
+      },
+      "title": "Changes",
+      "type": "array"
+     },
+     "left": {
+      "$ref": "#/components/schemas/Metrics"
+     },
+     "removed": {
+      "items": {
+       "$ref": "#/components/schemas/EvidenceLink"
+      },
+      "title": "Removed",
+      "type": "array"
+     },
+     "removed_claims": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Removed Claims",
+      "type": "array"
+     },
+     "removed_sources": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Removed Sources",
+      "type": "array"
+     },
+     "retained": {
+      "title": "Retained",
+      "type": "integer"
+     },
+     "right": {
+      "$ref": "#/components/schemas/Metrics"
+     },
+     "same_result": {
+      "title": "Same Result",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "left",
+     "right",
+     "same_result",
+     "changes",
+     "added_claims",
+     "removed_claims",
+     "added_sources",
+     "removed_sources",
+     "added",
+     "removed",
+     "retained"
+    ],
+    "title": "Comparison",
     "type": "object"
    },
    "ContainerIn": {
@@ -725,6 +906,41 @@
      "placement"
     ],
     "title": "Evidence",
+    "type": "object"
+   },
+   "EvidenceLink": {
+    "properties": {
+     "claim": {
+      "title": "Claim",
+      "type": "string"
+     },
+     "location": {
+      "title": "Location",
+      "type": "string"
+     },
+     "placement": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Placement"
+     },
+     "quote": {
+      "title": "Quote",
+      "type": "string"
+     }
+    },
+    "required": [
+     "claim",
+     "quote",
+     "location",
+     "placement"
+    ],
+    "title": "EvidenceLink",
     "type": "object"
    },
    "FileOut": {
@@ -1542,6 +1758,84 @@
      "quote_count"
     ],
     "title": "Method",
+    "type": "object"
+   },
+   "Metrics": {
+    "properties": {
+     "claims": {
+      "title": "Claims",
+      "type": "integer"
+     },
+     "publisher": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Publisher"
+     },
+     "quotes": {
+      "title": "Quotes",
+      "type": "integer"
+     },
+     "rating": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rating"
+     },
+     "ref": {
+      "title": "Ref",
+      "type": "string"
+     },
+     "sources": {
+      "title": "Sources",
+      "type": "integer"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "unsourced": {
+      "title": "Unsourced",
+      "type": "integer"
+     },
+     "usage": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Usage"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "votes": {
+      "title": "Votes",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ref",
+     "title",
+     "claims",
+     "quotes",
+     "sources",
+     "unsourced",
+     "rating",
+     "votes",
+     "publisher",
+     "usage"
+    ],
+    "title": "Metrics",
     "type": "object"
    },
    "ModelIn": {
@@ -4436,6 +4730,76 @@
     "title": "TokenOut",
     "type": "object"
    },
+   "Tree": {
+    "properties": {
+     "focus": {
+      "title": "Focus",
+      "type": "string"
+     },
+     "nodes": {
+      "items": {
+       "$ref": "#/components/schemas/Branch"
+      },
+      "title": "Nodes",
+      "type": "array"
+     },
+     "truncated": {
+      "title": "Truncated",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "focus",
+     "nodes",
+     "truncated"
+    ],
+    "title": "Tree",
+    "type": "object"
+   },
+   "Usage": {
+    "properties": {
+     "estimated_cost": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Estimated Cost"
+     },
+     "input_tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Input Tokens"
+     },
+     "output_tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Output Tokens"
+     }
+    },
+    "required": [
+     "input_tokens",
+     "output_tokens",
+     "estimated_cost"
+    ],
+    "title": "Usage",
+    "type": "object"
+   },
    "UserOut": {
     "properties": {
      "created_at": {
@@ -6222,6 +6586,64 @@
     ]
    }
   },
+  "/api/v1/comparisons": {
+   "get": {
+    "operationId": "compare_api_v1_comparisons_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "left",
+      "required": true,
+      "schema": {
+       "pattern": "^(work|publication|snapshot):[1-9][0-9]{0,17}$",
+       "title": "Left",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "right",
+      "required": true,
+      "schema": {
+       "pattern": "^(work|publication|snapshot):[1-9][0-9]{0,17}$",
+       "title": "Right",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Comparison"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Compare",
+    "tags": [
+     "research"
+    ]
+   }
+  },
   "/api/v1/gateways": {
    "get": {
     "operationId": "mine_api_v1_gateways_get",
@@ -6827,6 +7249,54 @@
     "summary": "Publish",
     "tags": [
      "library"
+    ]
+   }
+  },
+  "/api/v1/lineage/{source}": {
+   "get": {
+    "operationId": "family_api_v1_lineage__source__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "source",
+      "required": true,
+      "schema": {
+       "pattern": "^(work|publication|workspace):[1-9][0-9]{0,17}$",
+       "title": "Source",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Tree"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Family",
+    "tags": [
+     "research"
     ]
    }
   },

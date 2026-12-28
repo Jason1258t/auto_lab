@@ -15,6 +15,7 @@ for the backup, image IDs and checks.
 
 | PR | What | Check after deploy |
 |---|---|---|
+| Research families | 0022, comparison and tree | Verify visibility, usage, archives and client types. |
 
 ## Needs sudo (the author runs it)
 

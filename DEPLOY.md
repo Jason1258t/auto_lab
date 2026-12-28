@@ -101,6 +101,12 @@ its reader on control. Verify `docker compose -f compose.server.yaml exec api au
 and check the worker ID, pool and free memory. Use the same overlay on
 all subsequent updates if personal gateways are enabled.
 
+For 0022, follow the backup and idle checks below. Apply 0022 and verify
+the comparison and tree endpoints before allowing writes. Check both
+open and result-only publications as a guest. Recheck a public archive.
+Existing article snapshots have no inferred parent. A downgrade removes
+the new article-to-workspace links. Saved files and tasks survive.
+
 For 0021, check for active tasks and hosted containers before stopping
 writers. Save both image IDs, site settings and matched PostgreSQL,
 data, MongoDB and OpenBao backups. Verify their checksums. Apply 0021

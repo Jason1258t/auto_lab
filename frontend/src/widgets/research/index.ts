@@ -1,3 +1,5 @@
 export { Research } from './Research'
 export { sourcePath } from './source'
 export { ForkButton, ForkSnapshot } from './Fork'
+export { comparePath } from './source'
+export { StudyTools } from './Lineage'

@@ -25,6 +25,8 @@ covered by the line to `task_steps` (composite FK `(task_id, step_index)`).
 erDiagram
     users |o--o{ workspaces : "owns / created"
     workspaces |o--o{ workspaces : "forked from"
+    workspaces ||--o| publication_forks : "started from"
+    publications ||--o{ publication_forks : "inspired"
     tasks ||--o| task_origins : "records"
     publications |o--o{ task_origins : "inspired"
     works |o--o{ task_origins : "inspired"
@@ -370,6 +372,10 @@ erDiagram
         bigint owner_id FK "SET NULL"
         timestamptz created_at
     }
+    publication_forks {
+        bigint workspace_id PK,FK
+        bigint publication_id FK
+    }
     task_origins {
         bigint task_id PK,FK
         bigint source_task_id FK
@@ -438,6 +444,8 @@ erDiagram
 
     users |o--o{ workspaces : "owns / created"
     workspaces |o--o{ workspaces : "forked from"
+    workspaces ||--o| publication_forks : "started from"
+    publications ||--o{ publication_forks : "inspired"
     tasks ||--o| task_origins : "records"
     publications |o--o{ task_origins : "inspired"
     works |o--o{ task_origins : "inspired"

@@ -477,6 +477,18 @@ Table publishers {
 
 Ref: publishers.owner_id > users.id [delete: set null]
 
+Table publication_forks {
+  workspace_id bigint [pk]
+  publication_id bigint [not null]
+
+  indexes {
+    publication_id
+  }
+}
+
+Ref: publication_forks.workspace_id - workspaces.id [delete: cascade]
+Ref: publication_forks.publication_id > publications.id [delete: cascade]
+
 Table task_origins {
   task_id bigint [pk]
   source_task_id bigint

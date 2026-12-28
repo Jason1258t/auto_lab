@@ -3,7 +3,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 
-import { Research } from '@/widgets/research'
+import { Research, StudyTools } from '@/widgets/research'
 import { useWork, WorkView } from '@/entities/work'
 import { errorText } from '@/shared/api'
 import { FormError, MissingPage, TopicCover } from '@/shared/ui'
@@ -29,6 +29,7 @@ export function WorkPage() {
             <h1 className="font-serif text-3xl leading-tight font-semibold sm:text-5xl">{work.data.title}</h1>
             {work.data.summary && <p className="text-muted-foreground">{work.data.summary}</p>}
           </header>
+          {work.data.task_status === 'done' && <StudyTools key={'tree' + taskId} source={'work:' + taskId} />}
           {work.data.task_status === 'done' && <Research key={taskId} source={'work:' + taskId} workspaceId={work.data.workspace_id} />}
           <WorkView title={work.data.title} work={work.data} />
         </>

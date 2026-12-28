@@ -86,7 +86,7 @@ checks. There are no synthetic calls to test the connection.
 | 1 | People and access | `users`, `workspaces`, `roles`, `memberships`, `workspace_files` | 0021 |
 | 2 | Model catalog | `model_providers`, `models`, `capabilities`, `model_capabilities` | done |
 | 3 | Tasks | `pipelines`, `pipeline_versions`, `tasks`, `task_steps`, `llm_calls`, `llm_responses`, `log_deletions`, `task_file_deletions` | 0019 |
-| 4 | Results and evidence | `works`, `work_revisions`, `work_sources`, `quotes`, `task_reviews`, `publishers`, `publications`, `publication_ratings`, `task_origins` | 0021 |
+| 4 | Results and evidence | `works`, `work_revisions`, `work_sources`, `quotes`, `task_reviews`, `publishers`, `publications`, `publication_ratings`, `task_origins`, `publication_forks` | 0022 |
 | 5 | Audit and logging | `activity_events` (system logs live in files) | done |
 | 6 | Auth | `password_credentials`, `user_identities`, `auth_providers`, `admins`, `sessions` | done |
 | 7 | Workspace resources | `workspace_resources`, `task_resources` | 0021 |
@@ -97,6 +97,14 @@ checks. There are no synthetic calls to test the connection.
 
 ### Key design decisions
 
+- **Research families (0022).** A new article fork records one
+  `publication_forks` row with the workspace as its key. Deleting either
+  endpoint deletes only this link. Existing snapshots remain independent.
+  The tree follows these links, workspace parents and accepted task
+  origins. Filter every step by visibility before limiting results.
+  An article and its accepted work represent one result. A comparison
+  reads the two reports, their evidence and available aggregates without
+  running a model. A private article exposes no task or usage details.
 - **Reproduction and follow-ups (0021).** A public work can provide its
   method. A publication from a private workspace provides only the
   published result. A reader can save it and choose a new question, model

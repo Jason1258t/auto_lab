@@ -1,5 +1,42 @@
 # Research reuse
 
+## Compare results
+
+Open **Compare results** on an accepted work or article. Search for
+another publication or paste a local work, accepted task or article link.
+**Swap sides** reverses the direction. Each reader needs access to both
+sides of a shared link. From a completed repeat, **Compare with original**
+opens the pair directly. If the original is gone, a team member can use
+a matching saved result in the fork.
+
+- **Report changes** shows changed Markdown lines, including conclusions.
+  Long reports above four million line pairs use a full side-by-side view.
+- **Evidence** lists changes to distinct cited claims, source locations
+  and exact claim, quote, location and placement combinations. Repeated
+  links count separately. A match also requires the same report text
+  and evidence order. Different wording can express the same idea.
+- **Quality and cost** compares counts, explicit missing-source markers,
+  votes, ratings and available usage. These signals do not verify claims.
+  Estimates use current catalog rates per million tokens over all attempts.
+  Unpriced local Ollama calls count as free. Missing rates or incomplete
+  usage can leave the estimate blank. Private articles, saved results
+  and personal gateways expose no usage here.
+
+## Trace a research branch
+
+Open **Research tree** on an article, accepted result or workspace.
+Expand a branch or use **Compare with parent** to inspect a change.
+A reproduction records an attempt with the original method. Its label
+says nothing about whether the conclusions agree. A follow-up starts
+from a publication. Workspace links show forks, including public archives
+and new labs created from articles since migration 0022. Older article
+snapshots have no automatic link. Removing a source leaves the copy intact.
+
+Only readable branches appear. The view keeps the selected item, searches
+up to eight levels in each direction and shows up to 80 nodes. Open a
+different node to move through a longer chain. Both tools use stored
+results and make no model calls.
+
 ## Choose a starting point
 
 | Starting point | What the reader gets | What the new task uses |

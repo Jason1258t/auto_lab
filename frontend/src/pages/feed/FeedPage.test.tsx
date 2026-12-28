@@ -259,3 +259,39 @@ test('a result-only article offers a private fork without exposing a method', as
   expect(await screen.findByRole('link', { name: 'Log in to build on this publication' })).toHaveAttribute('href', '/login')
   expect(screen.queryByRole('button', { name: 'Method and reproduction' })).not.toBeInTheDocument()
 })
+
+test('open a branch and compare an independent result with its parent', async () => {
+  const parent = { ref: 'publication:3', title: DETAIL.title, date: DETAIL.published_at, publisher: 'Sky Lab', archived: false }
+  const metrics = { ref: parent.ref, title: parent.title, claims: 1, quotes: 1, sources: 1, unsourced: 0,
+    usage: null, votes: 0, rating: null, publisher: 'Sky Lab' }
+  server.use(
+    http.get(API + '/publications/3', () => HttpResponse.json(DETAIL)),
+    http.get(API + '/lineage/:source', () => HttpResponse.json({
+      focus: parent.ref, truncated: false, nodes: [
+        { ...parent, parent: null, relation: null },
+        { ...parent, ref: 'work:7', title: 'Repeat study', parent: parent.ref, relation: 'reproduction' },
+      ],
+    })),
+    http.get(API + '/comparisons', ({ request }) => {
+      const params = new URL(request.url).searchParams
+      expect(params.get('left')).toBe('publication:3')
+      expect(params.get('right')).toBe('work:7')
+      return HttpResponse.json({
+        left: metrics, right: { ...metrics, publisher: null, ref: 'work:7', title: 'Repeat study', quotes: 2 },
+        same_result: false, added_claims: [], removed_claims: [], added_sources: [], removed_sources: [],
+        added: [{ claim: 'Sky colour', quote: 'Blue light', location: 'https://example.test/sky', placement: null }],
+        removed: [], retained: 1, changes: [{ before: 'Old text', after: 'New text', left_line: 2, right_line: 2 }],
+      })
+    }),
+  )
+  renderApp('/publications/3')
+  await userEvent.click(await screen.findByRole('button', { name: 'Research tree' }))
+  expect(await screen.findByRole('link', { name: 'Repeat study' })).toHaveAttribute('href', '/works/7')
+  await userEvent.click(screen.getByRole('link', { name: 'Compare with parent' }))
+  expect(await screen.findByText('New text')).toBeVisible()
+  expect(screen.getByText('Old text')).toBeVisible()
+  expect(screen.getByText('Sky Lab')).toBeVisible()
+  await userEvent.click(screen.getByRole('tab', { name: 'Evidence' }))
+  expect(await screen.findByText('Blue light')).toBeVisible()
+  expect(screen.getByText('https://example.test/sky')).toBeVisible()
+})
